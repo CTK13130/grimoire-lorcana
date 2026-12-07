@@ -26,6 +26,90 @@ jobs:
       - name: Installer Capacitor
         run: npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
 
+      - name: Intégrer toutes les cartes et leurs images
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 - <<'PY'
+          import json, os, io, sys, urllib.request, concurrent.futures as cf
+          from PIL import Image
+
+          UA = {"User-Agent": "GrimoireLorcana-build/1.0 (appli perso)"}
+          OUT = "www"
+
+          def get(u, t=120):
+              return urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=t).read()
+
+          def key(c):
+              sp = "special" in str(c.get("rarity") or "").lower()
+              return ("S" if sp else "") + str(c.get("setCode")) + "-" + str(c.get("number"))
+
+          def compact(c):
+              o = {k: c[k] for k in ("setCode", "number", "name", "version", "fullText", "color", "rarity",
+                                     "type", "subtypes", "cost", "inkwell", "strength", "willpower", "lore") if k in c}
+              ex = c.get("externalLinks") or {}
+              o["externalLinks"] = {k: ex[k] for k in ("cardmarketId", "cardmarketUrl") if k in ex}
+              core = (c.get("allowedInFormats") or {}).get("Core")
+              if core is not None:
+                  o["allowedInFormats"] = {"Core": {k: core[k] for k in ("allowed", "bannedSince") if k in core}}
+              return o
+
+          try:
+              fr = json.loads(get("https://lorcanajson.org/files/current/fr/allCards.json"))
+              en = json.loads(get("https://lorcanajson.org/files/current/en/allCards.json"))
+          except Exception as e:
+              print("LorcanaJSON injoignable, base intégrée conservée :", e)
+              sys.exit(0)
+
+          cards, jobs, seen = [], [], set()
+          for lang, data in (("fr", fr), ("en", en)):
+              for c in data.get("cards", []):
+                  if c.get("setCode") is None or c.get("number") is None:
+                      continue
+                  k = key(c)
+                  if k in seen:
+                      continue
+                  seen.add(k)
+                  cards.append(compact(c))
+                  im = (c.get("images") or {})
+                  url = im.get("full") or im.get("thumbnail")
+                  if url and url.startswith("https://"):
+                      jobs.append((k, url))
+
+          sets = {}
+          for code, s in (en.get("sets") or {}).items():
+              sets[code] = {"name": s.get("name")}
+          for code, s in (fr.get("sets") or {}).items():
+              sets[code] = {"name": s.get("name")}
+
+          os.makedirs(OUT + "/data", exist_ok=True)
+          os.makedirs(OUT + "/img", exist_ok=True)
+          with open(OUT + "/data/cards.json", "w", encoding="utf-8") as f:
+              json.dump({"sets": sets, "cards": cards}, f, ensure_ascii=False, separators=(",", ":"))
+          print(len(cards), "cartes ->", OUT + "/data/cards.json")
+
+          def fetch(job):
+              k, url = job
+              try:
+                  im = Image.open(io.BytesIO(get(url, 60))).convert("RGB")
+                  w = 360
+                  h = round(im.height * w / im.width)
+                  im.resize((w, h), Image.LANCZOS).save(f"{OUT}/img/{k}.webp", "WEBP", quality=72, method=4)
+                  return k
+              except Exception as e:
+                  print("image ratée", k, e)
+                  return None
+
+          ok = []
+          with cf.ThreadPoolExecutor(8) as ex:
+              for r in ex.map(fetch, jobs):
+                  if r:
+                      ok.append(r)
+          with open(OUT + "/img/index.json", "w") as f:
+              json.dump(sorted(ok), f)
+          size = sum(os.path.getsize(f"{OUT}/img/{k}.webp") for k in ok)
+          print(len(ok), "/", len(jobs), "images intégrées,", round(size / 1e6, 1), "Mo")
+          PY
+
       - name: Créer le projet Android
         run: |
           npx cap add android
@@ -39,7 +123,6 @@ jobs:
           chmod +x android/gradlew
           SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           export PATH="$PATH:$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)"
-          which apksigner
           npx cap build android \
             --keystorepath "$PWD/grimoire-release.p12" \
             --keystorepass "${{ secrets.KEYSTORE_PASSWORD }}" \
@@ -58,7 +141,7 @@ jobs:
       - name: Publier la version téléchargeable
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.${{ github.run_number }}
-          name: Grimoire Lorcana 1.1.${{ github.run_number }}
-          body: Version finale signée. Les prochaines mises à jour s'installent par-dessus sans perdre les données.
+          tag_name: v1.2.${{ github.run_number }}
+          name: Grimoire Lorcana 1.2.${{ github.run_number }}
+          body: Toutes les cartes et leurs images intégrées, classeur par chapitre.
           files: Grimoire-Lorcana.apk
