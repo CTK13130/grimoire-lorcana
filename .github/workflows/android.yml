@@ -26,6 +26,12 @@ jobs:
       - name: Installer Capacitor
         run: npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
 
+      - name: Dater la version (mises à jour instantanées)
+        run: |
+          T=$(git log -1 --format=%cI)
+          sed -i "s/__BUILD_TIME__/$T/" www/index.html
+          grep -o "BUILD_TIME='[^']*'" www/index.html
+
       - name: Intégrer la police des titres (Cinzel) pour le hors-ligne
         continue-on-error: true
         run: |
@@ -53,7 +59,7 @@ jobs:
 
           def compact(c):
               o = {k: c[k] for k in ("setCode", "number", "name", "version", "fullText", "color", "rarity",
-                                     "type", "subtypes", "cost", "inkwell", "strength", "willpower", "lore", "moveCost", "keywordAbilities") if k in c}
+                                     "type", "subtypes", "cost", "inkwell", "strength", "willpower", "lore", "moveCost", "keywordAbilities", "foilTypes") if k in c}
               ex = c.get("externalLinks") or {}
               o["externalLinks"] = {k: ex[k] for k in ("cardmarketId", "cardmarketUrl", "tcgPlayerId", "tcgPlayerUrl") if k in ex}
               core = (c.get("allowedInFormats") or {}).get("Core")
@@ -152,7 +158,7 @@ jobs:
       - name: Créer le projet Android
         run: |
           npx cap add android
-          sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"1.5.${{ github.run_number }}\"/" android/app/build.gradle
+          sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"1.6.${{ github.run_number }}\"/" android/app/build.gradle
           grep -E "versionCode|versionName" android/app/build.gradle
           npx cap sync android
 
@@ -195,7 +201,7 @@ jobs:
       - name: Publier la version téléchargeable
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.5.${{ github.run_number }}
-          name: Grimoire Lorcana 1.5.${{ github.run_number }}
-          body: Nouvelle DA (polices, titres dorés, mise en page centrée), logos animés pour chaque chapitre, fonds aux couleurs des chapitres, quêtes sans doublons anglais.
+          tag_name: v1.6.${{ github.run_number }}
+          name: Grimoire Lorcana 1.6.${{ github.run_number }}
+          body: Mises à jour instantanées (plus besoin de réinstaller l'APK pour les changements de l'appli), carrousel des cartes les plus cotées, glisser entre les écrans, progression normales/brillantes, filtres par icônes.
           files: Grimoire-Lorcana.apk
