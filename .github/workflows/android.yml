@@ -30,7 +30,7 @@ jobs:
         run: |
           T=$(git log -1 --format=%cI)
           sed -i "s/__BUILD_TIME__/$T/" www/index.html
-          grep -o "BUILD_TIME='[^']*'" www/index.html
+          grep -o "BUILD_TIME='[^']*'" www/index.html || echo "index.html sans mises à jour instantanées"
 
       - name: Intégrer la police des titres (Cinzel) pour le hors-ligne
         continue-on-error: true
@@ -44,7 +44,7 @@ jobs:
         run: |
           python3 -m pip install --quiet pillow
           python3 - <<'PY'
-          import json, os, io, sys, urllib.request, concurrent.futures as cf
+          import json, os, io, sys, unicodedata, urllib.request, concurrent.futures as cf
           from PIL import Image
 
           UA = {"User-Agent": "GrimoireLorcana-build/1.0 (appli perso)"}
@@ -54,12 +54,16 @@ jobs:
               return urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=t).read()
 
           def key(c):
-              sp = "special" in str(c.get("rarity") or "").lower() and str(c.get("setCode")).isdigit()
+              pg = c.get("promoGrouping")
+              if pg:
+                  return str(pg) + "-" + str(c.get("number"))
+              r = unicodedata.normalize("NFD", str(c.get("rarity") or "")).encode("ascii", "ignore").decode().lower()
+              sp = "special" in r and str(c.get("setCode")).isdigit()
               return ("S" if sp else "") + str(c.get("setCode")) + "-" + str(c.get("number"))
 
           def compact(c):
               o = {k: c[k] for k in ("setCode", "number", "name", "version", "fullText", "color", "rarity",
-                                     "type", "subtypes", "cost", "inkwell", "strength", "willpower", "lore", "moveCost", "keywordAbilities", "foilTypes") if k in c}
+                                     "type", "subtypes", "cost", "inkwell", "strength", "willpower", "lore", "moveCost", "keywordAbilities", "foilTypes", "promoGrouping") if k in c}
               ex = c.get("externalLinks") or {}
               o["externalLinks"] = {k: ex[k] for k in ("cardmarketId", "cardmarketUrl", "tcgPlayerId", "tcgPlayerUrl") if k in ex}
               core = (c.get("allowedInFormats") or {}).get("Core")
