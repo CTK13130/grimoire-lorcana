@@ -1,0 +1,9 @@
+{
+  "appId": "fr.ctk.grimoire",
+  "appName": "Grimoire Lorcana",
+  "webDir": "www",
+  "android": { "allowMixedContent": false },
+  "plugins": {
+    "CapacitorHttp": { "enabled": true }
+  }
+}
