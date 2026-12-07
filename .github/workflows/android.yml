@@ -45,7 +45,7 @@ jobs:
 
           def compact(c):
               o = {k: c[k] for k in ("setCode", "number", "name", "version", "fullText", "color", "rarity",
-                                     "type", "subtypes", "cost", "inkwell", "strength", "willpower", "lore") if k in c}
+                                     "type", "subtypes", "cost", "inkwell", "strength", "willpower", "lore", "moveCost", "keywordAbilities") if k in c}
               ex = c.get("externalLinks") or {}
               o["externalLinks"] = {k: ex[k] for k in ("cardmarketId", "cardmarketUrl", "tcgPlayerId", "tcgPlayerUrl") if k in ex}
               core = (c.get("allowedInFormats") or {}).get("Core")
@@ -142,7 +142,7 @@ jobs:
       - name: Créer le projet Android
         run: |
           npx cap add android
-          sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"1.3.${{ github.run_number }}\"/" android/app/build.gradle
+          sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"1.4.${{ github.run_number }}\"/" android/app/build.gradle
           grep -E "versionCode|versionName" android/app/build.gradle
           npx cap sync android
 
@@ -172,7 +172,7 @@ jobs:
       - name: Publier la version téléchargeable
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.3.${{ github.run_number }}
-          name: Grimoire Lorcana 1.3.${{ github.run_number }}
-          body: Classeur par chapitre, glissement entre cartes, cotes Cardmarket intégrées, nouveau constructeur de decks.
+          tag_name: v1.4.${{ github.run_number }}
+          name: Grimoire Lorcana 1.4.${{ github.run_number }}
+          body: Onglet Recherche complet, liste de souhaits, vrais symboles d'encre et de rareté, accueil simplifié, cote Cardmarket seule, nouveau constructeur de decks.
           files: Grimoire-Lorcana.apk
