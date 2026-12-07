@@ -452,6 +452,87 @@ function filtersUI(ctx,extra){
 }
 const setName=code=>SETFR[code]||((SETS.find(x=>x.code===code)||{}).name)||'Set '+code;
 
+/* ---------- coach ---------- */
+const KW=[[/pioch|draw/i,1.6,'pioche'],[/bannis|banish/i,2,'retrait'],[/évasi|evasive/i,1,'évasif'],[/garde du corps|bodyguard/i,.7,'garde du corps'],[/résistance|resist/i,.6,'résistance'],[/insaisissable|ward/i,.6,'insaisissable'],[/chanteur|singer/i,.5,'chanteur'],[/main de son propriétaire|return .{0,40} hand/i,1.2,'renvoi en main'],[/gagnez? \d+ (point|lore)|gain \d+ lore/i,1,'gain de lore'],[/dommage|damage/i,.6,'dommages'],[/soign|heal|retirez .{0,20}dommage/i,.4,'soin']];
+const CURVE={aggro:[0,8,16,14,10,6,4,2],mid:[0,6,12,12,12,8,6,4],control:[0,4,10,12,12,10,7,5]};
+const CO={fmt:'core',i1:'',i2:'',style:'mid',own:'',res:null};
+function cscore(c,st){
+  const t=(c.txtfr||'')+' '+(c.txt||''),cost=c.cost??3;let s=0;
+  if(/Personnage|Character/.test(c.type||''))s+=(c.lore||0)*1.6+((c.str||0)+(c.wil||0))/Math.max(1,cost)*1.2;else s+=1.4;
+  for(const k of KW)if(k[0].test(t))s+=k[1]*(st==='control'&&k[1]>=1.2?1.4:1);
+  if(c.iw)s+=.4;
+  if(st==='aggro'){s+=cost<=3?1.2:-(cost-4)*.6;s+=(c.lore||0)*.6}
+  if(st==='control'&&cost>=4)s+=.6;
+  return s;
+}
+function legalFor(c,fmt){if(!c.name||c.stub||/^Q/.test(c.set||''))return false;return fmt==='core'?c.core===true:true}
+function poolFor(inks,o){
+  const m={};
+  for(const c of CARDS){if(!legalFor(c,o.fmt))continue;const ci=inkOf(c);if(!ci.length||!ci.every(i=>inks.includes(i)))continue;
+    const k=full(c).toLowerCase(),p=m[k];
+    if(!p||owned(c.id)>owned(p.id)||(!owned(p.id)&&/^\d+$/.test(c.set)&&!/^\d+$/.test(p.set)))m[k]=c}
+  return Object.values(m).map(c=>({c,cap:o.own?Math.min(4,dOwned(c.id,c)):4,s:cscore(c,o.style)})).filter(x=>x.cap>0);
+}
+function buildFor(inks,o){
+  let pool=poolFor(inks,o);if(pool.length<15)return null;
+  pool.sort((a,b)=>b.s-a.s);
+  const freq={};pool.slice(0,40).forEach(x=>(x.c.cls||'').split(' · ').filter(Boolean).forEach(k=>freq[k]=(freq[k]||0)+1));
+  const top=Object.entries(freq).filter(x=>!/born$/i.test(x[0])).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]);
+  pool.forEach(x=>{const cl=(x.c.cls||'').split(' · '),t=(x.c.txtfr||'')+' '+(x.c.txt||'');for(const k of top){if(cl.includes(k))x.s+=.35;if(t.includes(k))x.s+=.5}});
+  pool.sort((a,b)=>b.s-a.s);
+  const tgt=CURVE[o.style].slice(),deck=new Map(),used=new Set();let n=0;
+  const add=(x,q)=>{q=Math.min(q,x.cap-(deck.get(x)||0),60-n);if(q<=0)return 0;deck.set(x,(deck.get(x)||0)+q);n+=q;used.add(x);return q};
+  for(let b=1;b<=7;b++){let need=tgt[b];for(const x of pool){if(need<=0)break;const cc=Math.min(7,Math.max(1,x.c.cost??1));if(cc!==b)continue;need-=add(x,Math.min(4,need>=4?4:need))}}
+  for(const x of pool){if(n>=60)break;add(x,4)}
+  if(n<60)return null;
+  const inkable=()=>[...deck].reduce((a,[x,q])=>a+(x.c.iw?q:0),0);
+  let guard=0;while(inkable()<44&&guard++<20){
+    const bad=[...deck].filter(([x])=>!x.c.iw).sort((a,b)=>a[0].s-b[0].s)[0];if(!bad)break;
+    const rep=pool.find(x=>x.c.iw&&!used.has(x)&&Math.abs((x.c.cost??3)-(bad[0].c.cost??3))<=1)||pool.find(x=>x.c.iw&&!used.has(x));if(!rep)break;
+    const q=Math.min(bad[1],rep.cap);deck.set(bad[0],bad[1]-q);if(!deck.get(bad[0]))deck.delete(bad[0]);n-=q;add(rep,q);}
+  const score=[...deck].reduce((a,[x,q])=>a+x.s*q,0);
+  const cards={};for(const [x,q] of deck)cards[x.c.id]=q;
+  const keys=[...deck].sort((a,b)=>b[0].s-a[0].s).slice(0,4).map(([x])=>full(x.c));
+  const kw={};for(const [x,q] of deck){const t=(x.c.txtfr||'')+' '+(x.c.txt||'');for(const k of KW)if(k[0].test(t))kw[k[2]]=(kw[k[2]]||0)+q}
+  return {inks,cards,score,keys,top,kw,ink:inkable()};
+}
+function coachBuild(){
+  const o={fmt:CO.fmt,style:CO.style,own:CO.own};const ink=Object.keys(INKS);let pairs=[];
+  if(CO.i1&&CO.i2&&CO.i1!==CO.i2)pairs=[[CO.i1,CO.i2]];
+  else{const f=CO.i1||CO.i2;for(let i=0;i<6;i++)for(let j=i+1;j<6;j++)if(!f||ink[i]===f||ink[j]===f)pairs.push([ink[i],ink[j]])}
+  let best=null;for(const p of pairs){const r=buildFor(p,o);if(r&&(!best||r.score>best.score))best=r}
+  CO.res=best;
+  if(!best)return sheetModal(`<div class="shd"><h2>Pas assez de cartes</h2><button class="x" data-a="close" aria-label="Fermer">×</button></div><p class="mut">Impossible de réunir 60 cartes avec ces critères${CO.own?' dans ta collection':''}. Essaie d'autres encres, ou « Toutes les cartes ».</p>`);
+  const d={cards:best.cards,fmt:CO.fmt},s=deckStats(d),mx=Math.max(1,...s.curve);
+  const lines=s.ids.slice().sort((a,b)=>(BY[a].cost??0)-(BY[b].cost??0)).map(id=>`<div class="sub" style="font-size:14px;color:var(--ink)">${best.cards[id]} × ${esc(full(BY[id]))} <span class="mut">· ${BY[id].cost??'?'}◆${dOwned(id,BY[id])>=best.cards[id]?'':' · manque '+(best.cards[id]-dOwned(id,BY[id]))}</span></div>`).join('');
+  const plan={aggro:'Poser vite des personnages bon marché et courir après les 20 points de lore avant que l\'adversaire se stabilise.',mid:'Contrôler le plateau au milieu de partie avec des personnages solides, puis prendre l\'avantage de lore.',control:'Ralentir l\'adversaire avec le retrait et la pioche, puis gagner avec les grosses cartes de fin de partie.'}[CO.style];
+  sheetModal(`<div class="shd"><h2>${esc(best.inks.map(i=>INKS[i][0]).join(' / '))} · ${CO.fmt==='core'?'Core':'Infinity'}</h2><button class="x" data-a="close" aria-label="Fermer">×</button></div>
+  <div class="curve">${s.curve.map((v,i)=>`<div><b>${v||''}</b><i style="height:${v/mx*90}%"></i><span>${i===9?'9+':i}</span></div>`).join('')}</div>
+  <div class="stats" style="margin-top:10px"><div class="kpi"><b class="num">${s.tot}</b><small>cartes</small></div><div class="kpi"><b class="num">${Math.round(s.iw/s.tot*100)}%</b><small>encrables</small></div><div class="kpi"><b class="num ${s.miss?'dn':'up'}">${s.miss}</b><small>à acheter</small></div><div class="kpi"><b class="num">${E(s.missCost)}</b><small>coût des manquantes</small></div></div>
+  <div class="card" style="margin-top:10px;font-size:15px"><b>Plan de jeu.</b> ${esc(plan)}<br><b>Cartes clés :</b> ${esc(best.keys.join(', '))}.${best.top.length?`<br><b>Synergies :</b> ${esc(best.top.join(', '))}.`:''}${Object.keys(best.kw).length?`<br><b>Outils :</b> ${esc(Object.entries(best.kw).sort((a,b)=>b[1]-a[1]).slice(0,4).map(x=>x[0]+' ('+x[1]+')').join(', '))}.`:''}${CARDS.some(c=>c.txtfr)?'':'<br><span class="mut">Les effets des cartes ne sont pas encore chargés : le coach se base surtout sur les stats. Lance une mise à jour dans Réglages.</span>'}</div>
+  <div class="card" style="margin-top:10px">${lines}</div>
+  <div class="btns" style="margin-top:12px"><button class="btn pri" data-a="coachsave">Créer ce deck</button><button class="btn" data-a="coachgo">Régénérer</button><button class="btn" data-a="askclaude">Demander à Claude</button></div>`);
+}
+function claudePrompt(){
+  const fmt=CO.fmt==='core'?'Core constructed (sets légaux actuels en tournoi officiel)':'Infinity constructed';
+  const inks=[CO.i1,CO.i2].filter(Boolean).map(i=>INKS[i][0]);
+  let t=`Tu es un expert du jeu de cartes Disney Lorcana. Construis-moi un deck compétitif de 60 cartes pour le format ${fmt}.\n`+
+  (inks.length?`Encres imposées : ${inks.join(' et ')}.\n`:`Choisis la meilleure combinaison de 2 encres dans la méta actuelle.\n`)+
+  `Style de jeu souhaité : ${{aggro:'agressif (tempo, lore rapide)',mid:'équilibré (midrange)',control:'contrôle'}[CO.style]}.\n`+
+  `Recherche sur le web la méta actuelle (decks qui gagnent en tournoi ces dernières semaines) et appuie-toi dessus.\n`+
+  `Respecte les règles : 60 cartes minimum, 4 exemplaires maximum par carte, 2 encres maximum, uniquement des cartes légales dans ce format.\n`+
+  `Réponds avec : 1) la liste, une carte par ligne, au format exact "4 Nom - Version" (nom officiel français ou anglais), 2) le plan de jeu, 3) le mulligan, 4) les cartes à remplacer si je ne les ai pas.\n`;
+  if(CO.own){const ink=[CO.i1,CO.i2].filter(Boolean);const m={};for(const id in ST.coll){const c=BY[id];if(!c||!legalFor(c,CO.fmt))continue;if(ink.length&&!inkOf(c).every(i=>ink.includes(i)))continue;const k=full(c);m[k]=(m[k]||0)+owned(id)}
+    t+=`\nUtilise UNIQUEMENT les cartes de ma collection, sans dépasser les quantités indiquées :\n`+Object.entries(m).sort().map(([k,q])=>Math.min(q,4)+' '+k).join('\n')}
+  return t;
+}
+function coachUI(){
+  const o=(v,t,cur)=>`<option value="${v}"${v===cur?' selected':''}>${t}</option>`,ik=cur=>o('','Auto',cur)+Object.keys(INKS).map(k=>o(k,INKS[k][0],cur)).join('');
+  return `<div class="card" style="margin-top:12px"><h3 style="font-size:18px">Coach de decks</h3><p class="mut" style="font-size:14px;margin:4px 0 10px">Construit un deck à partir des effets, coûts et synergies des cartes, ou prépare la demande pour Claude (méta actuelle).</p>
+  <div class="flt" style="margin:0"><select class="in" data-co="fmt" aria-label="Format">${o('core','Core',CO.fmt)}${o('inf','Infinity',CO.fmt)}</select><select class="in" data-co="i1" aria-label="Encre 1">${ik(CO.i1)}</select><select class="in" data-co="i2" aria-label="Encre 2">${ik(CO.i2)}</select>
+  <select class="in" data-co="style" aria-label="Style">${o('mid','Équilibré',CO.style)}${o('aggro','Agressif',CO.style)}${o('control','Contrôle',CO.style)}</select><select class="in" data-co="own" aria-label="Cartes" style="grid-column:span 2">${o('','Toutes les cartes',CO.own)}${o('1','Seulement mes cartes',CO.own)}</select></div>
+  <div class="btns" style="margin-top:10px"><button class="btn pri" data-a="coachgo">Générer le deck</button><button class="btn" data-a="askclaude">Demander à Claude</button></div></div>`;
+}
 /* ---------- vues ---------- */
 function vHome(){
   const t=totals();
@@ -494,7 +575,7 @@ function deckStats(d){
     if(c.cost!=null){curve[Math.min(9,c.cost)]+=q;costSum+=c.cost*q;costN+=q}
     const fn=c.name?full(c).toLowerCase():id;byName[fn]=(byName[fn]||0)+q;
     const ty=(c.type||'Autre').split(' · ')[0]||'Autre';types[ty]=(types[ty]||0)+q;
-    if(c.core===false)illegal.push(c);
+    if(d.fmt==='inf'?/^Q/.test(c.set||''):c.core===false)illegal.push(c);
     const pu=unit(id,0)[0];val+=pu*q;
     const have=dOwned(id,c);if(have<q){miss+=q-have;missCost+=(q-have)*pu}}
   const over=Object.entries(byName).filter(x=>x[1]>4);
@@ -505,16 +586,16 @@ function vDecks(){
   if(deckId&&ST.decks[deckId])return vDeck(ST.decks[deckId]);
   const ds=Object.values(ST.decks).sort((a,b)=>(b.upd||0)-(a.upd||0));
   return `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="font-size:24px;flex:1">Decks · Core</h2><button class="btn sm pri" data-a="newdeck">Nouveau deck</button><button class="btn sm" data-a="importdeck">Importer une liste</button></div>
-  <div style="margin-top:12px">${ds.length?`<div class="list">${ds.map(d=>{const s=deckStats(d);const ok=s.tot>=60&&s.inks.length<=2&&!s.over.length&&!s.illegal.length;return `<div class="it" style="grid-template-columns:auto minmax(0,1fr) auto"><span style="display:flex;gap:3px">${s.inks.map(i=>`<span class="dot" style="background:${(INKS[i]||[0,'var(--steel)'])[1]}"></span>`).join('')||'<span class="dot"></span>'}</span><div><button class="nm" data-a="opendeck" data-id="${esc(d.id)}">${esc(d.name)}</button><div class="sub">${s.tot} cartes · ${s.miss?s.miss+' manquantes ('+E(s.missCost)+')':'complet dans ta collection'}</div></div><span class="tag ${ok?'good':'bad'}">${ok?'Valide':'À finir'}</span></div>`}).join('')}</div>`:`<div class="card empty"><h2 style="font-size:19px">Aucun deck</h2><p>Crée un deck à partir de ta collection ou colle une liste (format « 4 Nom - Version »).</p></div>`}</div>`;
+  ${coachUI()}<div style="margin-top:12px">${ds.length?`<div class="list">${ds.map(d=>{const s=deckStats(d);const ok=s.tot>=60&&s.inks.length<=2&&!s.over.length&&!s.illegal.length;return `<div class="it" style="grid-template-columns:auto minmax(0,1fr) auto"><span style="display:flex;gap:3px">${s.inks.map(i=>`<span class="dot" style="background:${(INKS[i]||[0,'var(--steel)'])[1]}"></span>`).join('')||'<span class="dot"></span>'}</span><div><button class="nm" data-a="opendeck" data-id="${esc(d.id)}">${esc(d.name)}</button><div class="sub">${s.tot} cartes · ${s.miss?s.miss+' manquantes ('+E(s.missCost)+')':'complet dans ta collection'}</div></div><span class="tag ${ok?'good':'bad'}">${ok?'Valide':'À finir'}</span></div>`}).join('')}</div>`:`<div class="card empty"><h2 style="font-size:19px">Aucun deck</h2><p>Crée un deck à partir de ta collection ou colle une liste (format « 4 Nom - Version »).</p></div>`}</div>`;
 }
 function vDeck(d){
   const s=deckStats(d),mx=Math.max(1,...s.curve);
-  const chk=[[s.tot>=60,`${s.tot}/60 cartes minimum`],[s.inks.length>=1&&s.inks.length<=2,`${s.inks.length} encre${s.inks.length>1?'s':''} (max 2)`],[!s.over.length,s.over.length?'Plus de 4 exemplaires : '+s.over.map(x=>x[0]).join(', '):'4 exemplaires max respecté'],[!s.illegal.length,s.illegal.length?s.illegal.length+' carte(s) non légale(s) en Core':'Toutes légales en Core']];
+  const chk=[[s.tot>=60,`${s.tot}/60 cartes minimum`],[s.inks.length>=1&&s.inks.length<=2,`${s.inks.length} encre${s.inks.length>1?'s':''} (max 2)`],[!s.over.length,s.over.length?'Plus de 4 exemplaires : '+s.over.map(x=>x[0]).join(', '):'4 exemplaires max respecté'],[!s.illegal.length,s.illegal.length?s.illegal.length+' carte(s) non légale(s) en '+(d.fmt==='inf'?'Infinity':'Core'):'Toutes légales en '+(d.fmt==='inf'?'Infinity':'Core')]];
   const grp={};for(const id of s.ids){const c=BY[id]||{};const k=c.cost??'?';(grp[k]=grp[k]||[]).push(id)}
   const lines=Object.keys(grp).sort((a,b)=>(a==='?'?99:+a)-(b==='?'?99:+b)).map(k=>`<div class="sub" style="padding:8px 12px;background:var(--pan2);font-weight:600">Coût ${esc(k)} · ${grp[k].reduce((x,id)=>x+d.cards[id],0)}</div>`+grp[k].map(id=>{const c=BY[id]||{name:id,ver:'',id};const q=d.cards[id],have=dOwned(id,BY[id]);return `<div class="it"><span class="dot" style="background:${dotBg(c)}"></span><div><button class="nm" data-a="card" data-id="${esc(id)}">${esc(full(c))}</button><div class="sub">${c.iw?'Encrable':'Non encrable'} · ${esc((c.type||'').split(' · ')[0]||'—')} · <span class="${have>=q?'up':'dn'}">${have>=q?'possédée':'manque '+(q-have)}</span></div></div><div class="stp"><button data-a="dq" data-id="${esc(id)}" data-d="-1" aria-label="Retirer">−</button><b class="num">${q}</b><button data-a="dq" data-id="${esc(id)}" data-d="1" aria-label="Ajouter">+</button></div></div>`}).join('')).join('');
   const res=filtered('deck');
   return `<div class="btns" style="justify-content:space-between"><button class="btn sm" data-a="closedeck">← Decks</button><span class="btns"><button class="btn sm" data-a="exportdeck">Copier la liste</button><button class="btn sm" data-a="deldeck">Supprimer</button></span></div>
-  <input class="in" style="margin-top:12px;font:700 20px Cinzel,serif" value="${esc(d.name)}" data-a="dname" aria-label="Nom du deck">
+  <input class="in" style="margin-top:12px;font:700 20px Cinzel,serif" value="${esc(d.name)}" data-a="dname" aria-label="Nom du deck"><div class="seg" style="margin-top:8px"><button class="btn sm${d.fmt!=='inf'?' pri':''}" data-a="dfmt" data-v="core">Core</button><button class="btn sm${d.fmt==='inf'?' pri':''}" data-a="dfmt" data-v="inf">Infinity</button></div>
   <div class="card" style="margin-top:12px">${chk.map(x=>`<span class="tag ${x[0]?'good':'bad'}">${esc(x[1])}</span>`).join('')}
   <div class="curve">${s.curve.map((v,i)=>`<div><b>${v||''}</b><i style="height:${v/mx*90}%"></i><span>${i===9?'9+':i}</span></div>`).join('')}</div></div>
   <div class="stats" style="margin-top:10px"><div class="kpi"><b class="num">${s.tot?Math.round(s.iw/s.tot*100):0}%</b><small>encrables (${s.iw})</small></div><div class="kpi"><b class="num">${s.avg.toFixed(2)}</b><small>coût moyen</small></div><div class="kpi"><b class="num">${E(s.val)}</b><small>valeur du deck</small></div><div class="kpi"><b class="num ${s.miss?'dn':'up'}">${E(s.missCost)}</b><small>${s.miss} à acheter</small></div></div>
@@ -608,6 +689,11 @@ document.addEventListener('click',e=>{
   else if(a==='close')closeSheet();
   else if(a==='q')setQty(id,+b.dataset.f,+b.dataset.d);
   else if(a==='view'){F.coll.grid=+b.dataset.g;render()}
+  else if(a==='dfmt'){const d=ST.decks[deckId];if(d){d.fmt=b.dataset.v==='inf'?'inf':'core';d.upd=Date.now();save('decks');render()}}
+  else if(a==='coachgo')coachBuild();
+  else if(a==='coachsave'){const r=CO.res;if(!r)return;const id=newDeck('Coach '+r.inks.map(i=>INKS[i][0]).join('/')+' '+(CO.fmt==='core'?'Core':'Infinity'),{...r.cards});ST.decks[id].fmt=CO.fmt;save('decks');closeSheet();view='decks';render();toast('Deck créé')}
+  else if(a==='askclaude'){const t=claudePrompt();sheetModal(`<div class="shd"><h2>Demander à Claude</h2><button class="x" data-a="close" aria-label="Fermer">×</button></div><p class="mut" style="font-size:15px">1. Copie la demande. 2. Ouvre Claude et colle-la : il cherchera la méta actuelle. 3. Copie la liste qu'il te donne, puis reviens ici : Decks → Importer une liste.</p><div class="btns" style="margin:10px 0"><button class="btn pri" data-a="cpprompt">Copier la demande</button><a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">Ouvrir Claude</a></div><textarea class="in" id="cprompt" style="min-height:220px" readonly>${esc(t)}</textarea>`)}
+  else if(a==='cpprompt'){const t=$('#cprompt');try{navigator.clipboard.writeText(t.value).then(()=>toast('Demande copiée'),()=>{t.select();toast('Sélectionne le texte et copie-le')})}catch(e){t.select();toast('Sélectionne le texte et copie-le')}}
   else if(a==='more'){F[b.dataset.c].lim+=150;render()}
   else if(a==='sync'){daily(true)}
   else if(a==='newdeck'){newDeck();render()}
@@ -633,6 +719,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   const t=e.target,a=t.dataset.a;
+  if(t.dataset.co){CO[t.dataset.co]=t.value;return}
   if(t.dataset.f&&t.dataset.k&&t.dataset.k!=='q'){F[t.dataset.f][t.dataset.k]=t.value;render()}
   else if(t.id==='csvf'&&t.files[0])t.files[0].text().then(x=>importColl(x,$('#repl').checked));
   else if(t.id==='jsonf'&&t.files.length)importJSONFiles([...t.files]);
