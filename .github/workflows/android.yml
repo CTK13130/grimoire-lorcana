@@ -171,8 +171,21 @@ jobs:
             --keystorealiaspass "${{ secrets.KEYSTORE_PASSWORD }}" \
             --androidreleasetype APK \
             --signing-type apksigner
-          cp "$(find android/app/build/outputs/apk/release -name '*.apk' | head -1)" Grimoire-Lorcana.apk
-          rm -f grimoire-release.p12
+          OUT=android/app/build/outputs/apk/release
+          ls -la "$OUT"
+          APK=$(ls "$OUT"/*-signed.apk 2>/dev/null | head -1)
+          if [ -z "$APK" ]; then
+            U=$(ls "$OUT"/*.apk | head -1)
+            zipalign -f -p 4 "$U" aligned.apk
+            apksigner sign --ks grimoire-release.p12 --ks-type PKCS12 --ks-key-alias grimoire \
+              --ks-pass "pass:${{ secrets.KEYSTORE_PASSWORD }}" --key-pass "pass:${{ secrets.KEYSTORE_PASSWORD }}" \
+              --out signed.apk aligned.apk
+            APK=signed.apk
+          fi
+          echo "APK retenue : $APK"
+          apksigner verify --verbose "$APK"
+          cp "$APK" Grimoire-Lorcana.apk
+          rm -f grimoire-release.p12 aligned.apk
 
       - uses: actions/upload-artifact@v5
         with:
