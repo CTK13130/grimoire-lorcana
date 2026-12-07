@@ -356,6 +356,7 @@ body{font-feature-settings:"lnum" 1;letter-spacing:.005em}
 .fxk b{font-weight:700;font-size:16px;color:var(--gold);letter-spacing:.01em}
 .fxk span,.fxr{font-style:italic;font-size:14px;line-height:1.5;color:var(--mut);margin:0}
 .fxsep{display:block;height:1px;margin:12px 0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--k1) 45%,var(--line)) 20%,color-mix(in srgb,var(--k2) 45%,var(--line)) 80%,transparent)}
+.sy svg{width:.95em;height:.95em;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .sy{display:inline-grid;place-items:center;width:1.35em;height:1.35em;margin:0 .12em;vertical-align:-.22em;border-radius:50%;background:color-mix(in srgb,var(--gold) 22%,transparent);border:1px solid color-mix(in srgb,var(--gold) 55%,transparent);color:var(--gold);font-size:.78em;font-style:normal;font-weight:700;line-height:1}
 #otab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:99px;background:var(--pan2);border:1px solid color-mix(in srgb,var(--gold) 60%,transparent);box-shadow:0 10px 30px rgba(0,0,0,.45);font-weight:600;font-size:14px;white-space:nowrap;animation:otain .4s cubic-bezier(.2,.8,.2,1)}
 #otab span{color:var(--gold)}
@@ -1129,19 +1130,22 @@ function vCfg(){
 
 /* ---------- fiche carte ---------- */
 const SYM={E:['↻','Exerter'],I:['⬡','Encre'],L:['◆','Lore'],S:['⚔','Force'],W:['⛨','Volonté'],C:['¤','Coût']};
-function fxInline(t){return esc(t).replace(/\{([A-Z])\}/g,(m,k)=>SYM[k]?`<span class="sy" title="${SYM[k][1]}" aria-label="${SYM[k][1]}">${SYM[k][0]}</span>`:m)}
+const SYMSVG={"E": "<path d=\"M12 4a8 8 0 1 1-7.4 5\" /><path d=\"M4 4v5h5\"/>", "I": "<path d=\"M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z\"/>", "L": "<path d=\"M12 3l6 9-6 9-6-9z\"/>", "S": "<path d=\"M5 19l9-9M14 4h6v6l-8 8-3-3z\"/><path d=\"M4 16l4 4\"/>", "W": "<path d=\"M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z\"/>", "C": "<circle cx=\"12\" cy=\"12\" r=\"7\"/>"};const SYMU={'⟳':'E','⬡':'I','◊':'L','¤':'S','⛉':'W'};
+function fxInline(t){return esc(t).replace(/\{([A-Z])\}|([⟳⬡◊¤⛉])/g,(m,k,u)=>{k=k||SYMU[u];return SYM[k]?`<span class="sy" title="${SYM[k][1]}" aria-label="${SYM[k][1]}"><svg viewBox="0 0 24 24">${SYMSVG[k]}</svg></span>`:m})}
 function fxHTML(txt,c){
   const kws=(c&&c.kw||[]).map(k=>String(k).toLowerCase());
   const up=w=>{const r=w.replace(/\{[A-Z]\}/g,'');return /[A-ZÀ-ÖØ-Þ]/.test(r)&&!/[a-zß-öø-ÿ]/.test(r)};
   const raw=String(txt||'').replace(/\r/g,'').split(/\n+/).map(x=>x.trim()).filter(Boolean),lines=[];
   const bal=t=>(t.match(/\(/g)||[]).length<=(t.match(/\)/g)||[]).length;
   const isStart=l=>{const w=l.split(' ')[0];return (up(w)&&w.replace(/[^A-Za-zÀ-ÿ]/g,'').length>1)||/^[^\s(]+(?: [+-]?\d+)? \(/.test(l)||kws.some(k=>l.toLowerCase().startsWith(k))||/^\(/.test(l)};
-  for(const l of raw){const k=lines.length-1;if(k>=0&&!(bal(lines[k])&&/[.!?)»]$/.test(lines[k])&&isStart(l)))lines[k]+=' '+l;else lines.push(l)}
+  const isKw=l=>!/[()]/.test(l)&&l.split(' ').length<=4&&!/[.,;:!?]$/.test(l)&&/^[A-ZÀ-Þ][a-zà-ÿ]/.test(l);
+  for(const l of raw){const k=lines.length-1;if(k>=0&&!(bal(lines[k])&&(/[.!?)»]$/.test(lines[k])||isKw(lines[k]))&&(isStart(l)||isKw(l))))lines[k]+=' '+l;else lines.push(l)}
   const out=lines.map(l=>{
     const kwm=/^([^()]{2,40}?)\s*\((.+)\)\s*$/.exec(l);
     if(kwm&&!up(kwm[1].split(' ')[0])&&(kws.some(k=>kwm[1].toLowerCase().startsWith(k))||kwm[1].split(' ').length<=3))
       return `<div class="fxk"><b>${fxInline(kwm[1])}</b><span>${fxInline(kwm[2])}</span></div>`;
     if(/^\(.*\)$/.test(l))return `<p class="fxr">${fxInline(l.slice(1,-1))}</p>`;
+    if(isKw(l))return `<div class="fxk"><b>${fxInline(l)}</b></div>`;
     const w=l.split(' ');let n=0;while(n<w.length-1&&((up(w[n])&&w[n].replace(/[^A-Za-zÀ-ÿ]/g,'').length>0)||(n>0&&/^[!?…:]+$/.test(w[n]))))n++;
     if(n>0&&!(n===1&&w[0].replace(/[^A-Za-zÀ-ÿ]/g,'').length<2))return `<div class="fxa"><span class="fxn">${fxInline(w.slice(0,n).join(' '))}</span><p>${fxInline(w.slice(n).join(' '))}</p></div>`;
     return `<p class="fxp">${fxInline(l)}</p>`});
@@ -1327,7 +1331,9 @@ async function otaBoot(){
 async function otaCheck(manual){
   if(!manual&&Date.now()-(ST.cfg.otaLast||0)<5*60e3)return;
   ST.cfg.otaLast=Date.now();save('cfg');
-  try{const r=await fetch(`https://api.github.com/repos/${OTA_REPO}/commits?path=www/index.html&per_page=1`,{headers:{Accept:'application/vnd.github+json'}});
+  try{const r=await fetch(`https://api.github.com/repos/${OTA_REPO}/commits?path=www/index.html&per_page=1&_=${Date.now()}`,{cache:'no-store',headers:{Accept:'application/vnd.github+json'}});
+    if(r.status===304){if(manual)toast("L'appli est à jour");return}
+    if(r.status===403||r.status===429){if(manual)toast('GitHub limite les vérifications : réessaie dans un moment');return}
     if(!r.ok)throw 0;const c=(await r.json())[0];if(!c)throw 0;
     const date=Date.parse(c.commit.committer.date),sha=c.sha;
     if(!(date>curVer())){if(manual)toast("L'appli est à jour");return}
