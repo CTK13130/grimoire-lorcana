@@ -495,9 +495,9 @@ function mergeCards(list){
   CARDS=Object.values(m);index();
 }
 function fromLJ(c){
-  const set=String(c.setCode||''),sp=/special/i.test(c.rarity||'')&&/^\d+$/.test(set),num=String(c.number??'');
+  const set0=String(c.setCode||''),pg=c.promoGrouping?String(c.promoGrouping):'',sp=!pg&&/special/.test(String(c.rarity||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''))&&/^\d+$/.test(set0),set=pg||set0,num=String(c.number??'');
   const col=String(c.color||'').split('-').map(normInk).filter(Boolean),im=c.images?(c.images.full||c.images.thumbnail||''):'',ex=c.externalLinks||{},co=c.allowedInFormats&&c.allowedInFormats.Core;
-  return {id:(sp?'S'+set:set)+'-'+num,set:sp?'S'+set:set,num,name:c.name||'',ver:c.version||'',inks:col,ink:col[0]||'',cost:c.cost??null,iw:!!c.inkwell,rar:normRar(c.rarity),type:(TYFR[c.type]||c.type||'')+((c.subtypes||[]).some(x=>/^(song|chanson)$/i.test(x))?' · Chanson':''),cls:(c.subtypes||[]).filter(x=>!/^(song|chanson)$/i.test(x)).join(' · '),str:c.strength??null,wil:c.willpower??null,lore:c.lore??null,txtfr:c.fullText||'',kw:Array.isArray(c.keywordAbilities)?c.keywordAbilities:[],move:c.moveCost??null,fv:(()=>{const f=c.foilTypes;if(!Array.isArray(f)||!f.length)return undefined;const n=f.some(x=>/^none$/i.test(x)),y=f.some(x=>!/^none$/i.test(x));return n&&y?'both':y?'foil':n?'normal':undefined})(),img:/^https:\/\//.test(im)?im:'',th:/^https:\/\//.test((c.images||{}).thumbnail||'')?c.images.thumbnail:'',cm:/^https:\/\//.test(ex.cardmarketUrl||'')?ex.cardmarketUrl:'',cmid:ex.cardmarketId||null,tcgu:/^https:\/\//.test(ex.tcgPlayerUrl||'')?ex.tcgPlayerUrl:'',core:co?(co.allowed!==false&&!co.bannedSince):undefined,banned:!!(co&&co.bannedSince),fr:true,lj:true};
+  return {id:(sp?'S'+set:set)+'-'+num,set:sp?'S'+set:set,num,...(pg?{ch:set0}:{}),name:c.name||'',ver:c.version||'',inks:col,ink:col[0]||'',cost:c.cost??null,iw:!!c.inkwell,rar:normRar(c.rarity),type:(TYFR[c.type]||c.type||'')+((c.subtypes||[]).some(x=>/^(song|chanson)$/i.test(x))?' · Chanson':''),cls:(c.subtypes||[]).filter(x=>!/^(song|chanson)$/i.test(x)).join(' · '),str:c.strength??null,wil:c.willpower??null,lore:c.lore??null,txtfr:c.fullText||'',kw:Array.isArray(c.keywordAbilities)?c.keywordAbilities:[],move:c.moveCost??null,fv:(()=>{const f=c.foilTypes;if(!Array.isArray(f)||!f.length)return undefined;const n=f.some(x=>/^none$/i.test(x)),y=f.some(x=>!/^none$/i.test(x));return n&&y?'both':y?'foil':n?'normal':undefined})(),img:/^https:\/\//.test(im)?im:'',th:/^https:\/\//.test((c.images||{}).thumbnail||'')?c.images.thumbnail:'',cm:/^https:\/\//.test(ex.cardmarketUrl||'')?ex.cardmarketUrl:'',cmid:ex.cardmarketId||null,tcgu:/^https:\/\//.test(ex.tcgPlayerUrl||'')?ex.tcgPlayerUrl:'',core:co?(co.allowed!==false&&!co.bannedSince):undefined,banned:!!(co&&co.bannedSince),fr:true,lj:true};
 }
 function dedupeQ(){
   const m={};for(const c of CARDS)m[c.id]=c;let ch=false;
@@ -1131,15 +1131,18 @@ function vCfg(){
 const SYM={E:['↻','Exerter'],I:['⬡','Encre'],L:['◆','Lore'],S:['⚔','Force'],W:['⛨','Volonté'],C:['¤','Coût']};
 function fxInline(t){return esc(t).replace(/\{([A-Z])\}/g,(m,k)=>SYM[k]?`<span class="sy" title="${SYM[k][1]}" aria-label="${SYM[k][1]}">${SYM[k][0]}</span>`:m)}
 function fxHTML(txt,c){
-  const lines=String(txt||'').replace(/\r/g,'').split(/\n+/).map(x=>x.trim()).filter(Boolean);
   const kws=(c&&c.kw||[]).map(k=>String(k).toLowerCase());
   const up=w=>{const r=w.replace(/\{[A-Z]\}/g,'');return /[A-ZÀ-ÖØ-Þ]/.test(r)&&!/[a-zß-öø-ÿ]/.test(r)};
+  const raw=String(txt||'').replace(/\r/g,'').split(/\n+/).map(x=>x.trim()).filter(Boolean),lines=[];
+  const bal=t=>(t.match(/\(/g)||[]).length<=(t.match(/\)/g)||[]).length;
+  const isStart=l=>{const w=l.split(' ')[0];return (up(w)&&w.replace(/[^A-Za-zÀ-ÿ]/g,'').length>1)||/^[^\s(]+(?: [+-]?\d+)? \(/.test(l)||kws.some(k=>l.toLowerCase().startsWith(k))||/^\(/.test(l)};
+  for(const l of raw){const k=lines.length-1;if(k>=0&&!(bal(lines[k])&&/[.!?)»]$/.test(lines[k])&&isStart(l)))lines[k]+=' '+l;else lines.push(l)}
   const out=lines.map(l=>{
     const kwm=/^([^()]{2,40}?)\s*\((.+)\)\s*$/.exec(l);
     if(kwm&&!up(kwm[1].split(' ')[0])&&(kws.some(k=>kwm[1].toLowerCase().startsWith(k))||kwm[1].split(' ').length<=3))
       return `<div class="fxk"><b>${fxInline(kwm[1])}</b><span>${fxInline(kwm[2])}</span></div>`;
     if(/^\(.*\)$/.test(l))return `<p class="fxr">${fxInline(l.slice(1,-1))}</p>`;
-    const w=l.split(' ');let n=0;while(n<w.length-1&&up(w[n])&&w[n].replace(/[^A-Za-zÀ-ÿ]/g,'').length>0)n++;
+    const w=l.split(' ');let n=0;while(n<w.length-1&&((up(w[n])&&w[n].replace(/[^A-Za-zÀ-ÿ]/g,'').length>0)||(n>0&&/^[!?…:]+$/.test(w[n]))))n++;
     if(n>0&&!(n===1&&w[0].replace(/[^A-Za-zÀ-ÿ]/g,'').length<2))return `<div class="fxa"><span class="fxn">${fxInline(w.slice(0,n).join(' '))}</span><p>${fxInline(w.slice(n).join(' '))}</p></div>`;
     return `<p class="fxp">${fxInline(l)}</p>`});
   const col=(c&&inkOf(c).map(i=>(INKS[i]||[0,'var(--gold)'])[1]))||[];
