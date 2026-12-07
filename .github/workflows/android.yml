@@ -37,6 +37,9 @@ jobs:
       - name: Compiler l'APK finale signée
         run: |
           chmod +x android/gradlew
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          export PATH="$PATH:$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)"
+          which apksigner
           npx cap build android \
             --keystorepath "$PWD/grimoire-release.p12" \
             --keystorepass "${{ secrets.KEYSTORE_PASSWORD }}" \
