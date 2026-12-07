@@ -26,6 +26,14 @@ jobs:
       - name: Installer Capacitor
         run: npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
 
+      - name: Intégrer la police des titres (Cinzel) pour le hors-ligne
+        continue-on-error: true
+        run: |
+          npm install --no-save @fontsource/cinzel@5
+          mkdir -p www/fonts
+          cp node_modules/@fontsource/cinzel/files/cinzel-latin-600-normal.woff2 node_modules/@fontsource/cinzel/files/cinzel-latin-700-normal.woff2 www/fonts/
+          ls -la www/fonts
+
       - name: Intégrer toutes les cartes, leurs images et les cotes Cardmarket
         run: |
           python3 -m pip install --quiet pillow
@@ -40,7 +48,7 @@ jobs:
               return urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=t).read()
 
           def key(c):
-              sp = "special" in str(c.get("rarity") or "").lower()
+              sp = "special" in str(c.get("rarity") or "").lower() and str(c.get("setCode")).isdigit()
               return ("S" if sp else "") + str(c.get("setCode")) + "-" + str(c.get("number"))
 
           def compact(c):
@@ -60,15 +68,17 @@ jobs:
               print("LorcanaJSON injoignable, base intégrée conservée :", e)
               sys.exit(0)
 
-          cards, jobs, seen = [], [], set()
+          cards, jobs, seen, ids = [], [], set(), set()
           for lang, data in (("fr", fr), ("en", en)):
               for c in data.get("cards", []):
                   if c.get("setCode") is None or c.get("number") is None:
                       continue
                   k = key(c)
-                  if k in seen:
+                  if k in seen or (c.get("id") is not None and c.get("id") in ids):
                       continue
                   seen.add(k)
+                  if c.get("id") is not None:
+                      ids.add(c.get("id"))
                   cards.append(compact(c))
                   im = (c.get("images") or {})
                   url = im.get("full") or im.get("thumbnail")
@@ -142,7 +152,7 @@ jobs:
       - name: Créer le projet Android
         run: |
           npx cap add android
-          sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"1.4.${{ github.run_number }}\"/" android/app/build.gradle
+          sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"1.5.${{ github.run_number }}\"/" android/app/build.gradle
           grep -E "versionCode|versionName" android/app/build.gradle
           npx cap sync android
 
@@ -172,7 +182,7 @@ jobs:
       - name: Publier la version téléchargeable
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.4.${{ github.run_number }}
-          name: Grimoire Lorcana 1.4.${{ github.run_number }}
-          body: Onglet Recherche complet, liste de souhaits, vrais symboles d'encre et de rareté, accueil simplifié, cote Cardmarket seule, nouveau constructeur de decks.
+          tag_name: v1.5.${{ github.run_number }}
+          name: Grimoire Lorcana 1.5.${{ github.run_number }}
+          body: Nouvelle DA (polices, titres dorés, mise en page centrée), logos animés pour chaque chapitre, fonds aux couleurs des chapitres, quêtes sans doublons anglais.
           files: Grimoire-Lorcana.apk
