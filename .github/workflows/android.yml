@@ -104,6 +104,105 @@ jobs:
           for code, s in (fr.get("sets") or {}).items():
               sets[code] = {"name": s.get("name")}
 
+          # Promos absentes de LorcanaJSON : ajoutées depuis TCGplayer (via tcgcsv), données de jeu reprises
+          # de la carte de base du même nom, cote Cardmarket retrouvée par le nom du produit.
+          try:
+              import re
+              def nn(x):
+                  return re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFD", str(x or "")).encode("ascii", "ignore").decode().lower())
+              known_tcg = {int(t) for t in ((c.get("externalLinks") or {}).get("tcgPlayerId") for c in cards) if t}
+              known_cm = {(c.get("externalLinks") or {}).get("cardmarketId") for c in cards}
+              frk0 = {key(c): c for c in fr.get("cards", []) if c.get("setCode") is not None}
+              base = {}
+              for c in en.get("cards", []):
+                  if c.get("setCode") is None:
+                      continue
+                  k0 = (nn(c.get("name")), nn(c.get("version")))
+                  if k0 not in base or str(c.get("setCode")).isdigit():
+                      base[k0] = c
+              try:
+                  cmp = json.loads(get("https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_19.json", 120)).get("products", [])
+              except Exception as e:
+                  print("Catalogue Cardmarket injoignable :", e)
+                  cmp = []
+              cmby = {}
+              for p in cmp:
+                  if p.get("idProduct") in known_cm:
+                      continue
+                  nm = re.sub(r"\s*\((V\.\d+|[^)]*Promo[^)]*)\)\s*$", "", str(p.get("name") or ""))
+                  cmby.setdefault(nn(nm), []).append(p)
+              used = {key(c) for c in cards}
+              def fin0(c):
+                  f = c.get("foilTypes") or []
+                  return "n" if f == ["None"] else "f"
+              notcg = {(nn(c.get("name")), nn(c.get("version")), fin0(c)) for c in en.get("cards", [])
+                       if c.get("setCode") is not None and not str(c.get("setCode")).isdigit() and not (c.get("externalLinks") or {}).get("tcgPlayerId")}
+              added = 0
+              SKIP = re.compile(r"set of|collection|bundle|expo promo set|ink drop|serial numbered|jp exclusive|cs exclusive", re.I)
+              for gid in (23234, 23305, 17690):
+                  pd = json.loads(get(f"https://tcgcsv.com/tcgplayer/71/{gid}/products", 60)).get("results", [])
+                  pr = json.loads(get(f"https://tcgcsv.com/tcgplayer/71/{gid}/prices", 60)).get("results", [])
+                  fins = {}
+                  for r in pr:
+                      fins.setdefault(r.get("productId"), set()).add(r.get("subTypeName"))
+                  for p in pd:
+                      pid = int(p["productId"])
+                      if pid in known_tcg or SKIP.search(p.get("name", "")):
+                          continue
+                      ex = {e["name"]: e["value"] for e in p.get("extendedData", [])}
+                      num = str(ex.get("Number") or "").strip()
+                      if not num:
+                          continue
+                      full_name = re.sub(r"\s*\([^)]*\)", "", p["name"]).strip()
+                      nm, _, ver = full_name.partition(" - ")
+                      b = base.get((nn(nm), nn(ver)))
+                      if not b:
+                          print("Promo TCGplayer sans carte de base :", p["name"])
+                          continue
+                      t = fins.get(pid, set())
+                      is_foil = "(Foil)" in p["name"] or "Top 128" in p["name"] or (t and "Normal" not in t)
+                      both = "Normal" in t and any(x != "Normal" for x in t)
+                      if (nn(nm), nn(ver), "f" if is_foil else "n") in notcg:
+                          print("Déjà dans LorcanaJSON (sans lien TCGplayer) :", p["name"])
+                          continue
+                      grp = "PX"
+                      n2 = num
+                      while grp + "-" + n2 in used:
+                          n2 = n2 + "b"
+                      used.add(grp + "-" + n2)
+                      o = compact(b)
+                      bf = frk0.get(key(b))
+                      if bf:
+                          for k3 in ("name", "version", "fullText", "subtypes", "type"):
+                              if bf.get(k3) is not None:
+                                  o[k3] = bf[k3]
+                      else:
+                          o["lang"] = "en"
+                      o["setCode"] = grp
+                      o["promoGrouping"] = grp
+                      o["number"] = n2
+                      o["rarity"] = "Special"
+                      o["foilTypes"] = ["None", "Holo"] if both else (["Holo"] if is_foil else ["None"])
+                      if both:
+                          o["dual"] = True
+                      o.pop("allowedInFormats", None)
+                      links = {"tcgPlayerId": pid, "tcgPlayerUrl": p.get("url") or ""}
+                      cands = cmby.get(nn(full_name), [])
+                      if len(cands) == 1:
+                          links["cardmarketId"] = cands[0]["idProduct"]
+                      o["externalLinks"] = links
+                      o["promoNote"] = re.sub(r"^.*?\(|\)$", "", p["name"]) if "(" in p["name"] else ""
+                      cards.append(o)
+                      img = str(p.get("imageUrl") or "").replace("_200w", "_in_1000x1000")
+                      if img.startswith("https://"):
+                          jobs.append((grp + "-" + n2, img))
+                      added += 1
+                      print("Promo ajoutée :", grp + "-" + n2, "|", p["name"], "|", "foil" if is_foil else "normale", "+ foil" if both else "", "| Cardmarket", links.get("cardmarketId"), "(" + str(len(cands)) + " candidat(s))")
+              sets["PX"] = {"name": "Promos supplémentaires"}
+              print(added, "promos ajoutées depuis TCGplayer")
+          except Exception as e:
+              print("Ajout des promos TCGplayer impossible :", e)
+
           os.makedirs(OUT + "/data", exist_ok=True)
           os.makedirs(OUT + "/img", exist_ok=True)
           # Promos qui existent en normale ET en foil sous le même numéro.
