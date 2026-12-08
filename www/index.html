@@ -646,7 +646,7 @@ html{overflow-x:hidden}
 .tile.no{opacity:1;filter:none}.tile.no::after{content:"";position:absolute;inset:0;z-index:4;border-radius:inherit;background:light-dark(rgba(243,234,214,.62),rgba(8,12,24,.64));pointer-events:none}
 .mkw{will-change:auto}
 html,body,*{scrollbar-width:none}::-webkit-scrollbar{display:none;width:0;height:0}
-.chapbg{filter:none!important;mix-blend-mode:normal!important;opacity:.36;inset:auto!important;left:-21.5%!important;top:-46%!important;width:143%!important;height:auto!important;max-width:none!important;aspect-ratio:5/7;object-fit:cover!important;object-position:center top!important;transform:none!important}.chapc2 .chapbg{opacity:.22}
+.chapbg{filter:none!important;mix-blend-mode:normal!important;opacity:.36;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;object-fit:cover!important;object-position:50% 15%!important;transform:scale(1.5)!important;transform-origin:50% 30%!important}.chapc2 .chapbg{opacity:.22}
 .chapmark,.chapname{filter:none!important}
 .big img.bhi{opacity:0;transition:opacity .18s ease}.big img.bhi.on{opacity:1}.big .face{background:var(--pan2)}
 .ov.on{animation:ovin .22s ease}@keyframes ovin{from{opacity:0}}
@@ -1193,7 +1193,7 @@ function chapName(code){const n=setName(code),m=/^Qu[êe]te des Illumineurs\s*[:
 function vChapters(home){
   const lj=CARDS.some(c=>c.lj),by={};for(const c of CARDS){if(!c.name||c.stub)continue;if(lj&&!c.lj&&!/^\d+$/.test(c.set))continue;const k=chap(c);(by[k]=by[k]||[]).push(c)}
   const t=totals();
-  const rows=Object.keys(by).sort(chapOrder).map(code=>{const l=by[code],own=l.filter(c=>owned(c.id)).length,val=l.reduce((a,c)=>a+lineVal(c.id),0);const cover=l.slice().sort((a,b)=>unit(b.id,0)[0]-unit(a.id,0)[0]||(b.rar==='enchanted')-(a.rar==='enchanted'))[0];
+  const rows=Object.keys(by).sort(chapOrder).map(code=>{const l=by[code],own=l.filter(c=>owned(c.id)).length,val=l.reduce((a,c)=>a+lineVal(c.id),0);const cover=l.filter(c=>/Personnage|Character/.test(c.type||'')).concat(l.filter(c=>!/Lieu|Location/.test(c.type||''))).concat(l).sort((a,b)=>(/Personnage|Character/.test(b.type||''))-(/Personnage|Character/.test(a.type||''))||unit(b.id,0)[0]-unit(a.id,0)[0]||(b.rar==='enchanted')-(a.rar==='enchanted'))[0];
     const lg=CLOGO[code],ik=[...new Set(l.flatMap(c=>c.inks||[]))].slice(0,2).map(i=>(INKS[i]||[0,'#3a3150'])[1]);return `<button class="chap chapl" data-a="chap" data-s="${esc(code)}" aria-label="${esc(setName(code))}">${lg?`<img class="chapimg" decoding="async" src="${lg}" alt="">`:`<span class="chapgen${CHBG[code]?' chapc2':''}" style="--a:${ik[0]||'#3a3150'};--b:${ik[1]||ik[0]||'#1c1826'};${chBg(code)}">${pic(cover,'chapbg')}${CMARK[code]?mk(code):chapName(code)}</span>`}<span class="chapt"><small class="mut">${/^\d+$/.test(code)?'Chapitre '+esc(code):/^Q/.test(code)?'Quête '+esc(code.slice(1)):'Hors chapitre · '+esc(code)}</small>${progRows(l)}${val?`<small class="mut num cval">${E(val)}</small>`:''}</span></button>`}).join('');
   return (home?'':`<h2 class="ptitle">Collection</h2><p class="mut pdesc" style="font-size:14px">${t.n.toLocaleString('fr-FR')} cartes · ${t.u.toLocaleString('fr-FR')} uniques · ${E(t.v)}</p>`)+`
   ${home?'':`<input class="in" type="search" placeholder="Chercher une carte dans tous les chapitres…" value="${esc(F.coll.q)}" data-f="coll" data-k="q" aria-label="Rechercher" style="margin-bottom:12px">`}
