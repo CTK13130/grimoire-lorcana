@@ -45,7 +45,7 @@ def mech_tags(text, ty, subtypes, cost):
     if _f(r"\bdamaged (?:character|opposing|characters)|characters? with damage|has damage|for each damage|damage counters? on|is damaged", b):
         W.add("Damage")
     # Sacrifice et effets quand un personnage est banni
-    if _f(r"banish (?:one of your|another of your|this character|this item|it\b|them\b|your)", b):
+    if _f(r"banish (?:one of your|another of your|chosen character of yours|a character of yours|one or more of your)", b):
         G.add("Sac")
     if _f(r"(?:when|whenever) (?:this character|one of your (?:other )?characters|another (?:of your )?characters?|a character of yours|this item|one of your items) (?:is|are) banished", b):
         W.add("Sac")

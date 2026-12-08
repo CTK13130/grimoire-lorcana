@@ -1043,13 +1043,15 @@ function buildFor(inks,o){
 }
 /* ---------- coach : moteur de synergies ---------- */
 const RNAME={'r:draw':'pioche','r:removal':'élimination','r:ramp':"accélération d'encre",'r:lore':'gain de lore','r:heal':'soin','r:tutor':'recherche de cartes','r:discard':'défausse adverse','r:protect':'protection','r:evasive':'évasif','r:rush':'attaque rapide'};
-const TNAME={Song:'Chansons',Item:'Objets',Location:'Lieux',Action:'Actions',Damage:'Dommages',Inkwell:"Réserve d'encre",Banish:'Bannissement',Singer:'Chanteurs'};
+const TNAME={Song:'Chansons',Item:'Objets',Location:'Lieux',Action:'Actions',Damage:'Dommages',Inkwell:"Réserve d'encre",Banish:'Bannissement',Singer:'Chanteurs',Mover:'Déplacements vers les lieux',Sac:'Bannir ses personnages',Discard:'Défausse et récupération',OppDiscard:'Défausse adverse',Ready:'Redresser',Exert:'Épuiser puis punir',Bounce:"Rejouer les effets d'entrée",Boost:'Boost (cartes dessous)',Ramp:"Accélération d'encre",Hand:'Main pleine',Shift:'Alter (Shift)'};
+const MW={Song:1.1,Singer:1.1,Item:1,Location:1,Mover:1,Action:.7,Damage:.8,Sac:1.2,Discard:1,OppDiscard:1,Ready:.8,Exert:.9,Bounce:.6,Boost:1.3,Ramp:.5,Hand:.4,Hero:.2,Ally:.2,Villain:.2,Banish:.6,Inkwell:.4};
+const mw=t=>MW[t]??1;
 const themeName=t=>t?(TNAME[t]||SUBFR[t]||t):'Meilleures cartes';
 const tgs=c=>c.tg||[];
 const hasT=(c,t)=>tgs(c).includes(t);
 function roleB(c,st){let b=0;if(hasT(c,'r:draw'))b+=1.4;if(hasT(c,'r:removal'))b+=st==='aggro'?1.2:2;if(hasT(c,'r:ramp'))b+=st==='control'?1:.5;if(hasT(c,'r:tutor'))b+=.8;if(hasT(c,'r:protect'))b+=.4;if(hasT(c,'r:evasive'))b+=st==='aggro'?1:.5;if(hasT(c,'r:lore'))b+=.6;return b}
 function synPool(inks,o){const m={};for(const c of CARDS){if(!legalFor(c,o.fmt))continue;const ci=inkOf(c);if(!ci.length||!ci.every(i=>inks.includes(i)))continue;
-  const k=full(c).toLowerCase(),p=m[k];if(!p||(!p.tg&&c.tg)||(o.own&&dOwned(c.id,c)>dOwned(p.id,p))||(/^\d+$/.test(c.set)&&!/^\d+$/.test(p.set)&&!(!c.tg&&p.tg)))m[k]=c}
+  const k=(c.en||full(c)).toLowerCase().replace(/\s+-\s+/g,' '),p=m[k];if(!p||(!p.tg&&c.tg)||(o.own&&dOwned(c.id,c)>dOwned(p.id,p))||(/^\d+$/.test(c.set)&&!/^\d+$/.test(p.set)&&!(!c.tg&&p.tg)))m[k]=c}
   return Object.values(m).map(c=>({c,cap:o.own?Math.min(4,dOwned(c.id,c)):4})).filter(x=>x.cap>0)}
 const GENERIC=new Set(['Hero','Ally','Villain','Action','Damage','Banish','Inkwell']);
 let MSTAT=null;
@@ -1059,39 +1061,51 @@ function metaStats(fmt){const ds=(ST.meta||[]).filter(m=>(m.fmt==='inf')===(fmt=
 const coOf=(M,a,b)=>M.co[a<b?a+'|'+b:b+'|'+a]||0;
 function synBuild(inks,o){
   const pool=synPool(inks,o);if(pool.length<18)return [];
-  for(const x of pool)x.b=cscore(x.c,o.style)+roleB(x.c,o.style);
-  const pay={},prov={};for(const x of pool)for(const t of tgs(x.c)){if(t.startsWith('w:'))(pay[t.slice(2)]=pay[t.slice(2)]||[]).push(x);else if(t.startsWith('p:'))(prov[t.slice(2)]=prov[t.slice(2)]||[]).push(x)}
-  const themes=[null,...Object.keys(pay).filter(t=>!GENERIC.has(t)&&pay[t].length>=2&&(prov[t]||[]).length>=(t==='Song'||t==='Item'||t==='Location'?4:6))];
-  const out=[];for(const th of themes){const r=assemble(pool,th,pay,prov,inks,o);if(r)out.push(r)}
+  for(const x of pool){x.b=cscore(x.c,o.style)+roleB(x.c,o.style);x.G=new Set();x.W=new Set();for(const t of tgs(x.c)){if(t.startsWith('p:'))x.G.add(t.slice(2));else if(t.startsWith('w:'))x.W.add(t.slice(2))}}
+  const N=pool.length,M=MSTAT&&MSTAT.n?MSTAT:null;
+  // synergie entre deux cartes : l'une alimente une mécanique dont l'autre profite (dans les deux sens), Alter sur le même personnage, et duo vu en tournoi
+  const pair=(a,b)=>{let v=0,why=null,best=0;const f=(g,w)=>{for(const t of g.G)if(w.W.has(t)){const k=mw(t);v+=k;if(k>best){best=k;why=t}}};f(a,b);f(b,a);
+    if(a.c.name===b.c.name&&hasT(a.c,'shift')!==hasT(b.c,'shift')){v+=1.6;if(1.6>best){best=1.6;why='Shift'}}
+    if(M){const c=coOf(M,full(a.c),full(b.c))/M.n;if(c){v+=2*c;if(!why)why='méta'}}
+    return [v,why]};
+  const S=pool.map(()=>new Float32Array(N)),WHY={};
+  for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){const [v,w]=pair(pool[i],pool[j]);if(v){S[i][j]=S[j][i]=v;WHY[i+'|'+j]=w}}
+  pool.forEach((x,i)=>{x.i=i;let a=Array.from(S[i]).sort((p,q)=>q-p).slice(0,10);x.pot=a.reduce((p,q)=>p+q,0)});
+  // départs variés : les cartes au plus fort potentiel de synergie, de mécaniques différentes
+  const seeds=[],used=new Set();for(const x of pool.slice().sort((a,b)=>(b.pot+b.b*.3)-(a.pot+a.b*.3))){const k=[...x.W][0]||[...x.G][0]||'';if(used.has(k)&&seeds.length)continue;used.add(k);seeds.push(x);if(seeds.length>=6)break}
+  const out=[];for(const sd of [null,...seeds]){const r=greedy(pool,S,WHY,sd,inks,o);if(r)out.push(r)}
   return out}
-function assemble(pool,th,pay,prov,inks,o){
-  const np=th?(prov[th]||[]).length:0,nw=th?(pay[th]||[]).length:0,names={};
-  for(const x of pool){const n=x.c.name;names[n]=(names[n]||0)+1}
-  for(const x of pool){let s=x.b;if(th){if(hasT(x.c,'w:'+th))s+=2.6+Math.min(np,14)*.12;if(hasT(x.c,'p:'+th))s+=.9+Math.min(nw,8)*.3}
-    if(CO.jit)s+=(Math.random()-.5)*CO.jit*2;
-    if(hasT(x.c,'shift')&&names[x.c.name]>1)s+=1.2;else if(names[x.c.name]>1&&pool.some(y=>y!==x&&y.c.name===x.c.name&&hasT(y.c,'shift')))s+=.6;x.s=s}
-  const M=MSTAT;if(M&&M.n){for(const x of pool){const fn=full(x.c);x.s+=5*((M.f[fn]||0)/M.n)}
-    const core=pool.slice().sort((a,b)=>b.s-a.s).slice(0,8).map(x=>full(x.c));
-    for(const x of pool){const fn=full(x.c);let c=0;for(const k of core)if(k!==fn)c+=coOf(M,fn,k);x.s+=1.5*c/(M.n*core.length)}}
-  const P=pool.slice().sort((a,b)=>b.s-a.s),tgt=CURVE[o.style].slice(),deck=new Map();let n=0;
-  const add=(x,q)=>{q=Math.min(q,x.cap-(deck.get(x)||0),60-n);if(q<=0)return 0;deck.set(x,(deck.get(x)||0)+q);n+=q;return q};
-  for(let b=1;b<=7;b++){let need=tgt[b];for(const x of P){if(need<=1)break;if(Math.min(7,Math.max(1,x.c.cost??1))!==b)continue;need-=add(x,4)}}
-  for(const x of P){if(n>=60)break;if(!deck.has(x))add(x,4)}
-  for(const x of P){if(n>=60)break;add(x,4)}
+function greedy(pool,S,WHY,seed,inks,o){
+  const tgt=CURVE[o.style],deck=new Map(),bk=new Array(8).fill(0);let n=0;
+  const bOf=c=>Math.min(7,Math.max(1,c.cost??1)),K=o.style==='aggro'?.7:.9;
+  const add=(x,q)=>{q=Math.min(q,x.cap-(deck.get(x)||0),60-n);if(q<=0)return 0;deck.set(x,(deck.get(x)||0)+q);n+=q;bk[bOf(x.c)]+=q;return q};
+  const syn=x=>{let v=0;for(const [y,q] of deck)if(y!==x)v+=S[x.i][y.i]*q/4;return v};
+  if(seed)add(seed,4);
+  while(n<60){let best=null,bs=-1e9;
+    for(const x of pool){if((deck.get(x)||0)>=x.cap)continue;const b=bOf(x.c),over=bk[b]-tgt[b];
+      let sc=x.b+K*syn(x)+(over<0?.6:-(over+1)*.9);if(CO.jit)sc+=(Math.random()-.5)*CO.jit*2;
+      if(deck.has(x))sc-=.3;if(sc>bs){bs=sc;best=x}}
+    if(!best)break;const q=best.c.cost>=7?2:deck.has(best)?1:Math.min(4,best.cap);add(best,q)}
   if(n<60)return null;
   const cnt=t=>[...deck].reduce((a,[x,q])=>a+(hasT(x.c,t)?q:0),0),inkable=()=>[...deck].reduce((a,[x,q])=>a+(x.c.iw?q:0),0);
-  const swap=(need,test)=>{let g=0;while(need()&&g++<12){const cand=P.find(x=>test(x)&&!deck.has(x));if(!cand)break;const worst=[...deck].filter(([x])=>!test(x)&&!(th&&(hasT(x.c,'w:'+th)))).sort((a,b)=>a[0].s-b[0].s)[0];if(!worst)break;const q=Math.min(worst[1],cand.cap);deck.set(worst[0],worst[1]-q);if(!deck.get(worst[0]))deck.delete(worst[0]);n-=q;add(cand,q)}};
+  const val=x=>x.b+K*syn(x);
+  const swap=(need,test)=>{let g=0;while(need()&&g++<12){const cand=pool.filter(x=>test(x)&&!deck.has(x)).sort((a,b)=>val(b)-val(a))[0];if(!cand)break;const worst=[...deck].filter(([x])=>!test(x)).sort((a,b)=>val(a[0])-val(b[0]))[0];if(!worst)break;const q=Math.min(worst[1],cand.cap);deck.set(worst[0],worst[1]-q);if(!deck.get(worst[0]))deck.delete(worst[0]);n-=q;add(cand,q)}};
   const minDraw=o.style==='aggro'?4:7,minRem=o.style==='aggro'?4:7;
   swap(()=>cnt('r:draw')<minDraw,x=>hasT(x.c,'r:draw'));
   swap(()=>cnt('r:removal')<minRem,x=>hasT(x.c,'r:removal'));
   swap(()=>inkable()<44,x=>x.c.iw);
-  let score=[...deck].reduce((a,[x,q])=>a+x.s*q,0);
-  if(th){const w=cnt('w:'+th),p=cnt('p:'+th);score+=Math.min(w,16)*Math.min(p,30)*.05}
-  score+=Math.min(cnt('r:draw'),10)*.6+Math.min(cnt('r:removal'),12)*.6-(inkable()<44?(44-inkable())*1.5:0);
-  const cards={};for(const [x,q] of deck)cards[x.c.id]=q;
+  // score : qualité des cartes + synergies internes + rôles indispensables
+  const L=[...deck];let syT=0;const combos=[];
+  for(let a=0;a<L.length;a++)for(let b=a+1;b<L.length;b++){const [x,qx]=L[a],[y,qy]=L[b],v=S[x.i][y.i];if(!v)continue;syT+=v*qx*qy/16;const i=Math.min(x.i,y.i),j=Math.max(x.i,y.i);combos.push({v:v*(qx+qy),a:full(x.c),b:full(y.c),t:WHY[i+'|'+j]})}
+  let score=L.reduce((a,[x,q])=>a+x.b*q,0)+syT*1.2+Math.min(cnt('r:draw'),10)*.6+Math.min(cnt('r:removal'),12)*.6-(inkable()<44?(44-inkable())*1.5:0);
+  // mécanique principale du deck
+  const mech={};for(const [x,q] of L){for(const t of x.G)(mech[t]=mech[t]||{g:0,w:0}).g+=q;for(const t of x.W)(mech[t]=mech[t]||{g:0,w:0}).w+=q}
+  let th=null,tv=0;for(const t in mech){const m=mech[t],v=Math.min(m.g,m.w)*mw(t)*(m.w>=4?1:.3);if(v>tv){tv=v;th=t}}
+  combos.sort((p,q)=>q.v-p.v);const seen=new Set(),top=[];for(const c of combos){if(seen.has(c.a)||seen.has(c.b))continue;seen.add(c.a);seen.add(c.b);top.push(c);if(top.length>=4)break}
+  const cards={};for(const [x,q] of L)cards[x.c.id]=q;
   const roles={};for(const k in RNAME){const v=cnt(k);if(v)roles[k]=v}
-  const keys=[...deck].filter(([x])=>th?hasT(x.c,'w:'+th):true).sort((a,b)=>b[0].s-a[0].s).slice(0,4).map(([x])=>full(x.c));
-  return {src:'auto',inks,cards,score,theme:th,keys,roles,nPay:th?cnt('w:'+th):0,nProv:th?cnt('p:'+th):0,ink:inkable()}}
+  const keys=L.slice().sort((p,q)=>(syn(q[0]))-(syn(p[0]))).slice(0,4).map(([x])=>full(x.c));
+  return {src:'auto',inks,cards,score,theme:th,keys,roles,combos:top,nPay:th?mech[th].w:0,nProv:th?mech[th].g:0,ink:inkable()}}
 function claudePrompt(){
   const fmt=CO.fmt==='core'?'Core constructed (sets légaux actuels en tournoi officiel)':'Infinity constructed';
   const inks=[CO.i1,CO.i2].filter(Boolean).map(i=>INKS[i][0]);
@@ -1322,7 +1336,7 @@ function showCoach(){const res=CO.res;
   if(!res)return sheetModal(`<div class="shd"><h2>Pas assez de cartes</h2><button class="x" data-a="close" aria-label="Fermer">×</button></div><p class="mut">Impossible de réunir 60 cartes avec ces critères${CO.own?' dans ta collection':''}. Essaie d'autres encres, ou « Toutes les cartes ».</p>`);
   const d={cards:res.cards,fmt:CO.fmt},s=deckStats(d),mx=Math.max(1,...s.curve);
   if(!res)return;
-  const syn=res.theme!==undefined?`${MSTAT&&MSTAT.n?`<span class="tag good">Renforcé par ${MSTAT.n} deck${MSTAT.n>1?'s':''} méta</span><br>`:''}<b>Thème : ${esc(themeName(res.theme))}</b>${res.theme?` · ${res.nPay} cartes qui en profitent, ${res.nProv} qui l'alimentent`:''}.<br>${Object.entries(res.roles||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${v} ${RNAME[k]}`).join(' · ')}${res.keys&&res.keys.length?`<br><b>Cartes clés :</b> ${esc(res.keys.join(', '))}.`:''}`:'';
+  const syn=res.theme!==undefined?`${MSTAT&&MSTAT.n?`<span class="tag good">Renforcé par ${MSTAT.n} deck${MSTAT.n>1?'s':''} méta</span><br>`:''}<b>Thème : ${esc(themeName(res.theme))}</b>${res.theme?` · ${res.nPay} cartes qui en profitent, ${res.nProv} qui l'alimentent`:''}.<br>${Object.entries(res.roles||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${v} ${RNAME[k]}`).join(' · ')}${res.combos&&res.combos.length?`<br><b>Combos du deck :</b>${res.combos.map(c=>`<br>• ${esc(c.a)} + ${esc(c.b)} <span class="mut">(${esc(c.t==='méta'?'souvent joués ensemble en tournoi':themeName(c.t))})</span>`).join('')}`:res.keys&&res.keys.length?`<br><b>Cartes clés :</b> ${esc(res.keys.join(', '))}.`:''}`:'';
   const alts=(CO.alts||[]).length>1&&res.src!=='meta'?`<div class="chips" style="margin:8px 0 0">${CO.alts.map((r,i)=>`<button class="chip${i===CO.ai?' on':''}" data-a="coalt" data-i="${i}">${inkDots(r.inks)} ${esc(themeName(r.theme))}</button>`).join('')}</div>`:'';
   const why=res.src==='meta'?`Construit à partir de <b>${res.metaN} deck${res.metaN>1?'s':''} méta</b> de ta bibliothèque.${res.core.length?`<br><b>Cœur du deck</b> (dans 80 % des listes ou plus) : ${esc(res.core.join(', '))}.`:''}${res.filled?`<br><b>${res.filled} cartes ajoutées automatiquement</b> pour compléter à 60 (pas assez de cartes communes aux decks méta).`:''}${res.subs.length?`<br><b>Remplacements avec tes cartes :</b> ${res.subs.map(x=>esc(x[2]+'× '+x[0]+' → '+x[1])).join(' ; ')}.`:''}`:(syn||`<b>Mode automatique</b> : il se base sur les stats et les effets des cartes.${res.keys?`<br><b>Cartes clés :</b> ${esc(res.keys.join(', '))}.`:''}`);
   const ids=s.ids.slice().sort((a,b)=>(BY[a].cost??0)-(BY[b].cost??0));

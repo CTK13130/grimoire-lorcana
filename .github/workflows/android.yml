@@ -351,6 +351,8 @@ jobs:
           # Étiquettes de synergie pour le coach (lues sur le texte anglais, plus régulier)
           try:
               import re as _re
+              sys.path.insert(0, ".github/scripts")
+              from coach_mech import mech_tags
               enk = {key(c): c for c in en.get("cards", []) if c.get("setCode") is not None and c.get("number") is not None}
               frk2 = {key(c): c for c in fr.get("cards", []) if c.get("setCode") is not None and c.get("number") is not None}
               BORN = {"Storyborn", "Dreamborn", "Floodborn"}
@@ -389,28 +391,14 @@ jobs:
                   for nm_, rx in R:
                       if _re.search(rx, t_, _re.I):
                           tg.append(nm_)
-                  own = [s_ for s_ in (ec.get("subtypes") or []) if s_ not in BORN]
+                  own = [s_ for s_ in (ec.get("subtypes") or []) if s_ not in BORN and s_ != "Song"]
                   for s_ in own:
                       tg.append("p:" + s_)
-                  ty = str(ec.get("type") or "")
-                  if "Song" in (ec.get("subtypes") or []):
-                      tg.append("p:Song")
-                  for x_ in ("Item", "Location", "Action"):
-                      if x_ in ty:
-                          tg.append("p:" + x_)
-                  if _re.search(r"\bSinger \d", t_):
-                      tg.append("p:Singer")
-                  if "r:removal" in tg and "damage" in t_.lower():
-                      tg.append("p:Damage")
-                  if "r:ramp" in tg:
-                      tg.append("p:Inkwell")
                   body = _re.sub(r"\((?:[^()]|\([^()]*\))*\)", "", t_)  # sans les rappels de règles entre parenthèses
                   for s_ in SUBS:
                       if _re.search(r"\b" + _re.escape(s_) + r"s?\b", body):
                           tg.append("w:" + s_)
-                  for w_, rx in WANT:
-                      if _re.search(rx, body, _re.I) and ("p:" + w_) not in tg:
-                          tg.append("w:" + w_)
+                  tg += mech_tags(t_, ec.get("type"), ec.get("subtypes"), ec.get("cost"))
                   if _re.search(r"\bShift \d", t_):
                       tg.append("shift")
                   if tg:
