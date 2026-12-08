@@ -106,11 +106,24 @@ jobs:
 
           os.makedirs(OUT + "/data", exist_ok=True)
           os.makedirs(OUT + "/img", exist_ok=True)
-          # Promos qui existent en normale ET en foil sous le même numéro (vérifié sur TCGplayer via Lorcast)
+          # Promos qui existent en normale ET en foil sous le même numéro.
+          # Sources croisées : TCGplayer (via tcgcsv, finitions par produit), Lorcast (prix normal + foil),
+          # et la règle connue du Lorcana Challenge année 1 (C1 : version normale participants, foil pour le top).
+          both_tcg = set()
+          try:
+              for gid in (23234, 23305, 17690):
+                  pr = json.loads(get(f"https://tcgcsv.com/tcgplayer/71/{gid}/prices", 60)).get("results", [])
+                  fins = {}
+                  for r in pr:
+                      fins.setdefault(r.get("productId"), set()).add(r.get("subTypeName"))
+                  for pid, t in fins.items():
+                      if "Normal" in t and any(x != "Normal" for x in t):
+                          both_tcg.add(int(pid))
+          except Exception as e:
+              print("TCGplayer (tcgcsv) injoignable :", e)
           try:
               lsets = json.loads(get("https://api.lorcast.com/v0/sets"))
               lsets = lsets.get("results", lsets) if isinstance(lsets, dict) else lsets
-              both_tcg = set()
               for s in lsets:
                   code = str(s.get("code"))
                   if code.isdigit():
@@ -124,30 +137,32 @@ jobs:
                       pr = x.get("prices") or {}
                       if pr.get("usd") and pr.get("usd_foil") and x.get("tcgplayer_id"):
                           both_tcg.add(int(x["tcgplayer_id"]))
-              def finish(c):
-                  f = c.get("foilTypes") or []
-                  return "n" if f == ["None"] else ("f" if f and "None" not in f else "b")
-              groups = {}
-              for c in cards:
-                  g2 = str(c.get("promoGrouping") or c.get("setCode"))
-                  groups.setdefault((g2, c.get("name"), c.get("version")), []).append(c)
-              nd = 0
-              for c in cards:
-                  k2 = key(c)
-                  if k2.split("-")[0].isdigit():
-                      continue
-                  tid = (c.get("externalLinks") or {}).get("tcgPlayerId")
-                  if not tid or int(tid) not in both_tcg:
-                      continue
-                  sib = groups.get((str(c.get("promoGrouping") or c.get("setCode")), c.get("name"), c.get("version")), [])
-                  if len({finish(x) for x in sib}) > 1:
-                      continue
-                  c["dual"] = True
-                  nd += 1
-                  print("Promo en normale et foil :", k2, c.get("name"), "-", c.get("version"))
-              print(nd, "promos en deux finitions")
           except Exception as e:
-              print("Lorcast injoignable, finitions des promos non vérifiées :", e)
+              print("Lorcast injoignable :", e)
+          def finish(c):
+              f = c.get("foilTypes") or []
+              return "n" if f == ["None"] else ("f" if f and "None" not in f else "b")
+          groups = {}
+          for c in cards:
+              g2 = str(c.get("promoGrouping") or c.get("setCode"))
+              groups.setdefault((g2, c.get("name"), c.get("version")), []).append(c)
+          nd = 0
+          for c in cards:
+              k2 = key(c)
+              grp = k2.split("-")[0]
+              if grp.isdigit():
+                  continue
+              tid = (c.get("externalLinks") or {}).get("tcgPlayerId")
+              why = "TCGplayer" if tid and int(tid) in both_tcg else ("Lorcana Challenge année 1" if grp == "C1" else None)
+              if not why:
+                  continue
+              sib = groups.get((str(c.get("promoGrouping") or c.get("setCode")), c.get("name"), c.get("version")), [])
+              if len({finish(x) for x in sib}) > 1:
+                  continue
+              c["dual"] = True
+              nd += 1
+              print("Promo en normale et foil :", k2, c.get("name"), "-", c.get("version"), "(" + why + ")")
+          print(nd, "promos en deux finitions")
 
           frk = {key(c): c for c in fr.get("cards", []) if c.get("setCode") is not None and c.get("number") is not None}
           alias = {}
