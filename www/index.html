@@ -1249,7 +1249,7 @@ function openCard(id){
 </div>
   <h3 style="font-size:14px;margin:14px 0 2px;font-family:'GLSans',Poppins,sans-serif">Évolution de la cote · ${h.length} relevé${h.length>1?'s':''}</h3>${spark(h.map(x=>x[1]))}
   <div class="links">${c.cm?`<a class="lfr" href="${esc(cmUrl+'&sellerCountry=12')}" target="_blank" rel="noopener">🇫🇷 Moins cher en français · vendeurs français</a>`:''}<a href="${esc(cmUrl)}" target="_blank" rel="noopener">Toutes les offres sur Cardmarket</a></div></div></div>
-  <div class="sec"><h2>Ajouter à un deck</h2><div class="card" style="display:flex;gap:8px">${decks.length?`<select class="in" id="tdeck">${decks.map(d=>`<option value="${esc(d.id)}"${d.id===deckId?' selected':''}>${esc(d.name)}</option>`).join('')}</select><button class="btn pri" data-a="todeck" data-id="${esc(id)}">Ajouter</button>`:'<span class="mut">Crée d\'abord un deck dans l\'onglet Decks.</span>'}</div></div>`;
+`;
   $('#ov').classList.add('on');$('#sheet').classList.add('on');
 }
 let NAV=[],SHV=null;
