@@ -479,7 +479,7 @@ const full=c=>c.name+(c.ver?' - '+c.ver:'');
 const inkOf=c=>(c.inks&&c.inks.length?c.inks:(c.ink?[c.ink]:[]));
 const dotBg=c=>{const k=inkOf(c).map(i=>(INKS[i]||[0,'var(--steel)'])[1]);return k.length>1?`linear-gradient(90deg,${k[0]} 50%,${k[1]} 50%)`:(k[0]||'var(--steel)')};
 
-let CARDS=[],BY={},SETS=[],HIST={},NAMEIDX={};
+let CARDS=[],BY={},SETS=[],HIST={},NAMEIDX={},EO={};
 let ST={coll:{},decks:{},prices:{},cfg:structuredClone(DEF),meta:[],wish:{}};
 let view='home',deckId=null,online=null,cloud='off',status='',sheetId=null,moversCache=null;
 const F={coll:{q:'',ink:'',set:'',rar:'',own:'',sort:'set',lim:240,grid:1},mkt:{q:'',ink:'',set:'',rar:'',own:'1',sort:'val',lim:80},deck:{q:'',ink:'',set:'',rar:'',own:'',sort:'cost',lim:30,cost:'',core:'1'}};
@@ -522,6 +522,7 @@ function fromApi(c){
 }
 function index(){
   BY={};NAMEIDX={};
+  if(EO){const have=new Set(CARDS.map(c=>c.id));for(const id in EO)if(!have.has(id))CARDS.push(EO[id])}
   for(const c of CARDS){BY[c.id]=c;for(const k of [full(c).toLowerCase(),(c.en||'').toLowerCase()])if(k&&(!NAMEIDX[k]||(NAMEIDX[k].stub&&!c.stub)||(/^\d+$/.test(c.set)&&!/^\d+$/.test(NAMEIDX[k].set))))NAMEIDX[k]=c}
   CARDS.sort((a,b)=>(+a.set||99)-(+b.set||99)||a.set.localeCompare(b.set)||(parseInt(a.num)||0)-(parseInt(b.num)||0));
 }
@@ -591,13 +592,13 @@ async function syncCM(){
   return false;
 }
 async function syncEN(){
-  try{const j=await getJSON(LJEN);const arr=j.cards||[];let n=0;const alias={},add=[];
+  try{const j=await getJSON(LJEN);const arr=j.cards||[];let n=0;const alias={},add=[],eo={};
     for(const r of arr){if(!r||r.setCode==null||r.number==null)continue;const e=fromLJ(r);const c=BY[e.id];const im=r.images?(r.images.full||''):'';const th=r.images?(r.images.thumbnail||''):'';
       if(c&&!c.eo){if(/^https:\/\//.test(im))c.lc=im;if(!c.th&&/^https:\/\//.test(th))c.thEn=th;if(!c.txtfr&&r.fullText)c.txt=c.txt||r.fullText;if(r.name&&c.name&&nrm(r.name)!==nrm(c.name))alias[nrm(r.name)]=c.name;n++}
       else add.push([e,r,c])}
-    for(const [e,r,o] of add){const enN=(r.name||'')+(r.version?' - '+r.version:'');
-      BY[e.id]={...(o||{}),...e,en:enN,txt:e.txtfr||'',txtfr:'',fr:false,eo:true,alias:alias[nrm(r.name)]||'',usd:o?o.usd??null:null,usdf:o?o.usdf??null:null,cm30:o?o.cm30??null:null,cm30f:o?o.cm30f??null:null,cmt:o?o.cmt??null:null};n++}
-    if(add.length){CARDS=Object.values(BY);index();try{applyPrices()}catch(e){}}
+    for(const [e,r,o] of add){const enN=(r.name||'')+(r.version?' - '+r.version:'');const k=o&&o.eo?o:null;
+      eo[e.id]={...e,en:enN,txt:e.txtfr||'',txtfr:'',fr:false,eo:true,alias:alias[nrm(r.name)]||'',usd:null,usdf:null,cm30:k?k.cm30??null:null,cm30f:k?k.cm30f??null:null,cmt:k?k.cmt??null:null};n++}
+    if(Object.keys(eo).length){EO=eo;CARDS=CARDS.filter(c=>!c.eo);index();try{applyPrices()}catch(e){}await idb.set('eo',EO)}
     if(j.sets)for(const k in j.sets){if(!SETS.find(s=>s.code===k))SETS.push({code:k,name:SETFR[k]||j.sets[k].name||'Set '+k})}
     return n}catch(e){return 0}
 }
@@ -648,9 +649,10 @@ async function importJSONFiles(files){
 }
 
 /* ---------- prix ---------- */
-const fvOf=c=>!c?'both':/^(enchanted|iconic|epic)$/.test(c.rar)?'foil':c.fv||'both';
+const isPromo=c=>!!c&&(!/^\d+$/.test(c.set||'')||c.rar==='special'||!!c.ch);
+const fvOf=c=>!c?'both':isPromo(c)?'both':/^(enchanted|iconic|epic)$/.test(c.rar)?'foil':c.fv||'both';
 const hasV=(c,foil)=>{const v=fvOf(c);return v==='both'||(foil?v==='foil':v==='normal')};
-function unit(id,foil){const c=BY[id],v=fvOf(c);if(v!=='both'){const r=unit0(id,v==='foil'?1:0);return r[1]?r:unit0(id,v==='foil'?0:1)}return unit0(id,foil)}
+function unit(id,foil){const c=BY[id],v=fvOf(c);if(v!=='both'){const r=unit0(id,v==='foil'?1:0);return r[1]?r:unit0(id,v==='foil'?0:1)}const r=unit0(id,foil);if(!r[1]&&isPromo(c)){const o=unit0(id,foil?0:1);if(o[1])return o}return r}
 function unit0(id,foil){
   const c=BY[id],p=ST.prices[id],cf=ST.cfg;
   for(const s of cf.order){
@@ -1402,7 +1404,8 @@ const fmtVer=t=>t?new Date(t).toLocaleString('fr-FR',{day:'numeric',month:'long'
     const sc=[...new Set(CARDS.map(c=>c.set))];SETS=sc.map(c=>({code:c,name:SETFR[c]||(/^\d+$/.test(c)?'Set '+c:'Promo '+c)}))}catch(e){}
   render();
   await idb.open();
-  const [c,s,hi]=await Promise.all([idb.get('cards'),idb.get('sets'),idb.get('hist')]);
+  const [c,s,hi,eo]=await Promise.all([idb.get('cards'),idb.get('sets'),idb.get('hist'),idb.get('eo')]);
+  if(eo&&typeof eo==='object')EO=eo;
   if(Array.isArray(c)){mergeCards(c);try{dedupeQ()}catch(e){}}if(Array.isArray(s))for(const x of s)if(!SETS.find(y=>y.code===x.code))SETS.push(x);if(hi&&typeof hi==='object')HIST=hi;
   render();
   try{const r=await fetch('img/index.json');if(r.ok){const j=await r.json();LOCAL=new Set(Array.isArray(j)?j:[])}}catch(e){}
@@ -1412,8 +1415,7 @@ const fmtVer=t=>t?new Date(t).toLocaleString('fr-FR',{day:'numeric',month:'long'
   const sf=await idb.get('setfr');if(sf&&typeof sf==='object')SETFR={...SETFR,...sf};
   render();
   cloudInit();
-  if(ST.cfg.enV!==2){syncEN().then(async n=>{if(n){ST.cfg.enV=2;ST.cfg.lastEN=Date.now();save('cfg');await idb.set('cards',CARDS);await idb.set('sets',SETS);render()}})}
-  daily(false);
+  daily(false).finally(()=>{if(!Object.keys(EO).length||Date.now()-(ST.cfg.lastEO||0)>3*86400e3)syncEN().then(async n=>{if(Object.keys(EO).length){ST.cfg.lastEO=Date.now();save('cfg');await idb.set('sets',SETS)}moversCache=null;render()})});
   setTimeout(()=>otaCheck(false),4000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)otaCheck(false)});
 })();
