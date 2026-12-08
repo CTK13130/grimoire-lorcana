@@ -49,6 +49,7 @@ main{max-width:900px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-i
 .hero{background:var(--pan);border:1px solid var(--line);border-radius:18px;padding:20px;position:relative;overflow:hidden}
 .hero{text-align:center}.hero .kpis{text-align:left}
 .hero::after{content:none;display:none}
+.chint{text-align:center;font-size:12px;margin:2px 0 8px}
 .chd{display:flex;align-items:center;gap:10px;margin:2px 0 10px}
 .chd .dot{flex:none}
 .cht{flex:1;min-width:0}
@@ -861,15 +862,16 @@ function carSet(i){const el=document.querySelector('.car');if(!el||!CAR.ids.leng
   el.querySelectorAll('.cdots i').forEach((d,k)=>d.classList.toggle('on',k===CAR.i))}
 function carStart(){clearInterval(CAR.tm);if(!document.querySelector('.car')||CAR.ids.length<2)return;carSet(CAR.i);
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;CAR.tm=setInterval(()=>{if(document.hidden||sheetId)return;carSet(CAR.i+1)},3500)}
-{let x0=null,y0=null,t0=0,mode=null;
- document.addEventListener('touchstart',e=>{const t=e.touches[0];x0=t.clientX;y0=t.clientY;t0=Date.now();
+{let x0=null,y0=null,t0=0,mode=null,sy0=0;
+ document.addEventListener('touchstart',e=>{const t=e.touches[0];x0=t.clientX;y0=t.clientY;t0=Date.now();sy0=window.scrollY;
    mode=e.target.closest('.car')?'car':(sheetId||document.getElementById('sheet').classList.contains('on')||e.target.closest('[data-noswipe],input,textarea,select,.rg,.hexes,.chips,.irow,.tabs,.seg2,.grid .stp'))?null:'nav';
    if(mode==='car')clearInterval(CAR.tm)},{passive:true});
  document.addEventListener('touchend',e=>{if(x0==null||!mode)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0,m=mode;x0=null;mode=null;
+   if(m==='nav'&&view==='coll'&&(F.coll.set||F.coll.q.trim())&&dy>110&&Math.abs(dy)>Math.abs(dx)*1.8&&sy0<=0&&window.scrollY<=0&&Date.now()-t0<900){chapBack();return}
    const ok=Math.abs(dx)>(m==='car'?40:80)&&Math.abs(dx)>Math.abs(dy)*1.8&&Date.now()-t0<800;
    if(m==='car'){if(ok)carSet(CAR.i+(dx<0?1:-1));carStart();return}
    if(!ok)return;const V=['home','search','decks','mkt','cfg'];
-   if(view==='coll'&&(F.coll.set||F.coll.q.trim())){if(dx>0){const m2=document.getElementById('main');chapBack();m2.classList.remove('swl','swr');void m2.offsetWidth;m2.classList.add('swr')}return}
+   if(view==='coll'&&F.coll.set){const m2=document.getElementById('main');if(chapStep(dx<0?1:-1)){m2.classList.remove('swl','swr');void m2.offsetWidth;m2.classList.add(dx<0?'swl':'swr')}return}
    if(view==='coll'||deckId||DV.coach||SFres)return;const k=V.indexOf(view);if(k<0)return;const n=k+(dx<0?1:-1);if(n<0||n>=V.length)return;
    const m2=document.getElementById('main');m2.classList.remove('swl','swr');go(V[n]);void m2.offsetWidth;m2.classList.add(dx<0?'swl':'swr')},{passive:true});}
 document.addEventListener('click',e=>{const d=e.target.closest('.cdots i');if(d){carSet(+d.dataset.cd);carStart()}});
@@ -925,11 +927,13 @@ function chapTools(f){
     <div class="irow">${ik.map(k=>`<button class="ib ink${I.includes(k)?' on':''}" data-a="cf" data-k="inks" data-v="${k}" aria-pressed="${I.includes(k)}" aria-label="${esc(INKS[k][0])}">${iIcon(k,'')}</button>`).join('')}</div>
     ${R.length||I.length?`<button class="lnk ctr" data-a="cfclear">Effacer les filtres</button>`:''}
   </div>`}
+function chapList(){const lj=CARDS.some(c=>c.lj),k=new Set();for(const c of CARDS){if(!c.name||c.stub)continue;if(lj&&!c.lj&&!/^\d+$/.test(c.set))continue;k.add(chap(c))}return [...k].sort(chapOrder)}
+function chapStep(d){const l=chapList(),i=l.indexOf(F.coll.set);if(i<0)return false;const j=i+d;if(j<0||j>=l.length)return false;F.coll.set=l[j];F.coll.q='';window.scrollTo(0,0);render();return true}
 function chapBack(){F.coll.set='';F.coll.q='';F.coll.rars=[];F.coll.inks=[];const fr=F.coll.from;F.coll.from='';window.scrollTo(0,0);if(fr==='home')go('home');else render()}
 function vColl(){
   if(!F.coll.set&&!F.coll.q.trim())return vChapters();
   const l=filtered('coll'),f=F.coll;
-  return `<div style="display:flex;align-items:center;gap:10px"><h2 style="font-size:20px;flex:1;text-align:center">${f.set?esc(setName(f.set)):'Recherche'}</h2></div>${f.set&&CLOGO[f.set]?`<img class="chapban" src="${CLOGO[f.set]}" alt="">`:f.set&&CMARK[f.set]?(()=>{const l=CARDS.filter(c=>chap(c)===f.set&&c.name),cv=l.slice().sort((a,b)=>(b.rar==='enchanted')-(a.rar==='enchanted'))[0],ik=[...new Set(l.flatMap(c=>c.inks||[]))].slice(0,2).map(i=>(INKS[i]||[0,'#3a3150'])[1]);return `<div class="chapgen chapban${CHBG[f.set]?' chapc2':''}" style="--a:${ik[0]||'#3a3150'};--b:${ik[1]||ik[0]||'#1c1826'};${chBg(f.set)}">${cv?pic(cv,'chapbg'):''}${mk(f.set)}</div>`})():''}${f.set?chapTools(f):filtersUI('coll')}
+  return `<div style="display:flex;align-items:center;gap:10px"><h2 style="font-size:20px;flex:1;text-align:center">${f.set?esc(setName(f.set)):'Recherche'}</h2></div>${f.set?(()=>{const l=chapList(),i=l.indexOf(f.set);return `<p class="mut chint">${i>0?'‹ ':''}glisse pour changer de chapitre${i<l.length-1?' ›':''} · tire vers le bas pour revenir</p>`})():''}${f.set&&CLOGO[f.set]?`<img class="chapban" src="${CLOGO[f.set]}" alt="">`:f.set&&CMARK[f.set]?(()=>{const l=CARDS.filter(c=>chap(c)===f.set&&c.name),cv=l.slice().sort((a,b)=>(b.rar==='enchanted')-(a.rar==='enchanted'))[0],ik=[...new Set(l.flatMap(c=>c.inks||[]))].slice(0,2).map(i=>(INKS[i]||[0,'#3a3150'])[1]);return `<div class="chapgen chapban${CHBG[f.set]?' chapc2':''}" style="--a:${ik[0]||'#3a3150'};--b:${ik[1]||ik[0]||'#1c1826'};${chBg(f.set)}">${cv?pic(cv,'chapbg'):''}${mk(f.set)}</div>`})():''}${f.set?chapTools(f):filtersUI('coll')}
   ${f.set?'':`<p class="mut" style="font-size:14px;margin:0 0 8px">${l.length.toLocaleString('fr-FR')} cartes</p>`}
   <div class="seg"><button class="btn sm${f.grid?' pri':''}" data-a="view" data-g="1">Grille d'images</button><button class="btn sm${f.grid?'':' pri'}" data-a="view" data-g="0">Liste</button></div>
   ${l.length?(f.grid?`<div class="grid">${l.slice(0,f.lim).map(tiles).join('')}</div>${l.length>f.lim?`<button class="btn" style="width:100%;margin-top:10px" data-a="more" data-c="coll">Afficher plus (${l.length-f.lim})</button>`:''}`:`<div class="list">${l.slice(0,f.lim).map(c=>row(c,'coll')).join('')}${l.length>f.lim?`<button class="more" data-a="more" data-c="coll">Afficher plus (${l.length-f.lim})</button>`:''}</div>`):`<div class="card empty"><p>Aucune carte ne correspond.${CARDS.length?'':' Importe ta collection dans Réglages.'}</p></div>`}`;
