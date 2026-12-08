@@ -1569,9 +1569,9 @@ async function scanDB(){if(SCANDB)return SCANDB;let j=null;
   return SCANDB={ids,H,C,n}}
 function zN(v){const m=v.reduce((a,b)=>a+b,0)/v.length;let sd=Math.sqrt(v.reduce((a,b)=>a+(b-m)*(b-m),0)/v.length)||1;return v.map(x=>(x-m)/sd)}
 const pc=x=>{x=x-((x>>>1)&0x55555555);x=(x&0x33333333)+((x>>>2)&0x33333333);return(((x+(x>>>4))&0x0F0F0F0F)*0x01010101)>>>24};
-function scanFrame(){const v=SCN&&SCN.v,g=document.querySelector('#scan .sgd i');if(!v||!g||!v.videoWidth)return null;
+function scanFrame(z){z=z||1;const v=SCN&&SCN.v,g=document.querySelector('#scan .sgd i');if(!v||!g||!v.videoWidth)return null;
   const vr=v.getBoundingClientRect(),gr=g.getBoundingClientRect(),W=v.videoWidth,Hh=v.videoHeight,sc=Math.max(vr.width/W,vr.height/Hh),ox=(vr.width-W*sc)/2,oy=(vr.height-Hh*sc)/2;
-  const cx=(gr.left-vr.left-ox)/sc,cy=(gr.top-vr.top-oy)/sc,cw=gr.width/sc,ch=gr.height/sc;
+  let cw=gr.width/sc*z,ch=gr.height/sc*z;const cx=(gr.left-vr.left-ox)/sc+gr.width/sc*(1-z)/2,cy=(gr.top-vr.top-oy)/sc+gr.height/sc*(1-z)/2;
   const ax=cx+cw*.06,ay=cy+ch*.06,aw=cw*.88,ah=ch*.44;
   const c1=SCN.c1||(SCN.c1=Object.assign(document.createElement('canvas'),{width:68,height:64})),x1=c1.getContext('2d',{willReadFrequently:true});x1.imageSmoothingQuality='high';x1.drawImage(v,ax,ay,aw,ah,0,0,68,64);
   const c2=SCN.c2||(SCN.c2=Object.assign(document.createElement('canvas'),{width:17,height:16})),x2=c2.getContext('2d',{willReadFrequently:true});x2.imageSmoothingQuality='high';x2.drawImage(c1,0,0,17,16);
@@ -1582,16 +1582,21 @@ function scanFrame(){const v=SCN&&SCN.v,g=document.querySelector('#scan .sgd i')
 function scanMatch(f,db){const out=[];for(let k=0;k<db.n;k++){let hm=0;for(let q=0;q<8;q++)hm+=pc((db.H[k*8+q]^f.h[q])>>>0);let cr=0;for(let q=0;q<36;q++)cr+=db.C[k*36+q]*f.col[q];cr/=36;out.push([hm/256+.35*(1-cr)/2,k])}
   out.sort((a,b)=>a[0]-b[0]);const seen=new Set(),res=[];for(const [d,k] of out){const id=db.ids[k],c=BY[id];const key=c?full(c):id;if(seen.has(key))continue;seen.add(key);res.push({id,d});if(res.length>=4)break}return res}
 async function openScan(){if(SCN)return;const el=document.createElement('div');el.id='scan';
-  el.innerHTML=`<video playsinline muted autoplay></video><div class="sgd"><i></i></div><div class="stop"><b>Scanner une carte</b><small>Place la carte bien à plat dans le cadre</small></div><button class="x sclose" data-a="scanclose" aria-label="Fermer">×</button><div class="scst" style="--p:0"><span class="ring"><b>…</b></span><small>Recherche de la carte</small></div>`;
+  el.innerHTML=`<video playsinline muted autoplay></video><div class="sgd"><i></i></div><div class="stop"><b>Scanner une carte</b><small>Remplis le cadre avec la carte · touche l'écran pour faire la mise au point</small></div><button class="x sclose" data-a="scanclose" aria-label="Fermer">×</button><div class="scst" style="--p:0"><span class="ring"><b>…</b></span><small>Recherche de la carte</small></div>`;
   document.body.append(el);SCN={el,v:el.querySelector('video'),last:null,cf:0};
   const db=await scanDB();if(!SCN)return;if(!db){toast('Empreintes des cartes indisponibles pour le moment');return closeScan()}
-  try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960}},audio:false});if(!SCN){st.getTracks().forEach(t=>t.stop());return}SCN.st=st;SCN.v.srcObject=st;await SCN.v.play().catch(()=>{})}
+  try{const C={width:{ideal:1920},height:{ideal:1080}};let st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},...C},audio:false});
+    try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'&&/back|rear|arri|environment/i.test(d.label));const main=ds.find(d=>/\b0\b/.test(d.label))||ds[0];const cur=st.getVideoTracks()[0].getSettings().deviceId;
+      if(main&&main.deviceId&&main.deviceId!==cur){st.getTracks().forEach(t=>t.stop());st=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:main.deviceId},...C},audio:false})}}catch(e){}
+    if(!SCN){st.getTracks().forEach(t=>t.stop());return}SCN.st=st;SCN.v.srcObject=st;await SCN.v.play().catch(()=>{});scanFocus('continuous');
+    SCN.v.addEventListener('click',()=>{scanFocus('single-shot');setTimeout(()=>scanFocus('continuous'),1200)})}
   catch(e){toast("Caméra indisponible : autorise l'accès à la caméra (ou installe la dernière version de l'appli)");return closeScan()}
-  SCN.tm=setInterval(()=>{if(!SCN||sheetId||document.hidden)return;const f=scanFrame();if(!f)return;const r=scanMatch(f,db);if(!r.length)return;
+  SCN.tm=setInterval(()=>{if(!SCN||sheetId||document.hidden)return;let r=null;for(const z of [1,.9,.82,.74]){const f=scanFrame(z);if(!f)return;const q=scanMatch(f,db);if(q.length&&(!r||q[0].d<r[0].d))r=q}if(!r||!r.length)return;
     const d1=r[0].d,d2=r[1]?r[1].d:.6,ab=Math.max(0,Math.min(1,(.34-d1)/.2)),rel=Math.max(0,Math.min(1,(d2-d1)/.1)),cf=Math.round(100*Math.sqrt(ab*rel));
     SCN.cf=SCN.last===r[0].id?Math.round(SCN.cf*.4+cf*.6):cf;SCN.last=r[0].id;const st=SCN.el.querySelector('.scst');
     if(st){st.style.setProperty('--p',SCN.cf);st.dataset.d=d1.toFixed(3)+'/'+d2.toFixed(3);st.querySelector('b').textContent=SCN.cf>=40?SCN.cf+' %':'…';st.querySelector('small').textContent=SCN.cf>=90?'Carte reconnue':SCN.cf>=40?'Reconnaissance en cours, ne bouge pas':'Recherche de la carte'}
     if(SCN.cf>=90){SCN.cf=0;SCN.last=null;try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}openCard(r[0].id)}},400)}
+function scanFocus(m){try{const t=SCN&&SCN.st&&SCN.st.getVideoTracks()[0];if(!t)return;const cp=t.getCapabilities?t.getCapabilities():{};const a={};if(cp.focusMode&&cp.focusMode.includes(m))a.focusMode=m;else if(cp.focusMode&&cp.focusMode.includes('continuous'))a.focusMode='continuous';if(cp.pointsOfInterest)a.pointsOfInterest=[{x:.5,y:.45}];if(Object.keys(a).length)t.applyConstraints({advanced:[a]}).catch(()=>{})}catch(e){}}
 function closeScan(){if(!SCN)return;clearInterval(SCN.tm);try{SCN.st&&SCN.st.getTracks().forEach(t=>t.stop())}catch(e){}SCN.el.remove();SCN=null}
 /* ---------- fiche carte ---------- */
 const SYM={E:['↻','Exerter'],I:['⬡','Encre'],L:['◆','Lore'],S:['⚔','Force'],W:['⛨','Volonté'],C:['¤','Coût']};
