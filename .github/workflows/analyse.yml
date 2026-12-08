@@ -1,0 +1,28 @@
+name: Analyse des données (temporaire)
+on:
+  workflow_dispatch:
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Analyse
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request, re, unicodedata
+          UA={"User-Agent":"GrimoireLorcana-build/1.0"}
+          g=lambda u:json.loads(urllib.request.urlopen(urllib.request.Request(u,headers=UA),timeout=120).read())
+          nn=lambda x:re.sub(r"[^a-z0-9]","",unicodedata.normalize("NFD",str(x or "")).encode("ascii","ignore").decode().lower())
+          cmp=g("https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_19.json")
+          print("CLES",list(cmp.keys()), cmp["products"][0])
+          pg={r["idProduct"]:r for r in g("https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_19.json")["priceGuides"]}
+          try:
+              ex=g("https://downloads.s3.cardmarket.com/productCatalog/productList/products_nonsingles_19.json")
+          except Exception as e: ex=None
+          W=["Mother Knows Best","Ursula - Deceiver","Be Prepared","Gaston - Superior Archer","Madam Mim - Resourceful Trickster","Stand Out","Down in New Orleans","Tinker Bell - Insistent Fairy","The Headless Horseman","Mickey Mouse - True Friend","Elsa - Queen Regent","Anna - Braving the Storm","Beast - Snowfield Troublemaker","Rapunzel - Gifted with Healing","Let It Go","Dragon Fire"]
+          exps={}
+          for p in cmp["products"]:
+              for w in W:
+                  if nn(p["name"]).startswith(nn(w)):
+                      r=pg.get(p["idProduct"],{})
+                      print("CM",w,"|",p["idProduct"],p["name"],"| exp",p.get("idExpansion"),"| ajout",p.get("dateAdded"),"| n",r.get("avg30"),"f",r.get("avg30-foil"))
+          PY
