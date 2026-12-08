@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '23 4 * * *'
 
 permissions:
   contents: write
@@ -497,6 +499,7 @@ jobs:
           echo "Données publiées sur la branche data"
 
       - name: Créer le projet Android
+        if: github.event_name != 'schedule'
         run: |
           npx cap add android
           sed -i '0,/<activity/s//<activity android:screenOrientation="portrait"/' android/app/src/main/AndroidManifest.xml
@@ -506,6 +509,7 @@ jobs:
           npx cap sync android
 
       - name: Cache Gradle (évite les refus de téléchargement Maven)
+        if: github.event_name != 'schedule'
         uses: actions/cache@v4
         with:
           path: |
@@ -515,9 +519,11 @@ jobs:
           restore-keys: gradle-${{ runner.os }}-v1-
 
       - name: Préparer la clé de signature
+        if: github.event_name != 'schedule'
         run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > grimoire-release.p12
 
       - name: Compiler l'APK finale signée
+        if: github.event_name != 'schedule'
         run: |
           chmod +x android/gradlew
           SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
@@ -547,11 +553,13 @@ jobs:
           rm -f grimoire-release.p12 aligned.apk
 
       - uses: actions/upload-artifact@v5
+        if: github.event_name != 'schedule'
         with:
           name: Grimoire-Lorcana-apk
           path: Grimoire-Lorcana.apk
 
       - name: Publier la version téléchargeable
+        if: github.event_name != 'schedule'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.6.${{ github.run_number }}
