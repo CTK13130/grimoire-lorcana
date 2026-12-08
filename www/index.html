@@ -671,6 +671,10 @@ html,body,*{scrollbar-width:none}::-webkit-scrollbar{display:none;width:0;height
 .dface.f1{transform:translateZ(34px)}.dface.f2{transform:rotateY(90deg) translateZ(34px)}.dface.f3{transform:rotateY(180deg) translateZ(34px)}.dface.f4{transform:rotateY(-90deg) translateZ(34px)}.dface.f5{transform:rotateX(90deg) translateZ(34px)}.dface.f6{transform:rotateX(-90deg) translateZ(34px)}
 .ltim .lrun{width:12px;height:12px;border-radius:50%;background:#e8c071;box-shadow:0 0 10px #e8c071;margin:0 8px;animation:lblink 1.6s ease-in-out infinite}
 .lzn{top:58%!important;font-size:24cqw!important}.lzn.two{font-size:18cqw!important;letter-spacing:-.03em}
+#scan .scst{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 26px);display:grid;justify-items:center;gap:8px;color:#f6ecd6;text-align:center}
+#scan .scst .ring{width:74px;height:74px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#e8c071 calc(var(--p)*1%),rgba(255,255,255,.14) 0);transition:background .3s}
+#scan .scst .ring b{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;background:#0b1326;font:700 17px 'GLSans',Poppins,sans-serif;color:#f1cf7f}
+#scan .scst small{font-size:14px;text-shadow:0 1px 4px #000}
 </style>
 <div class="ov" id="ov" data-a="close"></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true"></section>
@@ -1578,14 +1582,16 @@ function scanFrame(){const v=SCN&&SCN.v,g=document.querySelector('#scan .sgd i')
 function scanMatch(f,db){const out=[];for(let k=0;k<db.n;k++){let hm=0;for(let q=0;q<8;q++)hm+=pc((db.H[k*8+q]^f.h[q])>>>0);let cr=0;for(let q=0;q<36;q++)cr+=db.C[k*36+q]*f.col[q];cr/=36;out.push([hm/256+.35*(1-cr)/2,k])}
   out.sort((a,b)=>a[0]-b[0]);const seen=new Set(),res=[];for(const [d,k] of out){const id=db.ids[k],c=BY[id];const key=c?full(c):id;if(seen.has(key))continue;seen.add(key);res.push({id,d});if(res.length>=4)break}return res}
 async function openScan(){if(SCN)return;const el=document.createElement('div');el.id='scan';
-  el.innerHTML=`<video playsinline muted autoplay></video><div class="sgd"><i></i></div><div class="stop"><b>Scanner une carte</b><small>Place la carte bien à plat dans le cadre</small></div><button class="x sclose" data-a="scanclose" aria-label="Fermer">×</button><div class="scand"></div>`;
-  document.body.append(el);SCN={el,v:el.querySelector('video'),last:null,hits:0};
+  el.innerHTML=`<video playsinline muted autoplay></video><div class="sgd"><i></i></div><div class="stop"><b>Scanner une carte</b><small>Place la carte bien à plat dans le cadre</small></div><button class="x sclose" data-a="scanclose" aria-label="Fermer">×</button><div class="scst" style="--p:0"><span class="ring"><b>…</b></span><small>Recherche de la carte</small></div>`;
+  document.body.append(el);SCN={el,v:el.querySelector('video'),last:null,cf:0};
   const db=await scanDB();if(!SCN)return;if(!db){toast('Empreintes des cartes indisponibles pour le moment');return closeScan()}
   try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960}},audio:false});if(!SCN){st.getTracks().forEach(t=>t.stop());return}SCN.st=st;SCN.v.srcObject=st;await SCN.v.play().catch(()=>{})}
   catch(e){toast("Caméra indisponible : autorise l'accès à la caméra (ou installe la dernière version de l'appli)");return closeScan()}
-  SCN.tm=setInterval(()=>{if(!SCN||sheetId||document.hidden)return;const f=scanFrame();if(!f)return;const r=scanMatch(f,db);
-    const box=SCN.el.querySelector('.scand');box.innerHTML=r.map((x,i)=>{const c=BY[x.id],u=unit(x.id,0);return `<button class="scc${i===0&&x.d<.26?' good':''}" data-a="card" data-id="${esc(x.id)}"><span class="tile">${face(c)}${pic(c)}</span><span class="scn">${esc(c.name)}</span><span class="scp num">${u[1]?E(u[0]):'—'}</span></button>`}).join('');
-    const b=r[0];if(b&&b.d<.22){if(SCN.last===b.id)SCN.hits++;else{SCN.last=b.id;SCN.hits=1}if(SCN.hits>=2){SCN.hits=0;try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}openCard(b.id)}}else SCN.hits=0},450)}
+  SCN.tm=setInterval(()=>{if(!SCN||sheetId||document.hidden)return;const f=scanFrame();if(!f)return;const r=scanMatch(f,db);if(!r.length)return;
+    const d1=r[0].d,d2=r[1]?r[1].d:.6,ab=Math.max(0,Math.min(1,(.34-d1)/.2)),rel=Math.max(0,Math.min(1,(d2-d1)/.1)),cf=Math.round(100*Math.sqrt(ab*rel));
+    SCN.cf=SCN.last===r[0].id?Math.round(SCN.cf*.4+cf*.6):cf;SCN.last=r[0].id;const st=SCN.el.querySelector('.scst');
+    if(st){st.style.setProperty('--p',SCN.cf);st.dataset.d=d1.toFixed(3)+'/'+d2.toFixed(3);st.querySelector('b').textContent=SCN.cf>=40?SCN.cf+' %':'…';st.querySelector('small').textContent=SCN.cf>=90?'Carte reconnue':SCN.cf>=40?'Reconnaissance en cours, ne bouge pas':'Recherche de la carte'}
+    if(SCN.cf>=90){SCN.cf=0;SCN.last=null;try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}openCard(r[0].id)}},400)}
 function closeScan(){if(!SCN)return;clearInterval(SCN.tm);try{SCN.st&&SCN.st.getTracks().forEach(t=>t.stop())}catch(e){}SCN.el.remove();SCN=null}
 /* ---------- fiche carte ---------- */
 const SYM={E:['↻','Exerter'],I:['⬡','Encre'],L:['◆','Lore'],S:['⚔','Force'],W:['⛨','Volonté'],C:['¤','Coût']};
