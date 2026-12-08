@@ -1635,20 +1635,31 @@ function ocrLoad(){if(OCRP)return OCRP;ocrMsg('Lecture du numéro : préparation
   const src=local?loc+'tesseract.min.js':'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
   if(!window.Tesseract)await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=src;sc.onload=res;sc.onerror=()=>rej(new Error('script'));document.head.append(sc)});
   const opt=local?{workerPath:loc+'worker.min.js',corePath:loc,langPath:loc,gzip:true,logger:()=>{}}:{logger:()=>{}};
-  const w=await window.Tesseract.createWorker('eng',1,opt);try{await w.setParameters({tessedit_char_whitelist:'0123456789/·.-FRENDITSJAZHOP ',tessedit_pageseg_mode:'6'})}catch(e){}
+  const w=await window.Tesseract.createWorker('eng',1,opt);try{await w.setParameters({tessedit_pageseg_mode:'6'})}catch(e){}
   OCRW=w;ocrMsg('Lecture du numéro : prête');return w})().catch(e=>{OCRP=null;ocrMsg('Lecture du numéro indisponible ('+(e&&e.message||'erreur')+')');throw e});return OCRP}
-function ocrCanvas(){const v=SCN&&SCN.v,g=document.querySelector('#scan .sgd i');if(!v||!g||!v.videoWidth)return null;
+function ocrCanvas(fx,fy,fw,fh,inv){const v=SCN&&SCN.v,g=document.querySelector('#scan .sgd i');if(!v||!g||!v.videoWidth)return null;
   const vr=v.getBoundingClientRect(),gr=g.getBoundingClientRect(),W=v.videoWidth,H=v.videoHeight,sc=Math.max(vr.width/W,vr.height/H),ox=(vr.width-W*sc)/2,oy=(vr.height-H*sc)/2;
   const gx=(gr.left-vr.left-ox)/sc,gy=(gr.top-vr.top-oy)/sc,gw=gr.width/sc,gh=gr.height/sc;
-  let x=Math.max(0,gx-gw*.06),y=Math.max(0,gy+gh*.84),w=Math.min(W-x,gw*.66),h=Math.min(H-y,gh*.22);if(w<20||h<10)return null;
-  const k=Math.min(4,900/w),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);const x2=c.getContext('2d',{willReadFrequently:true});x2.imageSmoothingQuality='high';x2.drawImage(v,x,y,w,h,0,0,c.width,c.height);
+  let x=Math.max(0,gx+gw*fx),y=Math.max(0,gy+gh*fy),w=Math.min(W-x,gw*fw),h=Math.min(H-y,gh*fh);if(w<20||h<10)return null;
+  const k=Math.min(4,1000/w),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);const x2=c.getContext('2d',{willReadFrequently:true});x2.imageSmoothingQuality='high';x2.drawImage(v,x,y,w,h,0,0,c.width,c.height);
   const im=x2.getImageData(0,0,c.width,c.height),d=im.data;let sum=0;const L=new Float32Array(d.length/4);for(let i=0;i<L.length;i++){L[i]=d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114;sum+=L[i]}
-  const m=sum/L.length,t=m+(255-m)*.35;for(let i=0;i<L.length;i++){const o=L[i]>t?0:255;d[i*4]=d[i*4+1]=d[i*4+2]=o;d[i*4+3]=255}x2.putImageData(im,0,0);return c}
-function ocrParse(txt){const t=String(txt||'').replace(/[Oo]/g,'0').replace(/[|Il]/g,'1');const re=/(\d{1,3})\s*\/\s*(\d{2,3})[^0-9]{0,10}?(\d{1,2})(?!\d)/g;let m;
-  while((m=re.exec(t))){const num=String(+m[1]),set=String(+m[3]),id=set+'-'+num;if(BY[id]&&+m[1]<=+m[2]+40)return id}return null}
+  const m=sum/L.length,t=inv?m+(255-m)*.35:m*.85;for(let i=0;i<L.length;i++){const o=inv?(L[i]>t?0:255):(L[i]<t?0:255);d[i*4]=d[i*4+1]=d[i*4+2]=o;d[i*4+3]=255}x2.putImageData(im,0,0);return c}
+const dfix=x=>String(x).toUpperCase().replace(/[O]/g,'0').replace(/[IL|]/g,'1').replace(/S/g,'5').replace(/B/g,'8').replace(/Z/g,'2');
+function ocrParse(txt){const t=String(txt||'').toUpperCase().replace(/[·•]/g,'.');let m;
+  const rp=/([0-9OILS]{1,3})\s*\/?\s*([PCD])\s*([0-9OILSZ]{1,2})\s*[-.,_ ]{0,3}\s*(FR|EN|DE|IT|ES|JA|ZH|F R)/g;
+  while((m=rp.exec(t))){const id=m[2]+dfix(m[3]).replace(/^0+/,'')+'-'+String(+dfix(m[1]));if(BY[id])return id}
+  const rr=/([0-9OILS]{1,3})\s*\/\s*([0-9OILS]{2,3})[^0-9A-Z]{0,4}(?:FR|EN|DE|IT|ES|JA|ZH)?[^0-9A-Z]{0,4}([0-9OILSZ]{1,2})(?![0-9])/g;
+  while((m=rr.exec(t))){const a=+dfix(m[1]),b=+dfix(m[2]),st=String(+dfix(m[3])),id=st+'-'+a;if(BY[id]&&a<=b+40)return id}
+  return null}
+let NMIX=null;function ocrName(txt){const t=nrm(txt);if(t.length<4)return null;if(!NMIX||NMIX.n!==CARDS.length){NMIX={n:CARDS.length,m:new Map()};for(const c of CARDS){if(!c.name||c.stub)continue;const k=ckey(c);if(!NMIX.m.has(k))NMIX.m.set(k,{nm:nrm(c.name),vr:nrm(c.ver||''),ids:[]});NMIX.m.get(k).ids.push(c.id)}}
+  let best=null,bs=0;for(const [k,e] of NMIX.m){if(e.nm.length<3||!t.includes(e.nm))continue;let sc=e.nm.length;if(e.vr){if(t.includes(e.vr))sc+=e.vr.length*2;else{let hit=0;for(let L=Math.min(8,e.vr.length);L>=5;L--){for(let i=0;i+L<=e.vr.length;i+=2)if(t.includes(e.vr.substr(i,L))){hit=L;break}if(hit)break}if(!hit)continue;sc+=hit}}if(sc>bs){bs=sc;best=e}}
+  return best&&bs>=8?best.ids:null}
 async function ocrLoop(){try{await ocrLoad()}catch(e){return}
-  while(SCN){if(!sheetId&&!document.hidden&&!document.getElementById('cpop')){const c=ocrCanvas();if(c){try{const r=await OCRW.recognize(c);const tx=(r&&r.data&&r.data.text||'').replace(/\s+/g,' ').trim();ocrMsg(tx?'Numéro lu : '+tx.slice(-28):'Numéro : rien de lisible');const id=ocrParse(tx);if(id&&SCN&&!sheetId){try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}const st=SCN.el.querySelector('.sgd i');if(st)st.style.setProperty('--p',100);SCN.cf=0;SCN.last=null;openCard(id)}}catch(e){}}}
-    await new Promise(r=>setTimeout(r,350))}}
+  const hit=ids=>{if(!SCN||sheetId||document.getElementById('cpop'))return;try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}const st=SCN.el.querySelector('.sgd i');if(st)st.style.setProperty('--p',100);SCN.cf=0;SCN.last=null;if(ids.length>1)cardPop(ids[0],ids);else openCard(ids[0])};
+  while(SCN){if(!sheetId&&!document.hidden&&!document.getElementById('cpop')){
+      try{const c=ocrCanvas(-.06,.86,.66,.2,true);if(c){const r=await OCRW.recognize(c);const tx=(r&&r.data&&r.data.text||'').replace(/\s+/g,' ').trim();ocrMsg('n:'+tx);const id=ocrParse(tx);if(id){hit([id]);continue}}}catch(e){}
+      try{const c=ocrCanvas(.02,.55,.72,.13,false);if(c&&SCN&&!sheetId){const r=await OCRW.recognize(c);const tx=(r&&r.data&&r.data.text||'').replace(/\s+/g,' ').trim();ocrMsg('t:'+tx);const ids=ocrName(tx);if(ids){hit(ids);continue}}}catch(e){}}
+    await new Promise(r=>setTimeout(r,250))}}
 function scanFocus(m){try{const t=SCN&&SCN.st&&SCN.st.getVideoTracks()[0];if(!t)return;const cp=t.getCapabilities?t.getCapabilities():{};const a={};if(cp.focusMode&&cp.focusMode.includes(m))a.focusMode=m;else if(cp.focusMode&&cp.focusMode.includes('continuous'))a.focusMode='continuous';if(cp.pointsOfInterest)a.pointsOfInterest=[{x:.5,y:.45}];if(Object.keys(a).length)t.applyConstraints({advanced:[a]}).catch(()=>{})}catch(e){}}
 function closeScan(){if(!SCN)return;clearInterval(SCN.tm);try{SCN.st&&SCN.st.getTracks().forEach(t=>t.stop())}catch(e){}SCN.el.remove();SCN=null}
 
