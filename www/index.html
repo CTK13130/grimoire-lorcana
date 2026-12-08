@@ -83,7 +83,7 @@ main{max-width:900px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-i
 .lbtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .lmenu{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:6;border:0;background:none;color:#3a2410;font:700 15px 'GLSans',Poppins,sans-serif;letter-spacing:.1em;text-decoration:underline;text-underline-offset:4px;display:flex;flex-direction:column;align-items:center;gap:2px}
 .lmenu svg{width:22px;height:10px;fill:none;stroke:currentColor;stroke-width:2}
-.ltim{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;display:flex;align-items:center;gap:10px;background:#140e08;border:2px solid var(--lg);border-radius:99px;padding:6px 8px 6px 16px;color:#f3dfa8}
+.ltim{cursor:pointer;-webkit-tap-highlight-color:transparent;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;display:flex;align-items:center;gap:10px;background:#140e08;border:2px solid var(--lg);border-radius:99px;padding:6px 8px 6px 16px;color:#f3dfa8}
 .ltim .ltm{font:700 26px/1 'GLSans',Poppins,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.02em;min-width:76px;text-align:center}
 .ltim .ltm.r{transform:rotate(180deg);font-size:15px;opacity:.7;min-width:48px}
 .ltim.low{border-color:#d0283b}.ltim.low .ltm{color:#ff8f9c}.ltim.over{animation:lblink 1s steps(2) infinite}
@@ -1481,8 +1481,8 @@ function vLore(){const L=loreSt(),tour=L.mode==='tour',n=tour?2:L.n;
   const t=tLeft(L);
   return `<div class="lore ${tour?'tour':'n'+n}${L.bg!=='plain'?' art':''}" data-noswipe="1"><span class="lcor tl">${LCOR}</span><span class="lcor tr">${LCOR}</span><span class="lcor bl">${LCOR}</span><span class="lcor br">${LCOR}</span>
   ${[...Array(n).keys()].map(zone).join('')}<div class="ldiv">${LDIV}</div>
-  ${tour?`<div class="ltim${t<=300&&t>0?' low':''}${t<=0?' over':''}"><span class="ltm r">${fmtT(t)}</span><span class="ltm">${fmtT(t)}</span><button class="lbtn" data-a="ltimer" aria-label="${L.run?'Pause':'Démarrer'}">${L.run?'<svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>':'<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>'}</button></div>`:''}
-  <div class="ltop"><button class="lbtn" data-a="lorereset" aria-label="Remettre les scores à zéro"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.6"/><path d="M4 3.5v5.1h5.1"/></svg></button></div>
+  ${tour?`<div class="ltim${t<=300&&t>0?' low':''}${t<=0?' over':''}" data-a="ltimer" role="button" aria-label="${L.run?'Mettre le chrono en pause':'Démarrer le chrono'}"><span class="ltm r">${fmtT(t)}</span><span class="ltm">${fmtT(t)}</span><span class="lbtn" aria-hidden="true">${L.run?'<svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>':'<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>'}</span></div>`:''}
+  <div class="ltop"><button class="lbtn" data-a="lorereset" aria-label="${tour?'Remettre les scores et le chrono à zéro':'Remettre les scores à zéro'}"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.6"/><path d="M4 3.5v5.1h5.1"/></svg></button></div>
   <button class="lmenu" data-a="lmenu"><svg viewBox="0 0 22 10"><path d="M2 8l9-6 9 6"/></svg>Menu</button></div>`}
 function loreTap(i,d){const L=loreSt();L.v[i]=Math.max(0,Math.min(99,(L.v[i]||0)+d));save('cfg');try{navigator.vibrate&&navigator.vibrate(d>0?12:6)}catch(e){}
   const z=document.querySelector(`.lz[data-lz="${i}"]`);if(!z)return render();const zn=z.querySelector('.lzn');zn.textContent=L.v[i];zn.classList.toggle('two',L.v[i]>9);z.classList.toggle('win',L.v[i]>=20);
@@ -1572,13 +1572,13 @@ document.addEventListener('click',e=>{
   else if(a==='coalt'){const r=(CO.alts||[])[+b.dataset.i];if(r){CO.ai=+b.dataset.i;CO.res=r;showCoach()}}
   else if(a==='lore')loreTap(+b.dataset.p,+b.dataset.d);
   else if(a==='loren'){loreSt().n=+b.dataset.v;save('cfg');closeSheet();render()}
-  else if(a==='lorereset'){const L=loreSt();L.v=[0,0,0,0];save('cfg');closeSheet();render()}
+  else if(a==='lorereset'){const L=loreSt();L.v=[0,0,0,0];if(L.mode==='tour'){L.run=false;L.left=L.dur}save('cfg');closeSheet();render();toast(L.mode==='tour'?'Scores et chrono remis à zéro':'Scores remis à zéro')}
   else if(a==='lmenu')loreMenu();
   else if(a==='lbg'){const L=loreSt();L.bg=b.dataset.v;save('cfg');render();loreMenu()}
   else if(a==='lmode'){const L=loreSt();L.mode=b.dataset.v;save('cfg');render();loreMenu()}
   else if(a==='ldur'||a==='ldurset'){const L=loreSt();L.dur=a==='ldurset'?+b.dataset.v*60:Math.max(60,Math.min(180*60,L.dur+(+b.dataset.d)*60));if(!L.run){L.left=L.dur}save('cfg');render();loreMenu()}
   else if(a==='ltreset'){const L=loreSt();L.run=false;L.left=L.dur;save('cfg');closeSheet();render()}
-  else if(a==='ltimer'){const L=loreSt();if(L.run){L.left=tLeft(L);L.run=false}else{if(L.left<=0)L.left=L.dur;L.ts=Date.now();L.run=true}save('cfg');render()}
+  else if(a==='ltimer'){const L=loreSt();if(L.run){L.left=tLeft(L);L.run=false}else{if(L.left<=0)L.left=L.dur;L.ts=Date.now();L.run=true}save('cfg');render();try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}}
   else if(a==='fopen'){const f=F[b.dataset.c];f.open=!f.open;render()}
   else if(a==='freset'){const f=F[b.dataset.c];f.ink='';if(b.dataset.c!=='coll')f.set='';f.rar='';f.own=b.dataset.c==='mkt'?'1':'';render()}
   else if(a==='refresh'){if(RFR)return;RFR=true;render();Promise.resolve(daily(true)).then(()=>remoteData(true)).catch(()=>{}).finally(()=>{RFR=false;moversCache=null;render()})}
