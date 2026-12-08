@@ -633,17 +633,18 @@ input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--gold
 .crc{display:grid;place-items:center}.crc .ccost{width:30px;height:30px;font-size:13px}
 #sky{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;contain:strict;background:radial-gradient(130% 55% at 50% -8%,#1c2c55 0%,transparent 62%),radial-gradient(100% 45% at 100% 105%,#1d1745 0%,transparent 60%),radial-gradient(80% 40% at 0% 70%,#0f2040 0%,transparent 60%),#090e1c}
 #sky{background-size:100% 100%;background-repeat:no-repeat}#sky canvas{position:absolute;left:0;top:0;width:100%;height:100%}
-#sky .tw{position:absolute;width:9px;height:9px;border-radius:50%;background:radial-gradient(circle,#fff 0 1.2px,rgba(255,236,200,.55) 1.6px,transparent 4.5px);transform:scale(var(--s));opacity:.2;animation:tw 4s ease-in-out infinite}#sky .sh{visibility:hidden}
+#sky .tw{position:absolute;width:9px;height:9px;border-radius:50%;background:radial-gradient(circle,#fff 0 1.2px,rgba(255,236,200,.55) 1.6px,transparent 4.5px);transform:scale(var(--s));opacity:.2;animation:tw 4s ease-in-out infinite}#sky .sh{display:none}
 @keyframes tw{0%,100%{opacity:.15}50%{opacity:1}}
-.chapl{content-visibility:auto;contain-intrinsic-size:auto 340px}
-.mi,.wi,.it.crow{content-visibility:auto;contain-intrinsic-size:auto 110px}
+.chapl{contain:layout paint}
+
 .pf .prb i,.qst.foil{animation:none}
 html.scr .chapgen *,html.scr .chapgen,html.scr #sky .tw,html.scr .gico::after{animation-play-state:paused!important}
 html{overflow-x:hidden}
 .grid .tile{box-shadow:0 0 0 1px light-dark(rgba(150,108,32,.18),rgba(232,192,113,.12))}
 .tile.ld>.face{visibility:hidden}
-.grid>.cell{content-visibility:auto;contain-intrinsic-size:auto 230px}
+
 .tile.no{opacity:1;filter:none}.tile.no::after{content:"";position:absolute;inset:0;z-index:4;border-radius:inherit;background:light-dark(rgba(243,234,214,.62),rgba(8,12,24,.64));pointer-events:none}
+.mkw{will-change:auto}
 </style>
 <div class="ov" id="ov" data-a="close"></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true"></section>
@@ -1867,15 +1868,15 @@ document.addEventListener('load',e=>{const t=e.target;if(t&&t.tagName==='IMG'&&t
       g.fillStyle=`rgba(${c},${.25+z*.55})`;g.beginPath();g.arc(R(0,W),R(0,GH),r,0,6.283);g.fill()}
     try{sky.style.backgroundImage=`url(${st.toDataURL('image/png')})`;st.width=st.height=1}catch(e){}
     sky.querySelectorAll('.tw').forEach(e=>e.remove());
-    if(anim())for(let i=0;i<9;i++){const e=document.createElement('i');e.className='tw';e.style.cssText=`left:${R(2,98)}%;top:${R(2,95)}%;animation-duration:${R(2.5,6).toFixed(2)}s;animation-delay:-${R(0,6).toFixed(2)}s;--s:${R(.6,1.15).toFixed(2)}`;sky.append(e)}
+    if(false)for(let i=0;i<9;i++){const e=document.createElement('i');e.className='tw';e.style.cssText=`left:${R(2,98)}%;top:${R(2,95)}%;animation-duration:${R(2.5,6).toFixed(2)}s;animation-delay:-${R(0,6).toFixed(2)}s;--s:${R(.6,1.15).toFixed(2)}`;sky.append(e)}
     sh.width=W*d;sh.height=H*d;D=d;cx.setTransform(d,0,0,d,0,0)}
   const par=()=>{};
   function shoot(burst){const k=burst?Math.round(R(3,6)):1,dir=Math.random()<.7?-1:1,th=R(.38,.62),sp=R(.8,1.15),bx=dir<0?R(W*.35,W*1.1):R(-W*.1,W*.65),by=R(-H*.12,H*.4);
     for(let i=0;i<k;i++){const a=th+(burst?R(-.03,.03):0),v=R(560,860)*sp;
       shots.push({x:bx+(burst?R(-W*.3,W*.3):0),y:by+(burst?R(-70,90):0),vx:dir*Math.cos(a)*v,vy:Math.sin(a)*v,len:R(120,250)*(burst?R(.7,1):1),t:-(burst?R(0,1.2):0),life:R(.9,1.4),w:R(1.1,2),hue:Math.random()<.5?'255,226,160':'205,225,255'})}
-    if(!raf){last=0;sh.style.visibility='visible';raf=requestAnimationFrame(frame)}}
+    if(!raf){last=0;sh.style.display='block';raf=requestAnimationFrame(frame)}}
   function frame(ts){const dt=Math.min(.05,(ts-(last||ts))/1000);last=ts;cx.clearRect(0,0,W,H);
-    if(!shots.length&&!dust.length){raf=0;sh.style.visibility='hidden';return}raf=requestAnimationFrame(frame);cx.globalCompositeOperation='lighter';
+    if(!shots.length&&!dust.length){raf=0;sh.style.display='none';return}raf=requestAnimationFrame(frame);cx.globalCompositeOperation='lighter';
     for(let i=shots.length-1;i>=0;i--){const m=shots[i];m.t+=dt;if(m.t<0)continue;if(m.t>m.life){shots.splice(i,1);continue}
       m.x+=m.vx*dt;m.y+=m.vy*dt;const f=m.t/m.life,al=Math.sin(Math.PI*Math.min(1,f*1.15))**1.4,v=Math.hypot(m.vx,m.vy),ux=m.vx/v,uy=m.vy/v,L=m.len*(.6+.4*al),tx=m.x-ux*L,ty=m.y-uy*L,nx=-uy,ny=ux;
       const gr=cx.createLinearGradient(m.x,m.y,tx,ty);gr.addColorStop(0,`rgba(255,255,255,${al})`);gr.addColorStop(.12,`rgba(${m.hue},${al*.75})`);gr.addColorStop(.55,`rgba(${m.hue},${al*.18})`);gr.addColorStop(1,`rgba(${m.hue},0)`);
