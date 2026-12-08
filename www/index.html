@@ -49,6 +49,7 @@ main{max-width:900px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-i
 .hero{background:var(--pan);border:1px solid var(--line);border-radius:18px;padding:20px;position:relative;overflow:hidden}
 .hero{text-align:center}.hero .kpis{text-align:left}
 .hero::after{content:none;display:none}
+.dch{margin:14px 0 8px;font-size:16px}.tile.inq{outline:2px solid var(--gold);outline-offset:2px}.pm.dpm{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:6px}.pm.dpm button{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--pan2);font-weight:700;font-size:18px}.pm.dpm button:disabled{opacity:.35}.pm.dpm b{min-width:18px;text-align:center}.dcap{justify-content:center;font-size:11px;gap:4px}
 .fbar{display:flex;gap:8px;margin:0 0 10px}.fbar .in{flex:1}
 .fbtn{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--pan);font-weight:600;color:var(--ink)}
 .fbtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
@@ -1032,7 +1033,7 @@ function poolFor2(d){
     if(DV.own&&!dOwned(c.id,c))continue;
     if(q&&!(full(c)+' '+(c.en||'')+' '+(ALIAS[c.name]||c.alias||'')+' '+(c.cls||'')+' '+(c.txtfr||'')+' '+(c.txt||'')).toLowerCase().includes(q))continue;
     const k=full(c).toLowerCase();if(seen.has(k))continue;seen.add(k);out.push(c)}
-  return out.sort((a,b)=>(a.cost??99)-(b.cost??99)||full(a).localeCompare(full(b)));
+  return out.sort((a,b)=>chapOrder(chap(a),chap(b))||(parseInt(a.num)||0)-(parseInt(b.num)||0)||String(a.num).localeCompare(String(b.num)));
 }
 function chips(){
   const ch=(k,v,t)=>`<button class="chip${DV[k]===v?' on':''}" data-a="chip" data-k="${k}" data-v="${v}">${t}</button>`;
@@ -1042,8 +1043,12 @@ function chips(){
   <div class="chips">${[['Personnage','Personnages'],['Action','Actions'],['Chanson','Chansons'],['Objet','Objets'],['Lieu','Lieux']].map(([v,t])=>ch('type',v,t)).join('')}${ch('iw','1','Encrable')}${ch('own','1','Mes cartes')}</div>`;
 }
 function addBody(d){
-  const l=poolFor2(d);
-  return chips()+`<p class="mut" style="font-size:13px;margin:6px 0">${l.length} cartes ${d.fmt==='inf'?'Infinity':'Core'} · touche une carte pour l'ajouter, « i » sous la carte pour sa fiche</p><div class="grid">${l.slice(0,DV.lim).map(c=>{const n=nameCount(d,c),own=dOwned(c.id,c);return `<div class="cell"><button class="tile addt${n>=4?' full':''}" data-a="addc" data-id="${esc(c.id)}" aria-label="Ajouter ${esc(full(c))}">${face(c)}${pic(c)}</button><div class="cap">${n?`<b>${n}/4</b>`:''}${own?`<span class="mut">j'en ai ${own}</span>`:''}<button class="inf" data-a="card" data-id="${esc(c.id)}" aria-label="Fiche de la carte">i</button></div></div>`}).join('')}</div>${l.length>DV.lim?`<button class="btn" style="width:100%;margin-top:10px" data-a="dmore">Afficher plus (${l.length-DV.lim})</button>`:''}`;
+  const l=poolFor2(d),sl=l.slice(0,DV.lim);let cur=null,html='';
+  for(const c of sl){const ch=chap(c);if(ch!==cur){if(cur!==null)html+='</div>';cur=ch;html+=`<h3 class="gh dch">${esc(setName(ch))}</h3><div class="grid">`}
+    const n=nameCount(d,c),q=n,own=dOwned(c.id,c);
+    html+=`<div class="cell"><button class="tile${q?' inq':''}" data-a="card" data-id="${esc(c.id)}" aria-label="${esc(full(c))}">${face(c)}${pic(c)}</button><div class="pm dpm"><button data-a="drem" data-id="${esc(c.id)}" aria-label="Retirer"${q?'':' disabled'}>−</button><b class="num">${q}</b><button data-a="addc" data-id="${esc(c.id)}" aria-label="Ajouter"${n>=4?' disabled':''}>+</button></div><div class="cap dcap"><span class="mut num">${esc(cardNo(c))}</span>${own?`<span class="mut">· j'en ai ${own}</span>`:''}</div></div>`}
+  if(cur!==null)html+='</div>';
+  return chips()+`<p class="mut" style="font-size:13px;margin:6px 0">${l.length} cartes ${d.fmt==='inf'?'Infinity':'Core'} · rangées par chapitre</p>${html}${l.length>DV.lim?`<button class="btn" style="width:100%;margin-top:10px" data-a="dmore">Afficher plus (${l.length-DV.lim})</button>`:''}`;
 }
 function statsBody(d,s){
   const mx=Math.max(1,...s.curve),tt=Object.entries(s.types).sort((a,b)=>b[1]-a[1]);
@@ -1374,7 +1379,7 @@ document.addEventListener('click',e=>{
   else if(a==='dtab'){DV.tab=b.dataset.v;window.scrollTo(0,0);render()}
   else if(a==='chip'){const k=b.dataset.k,v=b.dataset.v;DV[k]=DV[k]===v?'':v;DV.lim=60;render()}
   else if(a==='dmore'){DV.lim+=90;render()}
-  else if(a==='addc'){const d=ST.decks[deckId],c=BY[id];if(!d||!c)return;const n=nameCount(d,c);if(n>=4)return toast('Déjà 4 exemplaires de '+full(c));d.cards[id]=(d.cards[id]||0)+1;d.upd=Date.now();save('decks');toast('+1 '+c.name+' ('+(n+1)+'/4)');render()}
+  else if(a==='addc'){const d=ST.decks[deckId],c=BY[id];if(!d||!c)return;const n=nameCount(d,c);if(n>=4)return toast('Déjà 4 exemplaires de '+full(c));d.cards[id]=(d.cards[id]||0)+1;d.upd=Date.now();save('decks');render()}
   else if(a==='deckmenu'){sheetModal(`<div class="shd"><h2>Options du deck</h2><button class="x" data-a="close" aria-label="Fermer">×</button></div><div class="btns" style="flex-direction:column;align-items:stretch"><button class="btn" data-a="exportdeck">Copier la liste</button><button class="btn" data-a="dupdeck">Dupliquer</button><button class="btn" data-a="deldeck">Supprimer</button></div>`)}
   else if(a==='dupdeck'){const d=ST.decks[deckId];if(d){const id2=newDeck(d.name+' (copie)',{...d.cards});ST.decks[id2].fmt=d.fmt;save('decks');closeSheet();render();toast('Deck dupliqué')}}
   else if(a==='buylist'){const d=ST.decks[deckId];if(d)copy(Object.keys(d.cards).filter(i=>dOwned(i,BY[i])<d.cards[i]).map(i=>(d.cards[i]-dOwned(i,BY[i]))+' '+full(BY[i])).join('\n'),'Liste d\'achat copiée')}
@@ -1396,6 +1401,7 @@ document.addEventListener('click',e=>{
   else if(a==='sback'){SFres=false;window.scrollTo(0,0);render()}
   else if(a==='smore'){SFlim+=180;render()}
   else if(a==='more'){F[b.dataset.c].lim+=150;render()}
+  else if(a==='drem'){const d=ST.decks[deckId],c=BY[id];if(!d||!c)return;const fn=full(c);const k=(d.cards[id]?id:null)||Object.keys(d.cards).find(x=>BY[x]&&full(BY[x])===fn);if(!k)return;d.cards[k]--;if(d.cards[k]<=0)delete d.cards[k];d.upd=Date.now();save('decks');render()}
   else if(a==='fopen'){const f=F[b.dataset.c];f.open=!f.open;render()}
   else if(a==='freset'){const f=F[b.dataset.c];f.ink='';if(b.dataset.c!=='coll')f.set='';f.rar='';f.own=b.dataset.c==='mkt'?'1':'';render()}
   else if(a==='refresh'){if(RFR)return;RFR=true;render();Promise.resolve(daily(true)).then(()=>remoteData(true)).catch(()=>{}).finally(()=>{RFR=false;moversCache=null;render()})}
