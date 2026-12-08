@@ -663,6 +663,13 @@ html,body,*{scrollbar-width:none}::-webkit-scrollbar{display:none;width:0;height
 .scc{display:grid;gap:3px;justify-items:center;background:rgba(9,14,28,.85);border:1px solid rgba(232,192,113,.3);border-radius:12px;padding:6px;color:#f2e9d6}.scc.good{border-color:#e8c071;box-shadow:0 0 14px rgba(232,192,113,.6)}
 .scc .tile{width:100%}.scn{font-size:11px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.scp{font-size:12px;color:#e8c071;font-weight:700}
 .rfr.rsc{right:auto;left:10px}.scanbtn{display:flex;margin:0 auto 12px}.scanbtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}.rsc svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.ldie{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;display:grid;justify-items:center;gap:8px;perspective:600px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ldie small{font:700 11px/1 'GLSans',Poppins,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#fff8e6;text-shadow:0 2px 6px rgba(0,0,0,.8)}
+.dcube{position:relative;width:68px;height:68px;transform-style:preserve-3d;transition:transform .9s cubic-bezier(.2,.75,.25,1.05)}
+.dface{position:absolute;inset:0;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:10px;gap:2px;border-radius:14px;background:linear-gradient(145deg,#fff6dc,#e6c98a 70%,#c99a45);border:2px solid #8a6420;box-shadow:inset 0 0 10px rgba(120,80,10,.45);backface-visibility:hidden}
+.dface i{border-radius:50%;place-self:center;width:11px;height:11px}.dface i.on{background:radial-gradient(circle at 35% 35%,#4a3416,#140c04);box-shadow:inset 0 1px 2px rgba(255,255,255,.25)}
+.dface.f1{transform:translateZ(34px)}.dface.f2{transform:rotateY(90deg) translateZ(34px)}.dface.f3{transform:rotateY(180deg) translateZ(34px)}.dface.f4{transform:rotateY(-90deg) translateZ(34px)}.dface.f5{transform:rotateX(90deg) translateZ(34px)}.dface.f6{transform:rotateX(-90deg) translateZ(34px)}
+.ltim .lrun{width:12px;height:12px;border-radius:50%;background:#e8c071;box-shadow:0 0 10px #e8c071;margin:0 8px;animation:lblink 1.6s ease-in-out infinite}
 </style>
 <div class="ov" id="ov" data-a="close"></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true"></section>
@@ -1666,6 +1673,7 @@ const LCOR='<svg viewBox="0 0 100 100"><path d="M4 96V30c0-14 12-26 26-26h66"/><
 const LDIV='<svg viewBox="0 0 400 24" preserveAspectRatio="none"><path d="M0 12h160M240 12h160"/><path d="M150 12l30-6 14 6-14 6zM250 12l-30-6-14 6 14 6z"/><circle cx="200" cy="12" r="5"/></svg>';
 const LSVG='<svg viewBox="0 0 24 24"><path d="M12 1.6C11.2 7 8.6 11 4.6 13.6c3.6 1.6 6.1 4.6 7.4 8.8 1.3-4.2 3.8-7.2 7.4-8.8C15.4 11 12.8 7 12 1.6z"/><path d="M12 8.6 8.2 13.4 12 18.2l3.8-4.8z"/></svg>';
 function loreSt(){try{const _l=ST.cfg.lore;if(_l&&_l.v)_l.v=_l.v.map(x=>Math.min(20,x||0))}catch(e){}const c=ST.cfg;if(!c.lore||!Array.isArray(c.lore.v))c.lore={n:2,v:[0,0,0,0]};const L=c.lore;if(!L.mode)L.mode='free';if(!L.dur)L.dur=50*60;if(L.left==null)L.left=L.dur;if(L.run==null)L.run=false;if(!L.bo)L.bo='3';if(!Array.isArray(L.w))L.w=[0,0];if(!L.ph)L.ph='play';if(L.xt==null)L.xt=0;if(L.pend===undefined)L.pend=null;L.bg='art';return L}
+const DIEPOS={1:[5],2:[3,7],3:[3,5,7],4:[1,3,7,9],5:[1,3,5,7,9],6:[1,3,4,6,7,9]},diePips=f=>[1,2,3,4,5,6,7,8,9].map(k=>`<i${DIEPOS[f].includes(k)?' class="on"':''}></i>`).join(''),DROT={1:[0,0],2:[0,-90],3:[0,-180],4:[0,90],5:[-90,0]},dieRot=(f,n)=>{const [x,y]=DROT[f];return `rotateX(${x+360*n}deg) rotateY(${y+360*n}deg)`};
 const LWI='<svg viewBox="0 0 20 28" aria-hidden="true"><path d="M10 1 19 14 10 27 1 14z"/><path class="in" d="M10 7.5 14.6 14 10 20.5 5.4 14z"/></svg>',pName=i=>'Joueur '+(2-i),boNeed=L=>L.bo==='1'?1:2;
 function loreFinish(L,r){L.ph='done';L.res=r;L.pend=null;if(L.run){L.left=tLeft(L);L.run=false}save('cfg');try{navigator.vibrate&&navigator.vibrate([60,80,60,80,160])}catch(e){}}
 function loreResolve(L){const w=L.w;loreFinish(L,w[0]===w[1]?'Match nul':'Victoire de '+pName(w[0]>w[1]?0:1)+' !')}
@@ -1682,8 +1690,8 @@ function vLore(){const L=loreSt(),tour=L.mode==='tour',n=tour?2:L.n;
   return `<div class="lore ${tour?'tour':'n'+n}${L.bg!=='plain'?' art':''}"><span class="lcor tl">${LCOR}</span><span class="lcor tr">${LCOR}</span><span class="lcor bl">${LCOR}</span><span class="lcor br">${LCOR}</span>
   ${[...Array(n).keys()].map(zone).join('')}<div class="ldiv">${LDIV}</div>
   ${tour&&(L.pend!=null||L.ph==='done')?(()=>{const ends=L.pend!=null&&((L.w[L.pend]||0)+1>=boNeed(L)||L.ph==='extra');return L.ph==='done'?`<div class="lres"><small>${L.bo==='1'?'BO1':'BO3'} · ${L.w[1]} – ${L.w[0]}</small><b>${esc(L.res||'')}</b><button class="btn pri" data-a="lnew">Nouveau match</button></div>`:`<div class="lres"><small>Partie gagnée</small><b>${pName(L.pend)} gagne la partie !</b><div class="btns"><button class="btn" data-a="lgcancel">Annuler</button><button class="btn pri" data-a="lgw">${ends?'Valider':'Partie suivante'}</button></div></div>`})()
-  :tour&&L.ph==='extra'?`<div class="ltim xt" data-a="lxturn" role="button" aria-label="Fin du tour supplémentaire"><span class="ltm r">${Math.min(5,L.xt+1)}/5</span><span class="ltm"><small>Tour sup.</small> ${Math.min(5,L.xt+1)}/5</span><span class="lbtn" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></span></div>`
-  :tour?`<div class="ltim${t<=300&&t>0?' low':''}${t<=0?' over':''}" data-a="ltimer" role="button" aria-label="${L.run?'Mettre le chrono en pause':'Démarrer le chrono'}"><span class="ltm r">${fmtT(t)}</span><span class="ltm">${fmtT(t)}</span><span class="lbtn" aria-hidden="true">${L.run?'<svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>':'<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>'}</span></div>`:''}
+  :tour&&L.ph==='extra'?`<div class="ldie" data-a="lxturn" role="button" aria-label="Tour supplémentaire ${Math.min(5,L.xt+1)} sur 5 : toucher pour passer au suivant"><div class="dcube" style="transform:${dieRot(Math.min(5,L.xt+1),L.xt)}">${[1,2,3,4,5,6].map(f=>`<div class="dface f${f}">${diePips(f)}</div>`).join('')}</div><small>Tours sup.</small></div>`
+  :tour?`<div class="ltim${t<=300&&t>0?' low':''}${t<=0?' over':''}" data-a="ltimer" role="button" aria-label="${L.run?'Chrono en cours':'Démarrer le chrono'}"><span class="ltm r">${fmtT(t)}</span><span class="ltm">${fmtT(t)}</span>${L.run?'<span class="lrun" aria-hidden="true"></span>':'<span class="lbtn" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></span>'}</div>`:''}
   <div class="ltop"><button class="lbtn" data-a="lorereset" aria-label="${tour?'Remettre les scores et le chrono à zéro':'Remettre les scores à zéro'}"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.6"/><path d="M4 3.5v5.1h5.1"/></svg></button></div>
   <button class="lmenu" data-a="lmenu"><svg viewBox="0 0 22 10"><path d="M2 8l9-6 9 6"/></svg>Menu</button></div>`}
 function loreTap(i,d){const L=loreSt();const T=L.mode==='tour';if(T&&(L.ph==='done'||(L.pend!=null&&L.pend!==i)))return;if(d>0&&(L.v[i]||0)>=20)return;L.v[i]=Math.max(0,Math.min(20,(L.v[i]||0)+d));
@@ -1806,14 +1814,14 @@ document.addEventListener('click',e=>{
   else if(a==='notifon')notifOn(true);
   else if(a==='lgw'){const L=loreSt(),i=L.pend;if(i==null)return;L.w[i]=(L.w[i]||0)+1;L.pend=null;if(L.w[i]>=boNeed(L))loreFinish(L,'Victoire de '+pName(i)+' !');else if(L.ph==='extra')loreResolve(L);else{L.v=[0,0,0,0];save('cfg');toast('Partie suivante')}render()}
   else if(a==='lgcancel'){const L=loreSt();if(L.pend!=null){L.v[L.pend]=19;L.pend=null;save('cfg')}render()}
-  else if(a==='lxturn'){const L=loreSt();L.xt++;if(L.xt>=5)loreResolve(L);else save('cfg');try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}render()}
+  else if(a==='lxturn'){const L=loreSt();L.xt++;try{navigator.vibrate&&navigator.vibrate(20)}catch(e){}if(L.xt>=5){loreResolve(L);return render()}save('cfg');const cu=document.querySelector('.ldie .dcube');if(cu){cu.style.transform=dieRot(L.xt+1,L.xt);b.setAttribute('aria-label','Tour supplémentaire '+(L.xt+1)+' sur 5 : toucher pour passer au suivant')}else render()}
   else if(a==='lnew'){const L=loreSt();loreNewMatch(L);save('cfg');render()}
   else if(a==='lbo'){const L=loreSt();L.bo=b.dataset.v;loreNewMatch(L);save('cfg');render();loreMenu()}
   else if(a==='lbg'){const L=loreSt();L.bg=b.dataset.v;save('cfg');render();loreMenu()}
   else if(a==='lmode'){const L=loreSt();L.mode=b.dataset.v;save('cfg');render();loreMenu()}
   else if(a==='ldur'||a==='ldurset'){const L=loreSt();L.dur=a==='ldurset'?+b.dataset.v*60:Math.max(60,Math.min(180*60,L.dur+(+b.dataset.d)*60));if(!L.run){L.left=L.dur}save('cfg');render();loreMenu()}
   else if(a==='ltreset'){const L=loreSt();L.run=false;L.left=L.dur;save('cfg');closeSheet();render()}
-  else if(a==='ltimer'){const L=loreSt();if(L.run){L.left=tLeft(L);L.run=false}else{if(L.left<=0)L.left=L.dur;L.ts=Date.now();L.run=true}save('cfg');render();try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}}
+  else if(a==='ltimer'){const L=loreSt();if(L.run){toast('En tournoi, le chrono ne peut pas être mis en pause');return}if(L.ph!=='play')return;if(L.left<=0)L.left=L.dur;L.ts=Date.now();L.run=true;save('cfg');render();try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}}
   else if(a==='fopen'){const f=F[b.dataset.c];f.open=!f.open;render()}
   else if(a==='freset'){const f=F[b.dataset.c];f.ink='';if(b.dataset.c!=='coll')f.set='';f.rar='';f.own=b.dataset.c==='mkt'?'1':'';render()}
   else if(a==='refresh'){if(RFR)return;RFR=true;render();Promise.resolve(daily(true)).then(()=>remoteData(true)).catch(()=>{}).finally(()=>{RFR=false;moversCache=null;render()})}
