@@ -1044,7 +1044,7 @@ function legalFor(c,fmt){if(!c.name||c.stub||/^Q/.test(c.set||''))return false;r
 function poolFor(inks,o){
   const m={};
   for(const c of CARDS){if(!legalFor(c,o.fmt))continue;const ci=inkOf(c);if(!ci.length||!ci.every(i=>inks.includes(i)))continue;
-    const k=full(c).toLowerCase(),p=m[k];
+    const k=ckey(c),p=m[k];
     if(!p||owned(c.id)>owned(p.id)||(!owned(p.id)&&/^\d+$/.test(c.set)&&!/^\d+$/.test(p.set)))m[k]=c}
   return Object.values(m).map(c=>({c,cap:o.own?Math.min(4,dOwned(c.id,c)):4,s:cscore(c,o.style)})).filter(x=>x.cap>0);
 }
@@ -1080,8 +1080,10 @@ const themeName=t=>t?(TNAME[t]||SUBFR[t]||t):'Meilleures cartes';
 const tgs=c=>c.tg||[];
 const hasT=(c,t)=>tgs(c).includes(t);
 function roleB(c,st){let b=0;if(hasT(c,'r:draw'))b+=1.4;if(hasT(c,'r:removal'))b+=st==='aggro'?1.2:2;if(hasT(c,'r:ramp'))b+=st==='control'?1:.5;if(hasT(c,'r:tutor'))b+=.8;if(hasT(c,'r:protect'))b+=.4;if(hasT(c,'r:evasive'))b+=st==='aggro'?1:.5;if(hasT(c,'r:lore'))b+=.6;return b}
+let CKE=null;function ckey(c){if(!c)return '';const n=x=>String(x||'').toLowerCase().replace(/\s+-\s+/g,' ').trim();if(!CKE||CKE.n!==CARDS.length){CKE={n:CARDS.length,m:{}};for(const x of CARDS)if(x.en&&x.name&&!x.eo)CKE.m[n(x.en)]=n(full(x))}
+  const f=n(full(c));return CKE.m[n(c.en)]||CKE.m[f]||f}
 function synPool(inks,o){const m={};for(const c of CARDS){if(!legalFor(c,o.fmt))continue;const ci=inkOf(c);if(!ci.length||!ci.every(i=>inks.includes(i)))continue;
-  const k=(c.en||full(c)).toLowerCase().replace(/\s+-\s+/g,' '),p=m[k];if(!p||(!p.tg&&c.tg)||(o.own&&dOwned(c.id,c)>dOwned(p.id,p))||(/^\d+$/.test(c.set)&&!/^\d+$/.test(p.set)&&!(!c.tg&&p.tg)))m[k]=c}
+  const k=ckey(c),p=m[k];if(!p||(!p.tg&&c.tg)||(o.own&&dOwned(c.id,c)>dOwned(p.id,p))||(/^\d+$/.test(c.set)&&!/^\d+$/.test(p.set)&&!(!c.tg&&p.tg)))m[k]=c}
   return Object.values(m).map(c=>({c,cap:o.own?Math.min(4,dOwned(c.id,c)):4})).filter(x=>x.cap>0)}
 const GENERIC=new Set(['Hero','Ally','Villain','Action','Damage','Banish','Inkwell']);
 let MSTAT=null;
@@ -1254,7 +1256,7 @@ function deckStats(d){
   for(const id of ids){const q=d.cards[id],c=BY[id]||{};tot+=q;
     if(c.iw)iw+=q;inkOf(c).forEach(i=>inks.add(i));
     if(c.cost!=null){curve[Math.min(9,c.cost)]+=q;costSum+=c.cost*q;costN+=q}
-    const fn=c.name?full(c).toLowerCase():id;byName[fn]=(byName[fn]||0)+q;
+    const fn=c.name?ckey(c):id;byName[fn]=(byName[fn]||0)+q;
     const ty=(c.type||'Autre').split(' · ')[0]||'Autre';types[ty]=(types[ty]||0)+q;
     if(d.fmt==='inf'?/^Q/.test(c.set||''):c.core===false)illegal.push(c);
     const pu=unit(id,0)[0];val+=pu*q;
@@ -1266,7 +1268,7 @@ function dOwned(id,c){c=c||BY[id];if(!c||!c.name)return owned(id);let s=0;const 
 const DV={tab:'deck',inks:[],rars:[],cost:'',type:'',iw:'',own:'',q:'',lim:60,coach:false};
 function nameCount(d,c){const fn=full(c);let n=0;for(const id in d.cards){const x=BY[id];if(x&&full(x)===fn)n+=d.cards[id]}return n}
 function hyp(k,n){if(k<=0)return 0;let p=1;for(let i=0;i<n;i++)p*=(60-k-i)/(60-i);return 1-p}
-function deckAlerts(d,s){const a=[];if(s.tot<60)a.push((60-s.tot)+' carte'+(60-s.tot>1?'s':'')+' à ajouter pour atteindre 60');if(s.inks.length>2)a.push(s.inks.length+' encres : 2 maximum');if(s.over.length)a.push('Plus de 4 exemplaires : '+s.over.map(x=>x[0]).join(', '));if(s.illegal.length)a.push(s.illegal.length+' carte(s) non légale(s) en '+(d.fmt==='inf'?'Infinity':'Core'));return a}
+function deckAlerts(d,s){const a=[];if(s.tot<60)a.push((60-s.tot)+' carte'+(60-s.tot>1?'s':'')+' à ajouter pour atteindre 60');if(s.inks.length>2)a.push(s.inks.length+' encres : 2 maximum');if(s.over.length)a.push('Plus de 4 exemplaires d\'une même carte (toutes versions confondues) : '+s.over.map(x=>{const c=CARDS.find(y=>y.name&&ckey(y)===x[0]);return c?full(c):x[0]}).join(', '));if(s.illegal.length)a.push(s.illegal.length+' carte(s) non légale(s) en '+(d.fmt==='inf'?'Infinity':'Core'));return a}
 function inkDots(inks){return inks.map(i=>IIMG[i]?iIcon(i):`<span class="dot"></span>`).join('')}
 function coverOf(d){return Object.keys(d.cards).map(id=>BY[id]).filter(Boolean).sort((a,b)=>(unit(b.id,0)[0]-unit(a.id,0)[0])||((b.cost??0)-(a.cost??0)))[0]}
 function vDecks(){
@@ -1759,7 +1761,7 @@ const num=v=>{v=String(v).trim().replace(/\s/g,'').replace(',','.');return v==='
 
 /* ---------- actions ---------- */
 function setQty(id,f,d){const k=ST.coll[id]||(ST.coll[id]=[0,0]);k[f]=Math.max(0,k[f]+d);if(!k[0]&&!k[1])delete ST.coll[id];save('coll');render()}
-function deckQty(id,d){const dk=ST.decks[deckId];if(!dk)return;dk.cards[id]=Math.max(0,(dk.cards[id]||0)+d);if(!dk.cards[id])delete dk.cards[id];dk.upd=Date.now();save('decks');render()}
+function deckQty(id,d){const dk=ST.decks[deckId];if(!dk)return;if(d>0&&BY[id]){const k=ckey(BY[id]);let t=0;for(const j in dk.cards)if(BY[j]&&ckey(BY[j])===k)t+=dk.cards[j];if(t+d>4){toast('4 exemplaires maximum par carte, toutes versions confondues');return}}dk.cards[id]=Math.max(0,(dk.cards[id]||0)+d);if(!dk.cards[id])delete dk.cards[id];dk.upd=Date.now();save('decks');render()}
 function newDeck(name,cards){const id='d'+Date.now().toString(36);ST.decks[id]={id,name:name||'Nouveau deck',cards:cards||{},upd:Date.now()};save('decks');deckId=id;return id}
 let FUZ=null;
 function fuzIdx(){if(FUZ&&FUZ.n===CARDS.length)return FUZ;const m={};const put=(k,c)=>{k=nrm(k);if(k&&(!m[k]||(/^\d+$/.test(c.set)&&!/^\d+$/.test(m[k].set))))m[k]=c};
