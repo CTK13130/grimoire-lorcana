@@ -1473,7 +1473,7 @@ function vLore(){const L=loreSt(),tour=L.mode==='tour',n=tour?2:L.n;
   const zone=i=>{const v=L.v[i]||0,rot=(n===2&&i===0)||(n===3&&i===0)||(n===4&&i<2);
     const bi=(i%4)+1,bg=L.bg!=='plain'?` style="--bg:url(bg/lore${bi}.jpg),url(https://raw.githubusercontent.com/${OTA_REPO}/main/www/bg/lore${bi}.jpg)"`:'';
     return `<div class="lz${rot?' rot':''}${v>=20?' win':''}" data-lz="${i}"${bg}><button class="lzu" data-a="lore" data-p="${i}" data-d="1" aria-label="Joueur ${i+1} : +1 lore"></button><button class="lzd" data-a="lore" data-p="${i}" data-d="-1" aria-label="Joueur ${i+1} : −1 lore"></button>
-    <div class="lzc"><div class="lzrow"><button class="lpm m" data-a="lore" data-p="${i}" data-d="-1" aria-label="Retirer un lore">−</button><div class="ldia">${LDIA}<span class="lzn num">${v}</span></div><button class="lpm p" data-a="lore" data-p="${i}" data-d="1" aria-label="Ajouter un lore">+</button></div><div class="lzname">Joueur ${n===2?2-i:i+1}</div><b class="lzw">Victoire !</b></div></div>`};
+    <div class="lzc"><div class="lzrow"><div class="ldia">${LDIA}<span class="lzn num">${v}</span></div></div><div class="lzname">Joueur ${n===2?2-i:i+1}</div><b class="lzw">Victoire !</b></div></div>`};
   const t=tLeft(L);
   return `<div class="lore ${tour?'tour':'n'+n}${L.bg!=='plain'?' art':''}" data-noswipe="1"><span class="lcor tl">${LCOR}</span><span class="lcor tr">${LCOR}</span><span class="lcor bl">${LCOR}</span><span class="lcor br">${LCOR}</span>
   ${[...Array(n).keys()].map(zone).join('')}<div class="ldiv">${LDIV}</div>
