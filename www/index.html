@@ -970,6 +970,7 @@ function assemble(pool,th,pay,prov,inks,o){
   const np=th?(prov[th]||[]).length:0,nw=th?(pay[th]||[]).length:0,names={};
   for(const x of pool){const n=x.c.name;names[n]=(names[n]||0)+1}
   for(const x of pool){let s=x.b;if(th){if(hasT(x.c,'w:'+th))s+=2.6+Math.min(np,14)*.12;if(hasT(x.c,'p:'+th))s+=.9+Math.min(nw,8)*.3}
+    if(CO.jit)s+=(Math.random()-.5)*CO.jit*2;
     if(hasT(x.c,'shift')&&names[x.c.name]>1)s+=1.2;else if(names[x.c.name]>1&&pool.some(y=>y!==x&&y.c.name===x.c.name&&hasT(y.c,'shift')))s+=.6;x.s=s}
   const P=pool.slice().sort((a,b)=>b.s-a.s),tgt=CURVE[o.style].slice(),deck=new Map();let n=0;
   const add=(x,q)=>{q=Math.min(q,x.cap-(deck.get(x)||0),60-n);if(q<=0)return 0;deck.set(x,(deck.get(x)||0)+q);n+=q;return q};
@@ -1207,7 +1208,7 @@ function coachBuild(){
   if(!res){const o={fmt:CO.fmt,style:CO.style,own:CO.own},ink=Object.keys(INKS);let pairs=[];
     if(CO.i1&&CO.i2&&CO.i1!==CO.i2)pairs=[[CO.i1,CO.i2]];else{const f=CO.i1||CO.i2;for(let i=0;i<6;i++)for(let j=i+1;j<6;j++)if(!f||ink[i]===f||ink[j]===f)pairs.push([ink[i],ink[j]])}
     let all=[];for(const p of pairs)all=all.concat(synBuild(p,o));
-    all.sort((a,b)=>b.score-a.score);const seen=new Set();CO.alts=all.filter(r=>{const k=r.inks.join('/')+'|'+r.theme;if(seen.has(k))return false;seen.add(k);return true}).slice(0,5);CO.ai=0;
+    all.sort((a,b)=>b.score-a.score);const seen=new Set();const sig=r=>Object.keys(r.cards).sort().join(',');CO.seen=CO.seen||new Set();const fresh=all.filter(r=>!CO.seen.has(sig(r)));CO.alts=(fresh.length?fresh:all).filter(r=>{const k=r.inks.join('/')+'|'+r.theme;if(seen.has(k))return false;seen.add(k);return true}).slice(0,5);CO.alts.forEach(r=>CO.seen.add(sig(r)));CO.ai=0;
     res=CO.alts[0]||null;
     if(!res){let best=null;for(const p of pairs){const r=buildFor(p,o);if(r&&(!best||r.score>best.score))best=r}if(best)res={src:'auto',inks:best.inks,cards:best.cards,keys:best.keys,top:best.top}}}
   CO.res=res;showCoach()}
@@ -1224,7 +1225,7 @@ function showCoach(){const res=CO.res;
   <div class="curve">${s.curve.map((v,i)=>`<div><b>${v||''}</b><i style="height:${v/mx*90}%"></i><span>${i===9?'9+':i}</span></div>`).join('')}</div>
   <div class="stats" style="margin-top:10px"><div class="kpi"><b class="num">${s.tot}</b><small>cartes</small></div><div class="kpi"><b class="num">${s.tot?Math.round(s.iw/s.tot*100):0}%</b><small>encrables</small></div><div class="kpi"><b class="num ${s.miss?'dn':'up'}">${s.miss}</b><small>à acheter</small></div><div class="kpi"><b class="num">${E(s.missCost)}</b><small>coût Cardmarket</small></div></div>
   <div class="grid sm" style="margin-top:12px">${ids.map(id=>{const c=BY[id],q=res.cards[id],have=dOwned(id,c);return `<div class="cell"><span class="tile">${face(c)}${pic(c)}</span><div class="cap"><b>×${q}</b>${have<q?`<b class="dn">manque ${q-have}</b>`:''}</div></div>`}).join('')}</div>
-  <div class="btns" style="margin-top:12px;position:sticky;bottom:0;background:var(--bg);padding:8px 0;z-index:10"><button class="btn pri" data-a="coachsave">Créer ce deck</button><button class="btn" data-a="coachgo">Régénérer</button></div>`);
+  <div class="btns" style="margin-top:12px;position:sticky;bottom:0;background:var(--bg);padding:8px 0;z-index:10"><button class="btn pri" data-a="coachsave">Créer ce deck</button><button class="btn" data-a="coregen">Régénérer</button></div>`);
 }
 function vCoach(){
   const o=(v,t,cur)=>`<option value="${v}"${v===cur?' selected':''}>${t}</option>`,ik=cur=>o('','Encre : auto',cur)+Object.keys(INKS).map(k=>o(k,INKS[k][0],cur)).join('');
@@ -1537,7 +1538,8 @@ document.addEventListener('click',e=>{
   else if(a==='dfmt'){const d=ST.decks[deckId];if(d){d.fmt=b.dataset.v==='inf'?'inf':'core';d.upd=Date.now();save('decks');render()}}
   else if(a==='chap'){F.coll.from=view;F.coll.set=b.dataset.s;F.coll.q='';F.coll.own='';F.coll.sort='set';F.coll.lim=240;F.coll.grid=1;if(view!=='coll'){view='coll'}window.scrollTo(0,0);render()}
   else if(a==='chapback')chapBack();
-  else if(a==='coachgo')coachBuild();
+  else if(a==='coachgo'){CO.jit=0;CO.seen=new Set();coachBuild()}
+  else if(a==='coregen'){const al=CO.alts||[];if(CO.res&&CO.res.src!=='meta'&&CO.ai<al.length-1){CO.ai++;CO.res=al[CO.ai];showCoach()}else{CO.jit=Math.min(3,(CO.jit||0)+1.2);coachBuild()}toast('Nouvelle proposition')}
   else if(a==='coachsave'){const r=CO.res;if(!r)return;const id=newDeck('Coach '+r.inks.map(i=>(INKS[i]||[i])[0]).join('/')+' '+(CO.fmt==='inf'?'Infinity':'Core'),{...r.cards});ST.decks[id].fmt=CO.fmt;save('decks');closeSheet();DV.coach=false;DV.tab='deck';view='decks';render();toast('Deck créé')}
   else if(a==='askclaude'){const t=claudePrompt();sheetModal(`<div class="shd"><h2>Demander à Claude</h2><button class="x" data-a="close" aria-label="Fermer">×</button></div><p class="mut" style="font-size:15px">1. Copie la demande. 2. Ouvre Claude et colle-la : il cherchera la méta actuelle. 3. Copie la liste qu'il te donne, puis reviens ici : Decks → Importer une liste.</p><div class="btns" style="margin:10px 0"><button class="btn pri" data-a="cpprompt">Copier la demande</button><a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">Ouvrir Claude</a></div><textarea class="in" id="cprompt" style="min-height:220px" readonly>${esc(t)}</textarea>`)}
   else if(a==='cpprompt'){const t=$('#cprompt');try{navigator.clipboard.writeText(t.value).then(()=>toast('Demande copiée'),()=>{t.select();toast('Sélectionne le texte et copie-le')})}catch(e){t.select();toast('Sélectionne le texte et copie-le')}}
