@@ -650,6 +650,11 @@ html,body,*{scrollbar-width:none}::-webkit-scrollbar{display:none;width:0;height
 .chapmark,.chapname{filter:none!important}
 .big img.bhi{opacity:0;transition:opacity .18s ease}.big img.bhi.on{opacity:1}.big .face{background:var(--pan2)}
 .ov.on{animation:ovin .22s ease}@keyframes ovin{from{opacity:0}}
+.lwins{display:flex;gap:8px;justify-content:center;margin-top:2px}.lwi svg{width:22px;height:31px;display:block;fill:#6d6455;stroke:#2a2118;stroke-width:1;opacity:.55;filter:grayscale(1);transition:all .3s}.lwi svg .in{fill:#3a3127}
+.lwi.on svg{fill:#f0c75a;opacity:1;filter:drop-shadow(0 0 6px rgba(240,199,90,.8))}.lwi.on svg .in{fill:#fff3c4}.lwi.pend svg{opacity:.95;fill:#f0c75a;animation:lblink 1s steps(2) infinite}
+.lres{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:7;display:grid;justify-items:center;gap:10px;min-width:min(300px,84vw);text-align:center;background:#140e08f2;border:2px solid var(--lg,#d9b46a);border-radius:20px;padding:16px 18px;color:#fff8e6;box-shadow:0 12px 40px rgba(0,0,0,.6)}
+.lres small{opacity:.75;letter-spacing:.1em;text-transform:uppercase;font-size:12px}.lres b{font:700 22px/1.2 'GLTitle',Cinzel,Georgia,serif;color:#f6d98e}.lres .btns{justify-content:center;gap:8px}
+.ltim.xt .ltm small{font-size:12px;font-weight:600;opacity:.8;margin-right:4px}.ltim.xt .ltm{min-width:0}
 </style>
 <div class="ov" id="ov" data-a="close"></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true"></section>
@@ -1601,7 +1606,11 @@ const LDIA='<img class="ldimg" alt="" aria-hidden="true" src="data:image/png;bas
 const LCOR='<svg viewBox="0 0 100 100"><path d="M4 96V30c0-14 12-26 26-26h66"/><path d="M12 96V34c0-12 10-22 22-22h62"/><path d="M4 60l8-6M40 4l-6 8"/></svg>';
 const LDIV='<svg viewBox="0 0 400 24" preserveAspectRatio="none"><path d="M0 12h160M240 12h160"/><path d="M150 12l30-6 14 6-14 6zM250 12l-30-6-14 6 14 6z"/><circle cx="200" cy="12" r="5"/></svg>';
 const LSVG='<svg viewBox="0 0 24 24"><path d="M12 1.6C11.2 7 8.6 11 4.6 13.6c3.6 1.6 6.1 4.6 7.4 8.8 1.3-4.2 3.8-7.2 7.4-8.8C15.4 11 12.8 7 12 1.6z"/><path d="M12 8.6 8.2 13.4 12 18.2l3.8-4.8z"/></svg>';
-function loreSt(){try{const _l=ST.cfg.lore;if(_l&&_l.v)_l.v=_l.v.map(x=>Math.min(20,x||0))}catch(e){}const c=ST.cfg;if(!c.lore||!Array.isArray(c.lore.v))c.lore={n:2,v:[0,0,0,0]};const L=c.lore;if(!L.mode)L.mode='free';if(!L.dur)L.dur=50*60;if(L.left==null)L.left=L.dur;if(L.run==null)L.run=false;L.bg='art';return L}
+function loreSt(){try{const _l=ST.cfg.lore;if(_l&&_l.v)_l.v=_l.v.map(x=>Math.min(20,x||0))}catch(e){}const c=ST.cfg;if(!c.lore||!Array.isArray(c.lore.v))c.lore={n:2,v:[0,0,0,0]};const L=c.lore;if(!L.mode)L.mode='free';if(!L.dur)L.dur=50*60;if(L.left==null)L.left=L.dur;if(L.run==null)L.run=false;if(!L.bo)L.bo='3';if(!Array.isArray(L.w))L.w=[0,0];if(!L.ph)L.ph='play';if(L.xt==null)L.xt=0;if(L.pend===undefined)L.pend=null;L.bg='art';return L}
+const LWI='<svg viewBox="0 0 20 28" aria-hidden="true"><path d="M10 1 19 14 10 27 1 14z"/><path class="in" d="M10 7.5 14.6 14 10 20.5 5.4 14z"/></svg>',pName=i=>'Joueur '+(2-i),boNeed=L=>L.bo==='1'?1:2;
+function loreFinish(L,r){L.ph='done';L.res=r;L.pend=null;if(L.run){L.left=tLeft(L);L.run=false}save('cfg');try{navigator.vibrate&&navigator.vibrate([60,80,60,80,160])}catch(e){}}
+function loreResolve(L){const w=L.w;loreFinish(L,w[0]===w[1]?'Match nul':'Victoire de '+pName(w[0]>w[1]?0:1)+' !')}
+function loreNewMatch(L){L.v=[0,0,0,0];L.w=[0,0];L.pend=null;L.ph='play';L.xt=0;L.res=null;L.run=false;L.left=L.dur}
 function tLeft(L){return Math.max(0,L.run?L.left-(Date.now()-L.ts)/1000:L.left)}
 const fmtT=x=>{x=Math.ceil(x);return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')};
 function vLore(){const L=loreSt(),tour=L.mode==='tour',n=tour?2:L.n;
@@ -1609,26 +1618,30 @@ function vLore(){const L=loreSt(),tour=L.mode==='tour',n=tour?2:L.n;
     const side=n===4?(i%2?1:-1):n===3?(i===0?0:i===1?-1:1):0,ir=(side*90-(rot?180:0)+360)%360;
     const bi=(i%4)+1,bg=L.bg!=='plain'?` style="--ir:${side?ir:90}deg;--bg:url(bg/lore${bi}.jpg),url(https://raw.githubusercontent.com/${OTA_REPO}/main/www/bg/lore${bi}.jpg)"`:'';
     return `<div class="lz${rot?' rot':''}${v>=20?' win':''}" data-lz="${i}"${bg}>${bg?'<span class="lbg"></span>':''}<button class="lzu" data-a="lore" data-p="${i}" data-d="1" aria-label="Joueur ${i+1} : +1 lore"></button><button class="lzd" data-a="lore" data-p="${i}" data-d="-1" aria-label="Joueur ${i+1} : −1 lore"></button>
-    <div class="lzc"><div class="lzrow"><div class="ldia">${LDIA}<span class="lzn num${v>9?' two':''}">${v}</span></div></div><div class="lzname">Joueur ${n===2?2-i:i+1}</div><b class="lzw">Victoire !</b></div></div>`};
+    <div class="lzc"><div class="lzrow"><div class="ldia">${LDIA}<span class="lzn num${v>9?' two':''}">${v}</span></div></div><div class="lzname">Joueur ${n===2?2-i:i+1}</div>${tour?`<div class="lwins">${[...Array(boNeed(L)).keys()].map(k=>`<span class="lwi${k<(L.w[i]||0)?' on':''}${L.pend===i&&k===(L.w[i]||0)?' pend':''}">${LWI}</span>`).join('')}</div>`:''}<b class="lzw">Victoire !</b></div></div>`};
   const t=tLeft(L);
   return `<div class="lore ${tour?'tour':'n'+n}${L.bg!=='plain'?' art':''}"><span class="lcor tl">${LCOR}</span><span class="lcor tr">${LCOR}</span><span class="lcor bl">${LCOR}</span><span class="lcor br">${LCOR}</span>
   ${[...Array(n).keys()].map(zone).join('')}<div class="ldiv">${LDIV}</div>
-  ${tour?`<div class="ltim${t<=300&&t>0?' low':''}${t<=0?' over':''}" data-a="ltimer" role="button" aria-label="${L.run?'Mettre le chrono en pause':'Démarrer le chrono'}"><span class="ltm r">${fmtT(t)}</span><span class="ltm">${fmtT(t)}</span><span class="lbtn" aria-hidden="true">${L.run?'<svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>':'<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>'}</span></div>`:''}
+  ${tour&&(L.pend!=null||L.ph==='done')?(()=>{const ends=L.pend!=null&&((L.w[L.pend]||0)+1>=boNeed(L)||L.ph==='extra');return L.ph==='done'?`<div class="lres"><small>${L.bo==='1'?'BO1':'BO3'} · ${L.w[1]} – ${L.w[0]}</small><b>${esc(L.res||'')}</b><button class="btn pri" data-a="lnew">Nouveau match</button></div>`:`<div class="lres"><small>Partie gagnée</small><b>${pName(L.pend)} gagne la partie !</b><div class="btns"><button class="btn" data-a="lgcancel">Annuler</button><button class="btn pri" data-a="lgw">${ends?'Valider':'Partie suivante'}</button></div></div>`})()
+  :tour&&L.ph==='extra'?`<div class="ltim xt" data-a="lxturn" role="button" aria-label="Fin du tour supplémentaire"><span class="ltm r">${Math.min(5,L.xt+1)}/5</span><span class="ltm"><small>Tour sup.</small> ${Math.min(5,L.xt+1)}/5</span><span class="lbtn" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></span></div>`
+  :tour?`<div class="ltim${t<=300&&t>0?' low':''}${t<=0?' over':''}" data-a="ltimer" role="button" aria-label="${L.run?'Mettre le chrono en pause':'Démarrer le chrono'}"><span class="ltm r">${fmtT(t)}</span><span class="ltm">${fmtT(t)}</span><span class="lbtn" aria-hidden="true">${L.run?'<svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>':'<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>'}</span></div>`:''}
   <div class="ltop"><button class="lbtn" data-a="lorereset" aria-label="${tour?'Remettre les scores et le chrono à zéro':'Remettre les scores à zéro'}"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.6"/><path d="M4 3.5v5.1h5.1"/></svg></button></div>
   <button class="lmenu" data-a="lmenu"><svg viewBox="0 0 22 10"><path d="M2 8l9-6 9 6"/></svg>Menu</button></div>`}
-function loreTap(i,d){const L=loreSt();if(d>0&&(L.v[i]||0)>=20)return;L.v[i]=Math.max(0,Math.min(20,(L.v[i]||0)+d));save('cfg');try{navigator.vibrate&&navigator.vibrate(d>0?12:6)}catch(e){}
+function loreTap(i,d){const L=loreSt();const T=L.mode==='tour';if(T&&(L.ph==='done'||(L.pend!=null&&L.pend!==i)))return;if(d>0&&(L.v[i]||0)>=20)return;L.v[i]=Math.max(0,Math.min(20,(L.v[i]||0)+d));
+  if(T){if(L.v[i]>=20&&L.pend==null){L.pend=i;save('cfg');try{navigator.vibrate&&navigator.vibrate([40,60,40])}catch(e){}return render()}if(L.pend===i&&L.v[i]<20){L.pend=null;save('cfg');return render()}}
+  save('cfg');try{navigator.vibrate&&navigator.vibrate(d>0?12:6)}catch(e){}
   const z=document.querySelector(`.lz[data-lz="${i}"]`);if(!z)return render();const zn=z.querySelector('.lzn');zn.textContent=L.v[i];zn.classList.toggle('two',L.v[i]>9);z.classList.toggle('win',L.v[i]>=20);
   z.classList.remove('fu','fd');void z.offsetWidth;z.classList.add(d>0?'fu':'fd');if(d>0&&L.v[i]===20)try{navigator.vibrate&&navigator.vibrate([40,60,40])}catch(e){}}
 function loreMenu(){const L=loreSt(),tour=L.mode==='tour';
   sheetModal(`<div class="shd"><h2>Compteur</h2><button class="x" data-a="close" aria-label="Fermer">×</button></div>
   <div class="seg2 wide" style="margin:10px 0"><button class="${tour?'':'on'}" data-a="lmode" data-v="free">Partie libre</button><button class="${tour?'on':''}" data-a="lmode" data-v="tour">Tournoi</button></div>
-  ${tour?`<p class="mut" style="text-align:center;margin:12px 0 0">Durée de la partie</p><div class="lset"><button class="btn" data-a="ldur" data-d="-5">−5</button><button class="btn" data-a="ldur" data-d="-1">−1</button><b class="num">${Math.round(L.dur/60)} min</b><button class="btn" data-a="ldur" data-d="1">+1</button><button class="btn" data-a="ldur" data-d="5">+5</button></div>
+  ${tour?`<p class="mut" style="text-align:center;margin:12px 0 6px">Format du match</p><div class="seg2 wide"><button class="${L.bo==='1'?'on':''}" data-a="lbo" data-v="1">BO1 · 1 partie</button><button class="${L.bo!=='1'?'on':''}" data-a="lbo" data-v="3">BO3 · 2 victoires</button></div><p class="mut" style="font-size:12.5px;text-align:center;margin:4px 8px 0">À la fin du temps : 5 tours supplémentaires. ${L.bo==='1'?'Sans vainqueur, match nul.':'Ensuite, le joueur en tête gagne ; à égalité, match nul.'}</p><p class="mut" style="text-align:center;margin:12px 0 0">Durée du match</p><div class="lset"><button class="btn" data-a="ldur" data-d="-5">−5</button><button class="btn" data-a="ldur" data-d="-1">−1</button><b class="num">${Math.round(L.dur/60)} min</b><button class="btn" data-a="ldur" data-d="1">+1</button><button class="btn" data-a="ldur" data-d="5">+5</button></div>
   <div class="btns" style="justify-content:center">${[50,40,30,20].map(m=>`<button class="btn sm${L.dur===m*60?' pri':''}" data-a="ldurset" data-v="${m}">${m} min</button>`).join('')}</div>
   <div class="btns" style="justify-content:center;margin-top:14px"><button class="btn" data-a="ltreset">Remettre le chrono à ${Math.round(L.dur/60)} min</button></div>`
   :`<p class="mut" style="text-align:center;margin:12px 0 6px">Nombre de joueurs</p><div class="btns" style="justify-content:center">${[1,2,3,4].map(k=>`<button class="btn${L.n===k?' pri':''}" data-a="loren" data-v="${k}">${k}</button>`).join('')}</div>`}
   <div class="btns" style="justify-content:center;margin-top:14px"><button class="btn" data-a="lorereset">Remettre les scores à zéro</button></div>`)}
 setInterval(()=>{if(view!=='lore')return;const L=loreSt();if(L.mode!=='tour')return;const t=tLeft(L),el=document.querySelector('.ltim');
-  if(L.run&&t<=0){L.run=false;L.left=0;save('cfg');try{navigator.vibrate&&navigator.vibrate([300,150,300,150,300])}catch(e){}render();return}
+  if(L.run&&t<=0){L.run=false;L.left=0;if(L.ph==='play'&&L.pend==null){L.ph='extra';L.xt=0}save('cfg');try{navigator.vibrate&&navigator.vibrate([300,150,300,150,300])}catch(e){}render();return}
   if(el){el.querySelectorAll('.ltm').forEach(x=>x.textContent=fmtT(t));el.classList.toggle('low',t<=300&&t>0);el.classList.toggle('over',t<=0)}},500);
 function render(){
   top();
@@ -1727,8 +1740,13 @@ document.addEventListener('click',e=>{
   else if(a==='coalt'){const r=(CO.alts||[])[+b.dataset.i];if(r){CO.ai=+b.dataset.i;CO.res=r;showCoach()}}
   else if(a==='lore')loreTap(+b.dataset.p,+b.dataset.d);
   else if(a==='loren'){loreSt().n=+b.dataset.v;save('cfg');closeSheet();render()}
-  else if(a==='lorereset'){const L=loreSt();L.v=[0,0,0,0];if(L.mode==='tour'){L.run=false;L.left=L.dur}save('cfg');closeSheet();render();toast(L.mode==='tour'?'Scores et chrono remis à zéro':'Scores remis à zéro')}
+  else if(a==='lorereset'){const L=loreSt();L.v=[0,0,0,0];if(L.mode==='tour'){loreNewMatch(L)}save('cfg');closeSheet();render();toast(L.mode==='tour'?'Nouveau match : scores, victoires et chrono remis à zéro':'Scores remis à zéro')}
   else if(a==='lmenu')loreMenu();
+  else if(a==='lgw'){const L=loreSt(),i=L.pend;if(i==null)return;L.w[i]=(L.w[i]||0)+1;L.pend=null;if(L.w[i]>=boNeed(L))loreFinish(L,'Victoire de '+pName(i)+' !');else if(L.ph==='extra')loreResolve(L);else{L.v=[0,0,0,0];save('cfg');toast('Partie suivante')}render()}
+  else if(a==='lgcancel'){const L=loreSt();if(L.pend!=null){L.v[L.pend]=19;L.pend=null;save('cfg')}render()}
+  else if(a==='lxturn'){const L=loreSt();L.xt++;if(L.xt>=5)loreResolve(L);else save('cfg');try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}render()}
+  else if(a==='lnew'){const L=loreSt();loreNewMatch(L);save('cfg');render()}
+  else if(a==='lbo'){const L=loreSt();L.bo=b.dataset.v;loreNewMatch(L);save('cfg');render();loreMenu()}
   else if(a==='lbg'){const L=loreSt();L.bg=b.dataset.v;save('cfg');render();loreMenu()}
   else if(a==='lmode'){const L=loreSt();L.mode=b.dataset.v;save('cfg');render();loreMenu()}
   else if(a==='ldur'||a==='ldurset'){const L=loreSt();L.dur=a==='ldurset'?+b.dataset.v*60:Math.max(60,Math.min(180*60,L.dur+(+b.dataset.d)*60));if(!L.run){L.left=L.dur}save('cfg');render();loreMenu()}
