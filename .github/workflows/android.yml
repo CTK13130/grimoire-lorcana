@@ -29,7 +29,7 @@ jobs:
       - name: Dater la version (mises à jour instantanées)
         run: |
           T=$(git log -1 --format=%cI)
-          sed -i "s/__BUILD_TIME__/$T/" www/index.html
+          sed -i "s/__BUILD_TIME__/$T/g" www/index.html
           grep -o "BUILD_TIME='[^']*'" www/index.html || echo "index.html sans mises à jour instantanées"
 
       - name: Intégrer la police des titres (Cinzel) pour le hors-ligne
