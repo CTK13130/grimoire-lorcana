@@ -49,6 +49,9 @@ main{max-width:900px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-i
 .hero{background:var(--pan);border:1px solid var(--line);border-radius:18px;padding:20px;position:relative;overflow:hidden}
 .hero{text-align:center}.hero .kpis{text-align:left}
 .hero::after{content:none;display:none}
+.gprog{text-align:left;margin-top:16px;position:relative}
+.dwrap{position:relative}.dwrap .dcard{width:100%}.ddel{position:absolute;top:8px;right:8px;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--pan2);color:var(--mut);font-size:20px;line-height:1;display:grid;place-items:center}.ddel:active{color:var(--dn)}
+.dconf{text-align:center;padding:6px 4px 10px}.dconf h2{font-size:21px;margin-bottom:8px}.dconf .btns{justify-content:center;margin-top:14px}.btn.dang{background:var(--dn);border-color:var(--dn);color:#fff}
 #main [data-a="more"],#main [data-a="dmore"],#main [data-a="smore"]{font-size:0!important;border:0!important;background:none!important;min-height:44px!important;display:grid!important;place-items:center}
 #main [data-a="more"]::after,#main [data-a="dmore"]::after,#main [data-a="smore"]::after{content:"";width:22px;height:22px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--gold);animation:rspin .8s linear infinite}
 .dch{margin:14px 0 8px;font-size:16px}.tile.inq{outline:2px solid var(--gold);outline-offset:2px}.pm.dpm{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:6px}.pm.dpm button{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--pan2);font-weight:700;font-size:18px}.pm.dpm button:disabled{opacity:.35}.pm.dpm b{min-width:18px;text-align:center}.dcap{justify-content:center;font-size:11px;gap:4px}
@@ -929,7 +932,7 @@ function vHome(){
   const src=online===true||PRICES?'Cotes Cardmarket (moyenne 30 jours)':online===false?'Cotes en ligne indisponibles ici : prix manuels et forfaits utilisés':'Cotes du dernier relevé';
   return `<section class="hero"><button class="rfr${RFR?' on':''}" data-a="refresh" aria-label="Rafraîchir les cotes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 21v-5h-5"/></svg></button>${(()=>{return carHTML()})()}<small class="mut">Valeur estimée de la collection</small><div class="big num">${E(t.v)}</div>
   ${mv.length?`<div class="tick ${day>0?'up':day<0?'dn':'eq'}"><span class="tarr" aria-hidden="true">${day>0?'<svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>':day<0?'<svg viewBox="0 0 24 24"><path d="M3 7l6 6 4-4 8 8"/><path d="M15 17h6v-6"/></svg>':'<svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg>'}</span><b class="num">${day>0?'+':''}${E(day)}</b><small>${day>0?'en hausse':day<0?'en baisse':'stable'} depuis le ${esc(mv[0].since.split('-').reverse().join('/'))}</small></div>`:''}
-  <div class="kpis"><div class="kpi"><b class="num">${t.n.toLocaleString('fr-FR')}</b><small>cartes</small></div><div class="kpi"><b class="num">${t.u.toLocaleString('fr-FR')}</b><small>uniques</small></div><div class="kpi"><b class="num">${Object.keys(ST.decks).length}</b><small>decks</small></div></div></section>`+`<div class="sec">${vChapters(true)}</div>`;
+  <div class="gprog">${(()=>{const lj=CARDS.some(c=>c.lj);return progRows(CARDS.filter(c=>c.name&&!c.stub&&!(lj&&!c.lj&&!/^\d+$/.test(c.set))),true)})()}</div></section>`+`<div class="sec">${vChapters(true)}</div>`;
 }
 let LOCAL=new Set();
 const srcs=(c,big)=>[...new Set((LOCAL.has(c.id)?['img/'+c.id+'.webp']:[]).concat(big?[c.img,c.th,c.lc,c.thEn]:[c.th,c.img,c.thEn,c.lc]).filter(u=>/^(https:\/\/|img\/[\w-]+\.webp$)/.test(u||'')))];
@@ -1008,7 +1011,7 @@ function vDecks(){
   if(deckId&&ST.decks[deckId])return vDeck(ST.decks[deckId]);
   const ds=Object.values(ST.decks).sort((a,b)=>(b.upd||0)-(a.upd||0));
   return `<div class="dhead"><h2 class="ptitle">Decks</h2><div class="btns"><button class="btn sm pri" data-a="newdeck">+ Nouveau</button><button class="btn sm" data-a="opencoach">Coach</button><button class="btn sm" data-a="importdeck">Importer</button></div></div>
-  ${ds.length?`<div class="dgrid">${ds.map(d=>{const s=deckStats(d),al=deckAlerts(d,s),cv=coverOf(d);return `<button class="dcard" data-a="opendeck" data-id="${esc(d.id)}"><span class="tile dcov">${cv?face(cv)+pic(cv):''}</span><span class="dinfo"><span class="dinks">${inkDots(s.inks)}</span><b>${esc(d.name)}</b><small class="mut">${d.fmt==='inf'?'Infinity':'Core'} · ${s.tot}/60${s.miss?' · '+s.miss+' à acheter':''}</small><span class="tag ${al.length?'bad':'good'}">${al.length?'À finir':'Valide'}</span></span></button>`}).join('')}</div>`:`<div class="card empty"><h2 style="font-size:19px">Aucun deck</h2><p>Crée un deck, colle une liste, ou laisse le coach en proposer un.</p><div class="btns" style="justify-content:center"><button class="btn pri" data-a="newdeck">Créer un deck</button><button class="btn" data-a="opencoach">Ouvrir le coach</button></div></div>`}`;
+  ${ds.length?`<div class="dgrid">${ds.map(d=>{const s=deckStats(d),al=deckAlerts(d,s),cv=coverOf(d);return `<div class="dwrap"><button class="dcard" data-a="opendeck" data-id="${esc(d.id)}"><span class="tile dcov">${cv?face(cv)+pic(cv):''}</span><span class="dinfo"><span class="dinks">${inkDots(s.inks)}</span><b>${esc(d.name)}</b><small class="mut">${d.fmt==='inf'?'Infinity':'Core'} · ${s.tot}/60${s.miss?' · '+s.miss+' à acheter':''}</small><span class="tag ${al.length?'bad':'good'}">${al.length?'À finir':'Valide'}</span></span></button><button class="ddel" data-a="deldeck" data-id="${esc(d.id)}" aria-label="Supprimer le deck ${esc(d.name)}">×</button></div>`}).join('')}</div>`:`<div class="card empty"><h2 style="font-size:19px">Aucun deck</h2><p>Crée un deck, colle une liste, ou laisse le coach en proposer un.</p><div class="btns" style="justify-content:center"><button class="btn pri" data-a="newdeck">Créer un deck</button><button class="btn" data-a="opencoach">Ouvrir le coach</button></div></div>`}`;
 }
 function vDeck(d){
   const s=deckStats(d),al=deckAlerts(d,s),mx=Math.max(1,...s.curve);
@@ -1334,7 +1337,7 @@ function sheetModal(html){sheetId=null;$('#sheet').innerHTML=`<div class="grab">
 /* ---------- rendu ---------- */
 function top(){const t=$('#st');const s=status||(cloud==='ok'?'Synchronisé':online===true?'Cotes à jour':online===false?'Hors ligne':'Local');t.textContent=s;t.className='pill'+(cloud==='ok'||online===true?' ok':'')}
 function setSt(s){status=s;top()}
-let MOREIO=null;
+let MOREIO=null,DELID=null;
 function obsMore(){if(!('IntersectionObserver' in window))return;if(MOREIO)MOREIO.disconnect();
   MOREIO=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){MOREIO.unobserve(e.target);setTimeout(()=>{if(document.body.contains(e.target))e.target.click()},60)}},{rootMargin:'700px 0px'});
   document.querySelectorAll('#main [data-a="more"],#main [data-a="dmore"],#main [data-a="smore"]').forEach(b=>MOREIO.observe(b))}
@@ -1417,8 +1420,8 @@ document.addEventListener('click',e=>{
   else if(a==='opendeck'){deckId=id;DV.tab='deck';window.scrollTo(0,0);render()}
   else if(a==='closedeck'){deckId=null;DV.tab='deck';window.scrollTo(0,0);render()}
   else if(a==='dq')deckQty(id,+b.dataset.d);
-  else if(a==='deldeck'){sheetModal(`<div class="shd"><h2>Supprimer ce deck ?</h2><button class="x" data-a="close" aria-label="Fermer">×</button></div><p class="mut">« ${esc(ST.decks[deckId].name)} » sera effacé.</p><div class="btns"><button class="btn pri" data-a="deldeck2">Supprimer</button><button class="btn" data-a="close">Annuler</button></div>`)}
-  else if(a==='deldeck2'){delete ST.decks[deckId];deckId=null;save('decks');closeSheet();render()}
+  else if(a==='deldeck'){DELID=id||deckId;const dd=ST.decks[DELID];if(!dd)return;sheetModal(`<div class="dconf"><h2>Supprimer ce deck ?</h2><p class="mut">« ${esc(dd.name)} » sera définitivement effacé.</p><div class="btns"><button class="btn" data-a="close">Annuler</button><button class="btn dang" data-a="deldeck2">Supprimer</button></div></div>`)}
+  else if(a==='deldeck2'){if(!DELID||!ST.decks[DELID])return closeSheet();delete ST.decks[DELID];if(deckId===DELID)deckId=null;DELID=null;save('decks');closeSheet();render()}
   else if(a==='exportdeck'){const d=ST.decks[deckId];copy(Object.keys(d.cards).map(i=>d.cards[i]+' '+(BY[i]?full(BY[i]):i)).join('\n'),'Liste copiée')}
   else if(a==='importdeck')sheetModal(`<div class="shd"><h2>Importer une liste</h2><button class="x" data-a="close" aria-label="Fermer">×</button></div><input class="in" id="ldn" placeholder="Nom du deck" style="margin:10px 0"><textarea class="in" id="ldl" style="min-height:220px" placeholder="4 Elsa - Spirit of Winter&#10;3 Tipo - Growing Son"></textarea><button class="btn pri" style="margin-top:8px" data-a="importdeck2">Créer le deck</button>`);
   else if(a==='importdeck2'){const r=parseList($('#ldl').value);newDeck($('#ldn').value.trim()||'Deck importé',r.cards);closeSheet();view='decks';render();toast(r.miss.length?r.miss.length+' carte(s) non reconnue(s) : '+r.miss.slice(0,3).join(', '):'Deck créé')}
