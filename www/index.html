@@ -136,11 +136,11 @@ html,body,button,input,select,textarea,h1,h2,h3,h4,.num,.big{font-variant-numeri
 .rfr{position:absolute;top:10px;right:10px;z-index:5;width:38px;height:38px;border-radius:50%;border:0;background:color-mix(in srgb,var(--pan2) 85%,transparent);color:var(--gold);display:grid;place-items:center;backdrop-filter:blur(4px)}.rfr svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.rfr.on svg{animation:rspin 1s linear infinite}@keyframes rspin{to{transform:rotate(360deg)}}
 .wavg{display:block;font-size:11px;opacity:.75}.wfr{display:inline-block;margin-top:6px;font-size:13px;color:var(--gold);text-decoration:none;padding:5px 10px;border:1px solid var(--line);border-radius:99px}
 .mlist{display:flex;flex-direction:column;gap:8px}
-.mi{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;align-items:start;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:10px}
-.mth{width:56px}
+.mi{display:grid;grid-template-columns:48px minmax(0,1fr);gap:8px 12px;align-items:center;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:10px}
+.mth{width:48px}
 .mb .nm{white-space:normal;font-size:15px;line-height:1.25}
-.mb .sub{margin:2px 0 6px}
-.mr{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 8px;align-items:center;padding:3px 0;font-size:14px}.mr .ml{flex:1 0 auto;white-space:nowrap}.mr .mp{white-space:nowrap}
+.mb .sub{margin:2px 0 0}
+.mrs{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(62px,auto) minmax(112px,auto);column-gap:8px;border-top:1px solid var(--line);padding-top:6px}.mr{display:contents;font-size:14px}.mr>*{height:34px;display:flex;align-items:center;white-space:nowrap}.mr .ml{overflow:hidden}.mr .mp{justify-content:flex-end;min-width:62px}.mr .vp{align-self:center;height:28px;min-width:0;width:100%;padding:0 8px;gap:2px;font-size:11.5px}.vp small{font-weight:600;font-size:10px;opacity:.85;margin-left:3px}
 .ml{color:var(--mut);display:inline-flex;align-items:center;gap:3px}.ml b{color:var(--ink);font-weight:600}
 .mp{font-weight:600;text-align:right}
 .vp{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:700;padding:3px 8px;border-radius:99px;white-space:nowrap;min-width:64px;justify-content:center}
@@ -1383,7 +1383,7 @@ function vMktColl(){
     const line=(lab,cls,price,dd,base,q)=>`<div class="mr"><span class="ml ${cls}">${lab}${q?` <b>×${q}</b>`:''}</span><span class="num mp">${price!=null?E(price):'—'}</span>${vPill(dd,base)}</div>`;
     return `<div class="mi"><button class="tile mth" data-a="card" data-id="${esc(c.id)}" aria-label="${esc(full(c))}">${face(c)}${pic(c)}</button>
     <div class="mb"><button class="nm" data-a="card" data-id="${esc(c.id)}">${esc(full(c))}</button><div class="sub">${esc(cardNo(c))} · ${esc(setName(c.set))}</div>
-    ${showN?line('Normale','',c.cm30,d.n,d.pn,k[0]):''}${showF?line(FOIL+' Brillante','fol',c.cm30f,d.f,d.pf,k[1]):''}</div></div>`}).join('');
+    </div><div class="mrs">${showN?line('Normale','',c.cm30,d.n,d.pn,k[0]):''}${showF?line(FOIL+' Brillante','fol',c.cm30f,d.f,d.pf,k[1]):''}</div></div>`}).join('');
   return `<div class="mtot ${tot>0.005?'up':tot<-0.005?'dn':'eq'}"><small>${since?'Depuis le '+esc(since.split('-').reverse().join('/')):'Variation'}</small><b class="num">${tot>0.005?'▲ +':tot<-0.005?'▼ −':'= '}${E(Math.abs(tot))}</b></div>
   ${filtersUI('mkt')}
   <div class="mlist">${rows||`<div class="card empty"><p>Aucune carte</p></div>`}</div>
