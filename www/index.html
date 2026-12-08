@@ -1684,6 +1684,7 @@ const DIEPOS={1:[5],2:[3,7],3:[3,5,7],4:[1,3,7,9],5:[1,3,5,7,9],6:[1,3,4,6,7,9]}
 const LWI='<svg viewBox="0 0 20 28" aria-hidden="true"><path d="M10 1 19 14 10 27 1 14z"/><path class="in" d="M10 7.5 14.6 14 10 20.5 5.4 14z"/></svg>',pName=i=>'Joueur '+(2-i),boNeed=L=>L.bo==='1'?1:2;
 function loreFinish(L,r){L.ph='done';L.res=r;L.pend=null;if(L.run){L.left=tLeft(L);L.run=false}save('cfg');try{navigator.vibrate&&navigator.vibrate([60,80,60,80,160])}catch(e){}}
 function loreResolve(L){const w=L.w;loreFinish(L,w[0]===w[1]?'Match nul':'Victoire de '+pName(w[0]>w[1]?0:1)+' !')}
+function loreTimeUp(L){if((L.w[0]||0)!==(L.w[1]||0))return loreResolve(L);L.ph='extra';L.xt=0;L.v=L.v||[0,0,0,0]}
 function loreNewMatch(L){L.v=[0,0,0,0];L.w=[0,0];L.pend=null;L.ph='play';L.xt=0;L.res=null;L.run=false;L.left=L.dur}
 function tLeft(L){return Math.max(0,L.run?L.left-(Date.now()-L.ts)/1000:L.left)}
 const fmtT=x=>{x=Math.ceil(x);return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')};
@@ -1715,7 +1716,7 @@ function loreMenu(){const L=loreSt(),tour=L.mode==='tour';
   :`<p class="mut" style="text-align:center;margin:12px 0 6px">Nombre de joueurs</p><div class="btns" style="justify-content:center">${[1,2,3,4].map(k=>`<button class="btn${L.n===k?' pri':''}" data-a="loren" data-v="${k}">${k}</button>`).join('')}</div>`}
   <div class="btns" style="justify-content:center;margin-top:14px"><button class="btn" data-a="lorereset">Remettre les scores à zéro</button></div>`)}
 setInterval(()=>{if(view!=='lore')return;const L=loreSt();if(L.mode!=='tour')return;const t=tLeft(L),el=document.querySelector('.ltim');
-  if(L.run&&t<=0){L.run=false;L.left=0;if(L.ph==='play'&&L.pend==null){L.ph='extra';L.xt=0}save('cfg');try{navigator.vibrate&&navigator.vibrate([300,150,300,150,300])}catch(e){}render();return}
+  if(L.run&&t<=0){L.run=false;L.left=0;if(L.ph==='play'&&L.pend==null)loreTimeUp(L);save('cfg');try{navigator.vibrate&&navigator.vibrate([300,150,300,150,300])}catch(e){}render();return}
   if(el){el.querySelectorAll('.ltm').forEach(x=>x.textContent=fmtT(t));el.classList.toggle('low',t<=300&&t>0);el.classList.toggle('over',t<=0)}},500);
 function render(){
   top();
@@ -1819,8 +1820,8 @@ document.addEventListener('click',e=>{
   else if(a==='scan')openScan();
   else if(a==='scanclose')closeScan();
   else if(a==='notifon')notifOn(true);
-  else if(a==='lgw'){const L=loreSt(),i=L.pend;if(i==null)return;L.w[i]=(L.w[i]||0)+1;L.pend=null;if(L.w[i]>=boNeed(L))loreFinish(L,'Victoire de '+pName(i)+' !');else if(L.ph==='extra')loreResolve(L);else{L.v=[0,0,0,0];save('cfg');toast('Partie suivante')}render()}
-  else if(a==='lgcancel'){const L=loreSt();if(L.pend!=null){L.v[L.pend]=19;L.pend=null;save('cfg')}render()}
+  else if(a==='lgw'){const L=loreSt(),i=L.pend;if(i==null)return;L.w[i]=(L.w[i]||0)+1;L.pend=null;if(L.w[i]>=boNeed(L))loreFinish(L,'Victoire de '+pName(i)+' !');else if(L.ph==='extra')loreResolve(L);else{L.v=[0,0,0,0];if(tLeft(L)<=0&&!L.run)loreTimeUp(L);save('cfg');if(L.ph==='play')toast('Partie suivante')}render()}
+  else if(a==='lgcancel'){const L=loreSt();if(L.pend!=null){L.v[L.pend]=19;L.pend=null;if(L.ph==='play'&&!L.run&&tLeft(L)<=0)loreTimeUp(L);save('cfg')}render()}
   else if(a==='lxturn'){const L=loreSt();L.xt++;try{navigator.vibrate&&navigator.vibrate(20)}catch(e){}if(L.xt>=5){loreResolve(L);return render()}save('cfg');const cu=document.querySelector('.ldie .dcube');if(cu){cu.style.transform=dieRot(L.xt+1,L.xt);b.setAttribute('aria-label','Tour supplémentaire '+(L.xt+1)+' sur 5 : toucher pour passer au suivant')}else render()}
   else if(a==='lnew'){const L=loreSt();loreNewMatch(L);save('cfg');render()}
   else if(a==='lbo'){const L=loreSt();L.bo=b.dataset.v;loreNewMatch(L);save('cfg');render();loreMenu()}
