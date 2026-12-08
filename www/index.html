@@ -1070,8 +1070,6 @@ function sMatch(c){
   if(f.own==='0'&&owned(c.id))return false;
   if(f.wish&&!(ST.wish||{})[c.id])return false;
   const ci=inkOf(c);
-  if(f.inkMode==='1'&&ci.length!==1)return false;
-  if(f.inkMode==='2'&&ci.length!==2)return false;
   if(f.inks.length&&!ci.some(i=>f.inks.includes(i)))return false;
   if(f.iw&&!c.iw)return false;
   if(f.types.length&&!f.types.includes(mainType(c)))return false;
@@ -1119,10 +1117,9 @@ function vSearch(){
   ${sActive()?`<button class="lnk ctr big" data-a="sclear">Effacer tous les filtres</button>`:''}
   <div class="seg2 wide">${[['','Toutes les cartes'],['1','Mes cartes'],['0','Manquantes']].map(([v,t])=>`<button class="${SF.own===v?'on':''}" data-a="sset" data-k="own" data-v="${v}">${t}</button>`).join('')}</div>
   <label class="tgl"><span>Liste de souhaits uniquement</span><input type="checkbox" data-sb="wish"${SF.wish?' checked':''}><i></i></label>
-  ${sec('inks','Couleurs des encres',`<div class="seg2 wide">${[['','Toutes les encres'],['1','Une encre'],['2','Deux encres']].map(([v,t])=>`<button class="${SF.inkMode===v?'on':''}" data-a="sset" data-k="inkMode" data-v="${v}">${t}</button>`).join('')}</div>
-    <div class="hexes">${Object.keys(INKS).map(k=>`<button class="hex${SF.inks.includes(k)?' on':''}" data-a="sch" data-k="inks" data-v="${k}" style="--c:${INKS[k][1]}">${iIcon(k,'hi')}${INKS[k][0]}</button>`).join('')}</div>
+  ${sec('inks','Couleurs des encres',`<div class="hexes">${Object.keys(INKS).map(k=>`<button class="hex${SF.inks.includes(k)?' on':''}" data-a="sch" data-k="inks" data-v="${k}" style="--c:${INKS[k][1]}">${iIcon(k,'hi')}${INKS[k][0]}</button>`).join('')}</div>
     <button class="lnk ctr" data-a="sallinks">${SF.inks.length===6?'Tout désélectionner':'Tout sélectionner'}</button>
-    <label class="tgl"><span>Encrable uniquement</span><input type="checkbox" data-sb="iw"${SF.iw?' checked':''}><i></i></label>`,SF.inks.length+(SF.inkMode?1:0)+(SF.iw?1:0))}
+    <label class="tgl"><span>Encrable uniquement</span><input type="checkbox" data-sb="iw"${SF.iw?' checked':''}><i></i></label>`,SF.inks.length+(SF.iw?1:0))}
   ${sec('type','Type',grp('types','',types),SF.types.length)}
   ${sec('cls','Classification',types.map(t=>grp('cls',t,t==='Personnage'?bornFirst([...(clsBy[t]||[])]):sortFr(clsBy[t]||[]))).join(''),SF.cls.length)}
   ${sec('rar','Rareté',rgrp('',rarMain)+rgrp('Raretés spéciales',rarSp),SF.rar.length)}
