@@ -681,6 +681,8 @@ html,body,*{scrollbar-width:none}::-webkit-scrollbar{display:none;width:0;height
 @keyframes cpup{from{transform:translateY(40%);opacity:.4}}#cpop h3{text-align:center;font-size:21px;margin-top:6px}#cpop .cpx{position:absolute;top:10px;right:10px}
 #cpop .cpimg{position:relative;width:min(230px,58vw);aspect-ratio:5/7;margin:4px auto 8px;border-radius:12px;overflow:hidden;display:block}
 .cpv{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;margin:4px 0 8px}.cpvi{display:grid;gap:2px;justify-items:center;background:var(--deep);border:1px solid var(--line);border-radius:12px;padding:6px;color:inherit}.cpvi.on{border-color:var(--gold)}.cpvi .tile{width:100%}.cpvi small{font-size:11px;color:var(--mut);text-align:center}.cpvi b{color:var(--gold);font-size:13px}
+.blks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.blk{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;background:var(--deep);border:1px solid var(--line);border-radius:12px;padding:7px 10px;text-align:left}
+.blk b{font-size:17px;color:var(--gold)}.blk span{font-size:12.5px;line-height:1.2}.blk small{font-size:11px;color:var(--mut)}.blk.ok small{color:var(--up);font-size:14px}.blk.ko{border-color:color-mix(in srgb,var(--dn) 45%,transparent)}.blk.ko b{color:var(--dn)}
 </style>
 <div class="ov" id="ov" data-a="close"></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true"></section>
@@ -1097,6 +1099,18 @@ function metaStats(fmt){const ds=(ST.meta||[]).filter(m=>(m.fmt==='inf')===(fmt=
   for(const m of ds){const ns=[...new Set(Object.keys(m.cards).map(id=>BY[id]&&full(BY[id])).filter(Boolean))];for(const a of ns){f[a]=(f[a]||0)+1;for(const b of ns)if(a<b){const k=a+'|'+b;co[k]=(co[k]||0)+1}}}
   return {n:ds.length,f,co}}
 const coOf=(M,a,b)=>M.co[a<b?a+'|'+b:b+'|'+a]||0;
+
+/* bilan fonctionnel d'un deck (blocs : démarrage, moteur, interaction, victoire, encre) */
+const isChar=c=>/Personnage|Character/.test(c&&c.type||'');
+function deckBlocks(cards,style){let n=0,early=0,ch=0,q=0,dr=0,rm=0,iw=0,fin=0;
+  for(const id in cards){const c=BY[id],k=cards[id];if(!c)continue;n+=k;if(c.iw)iw+=k;if(isChar(c))ch+=k;
+    if((c.cost??9)<=2&&!hasT(c,'shift'))early+=k;if(isChar(c)&&(c.lore||0)>=2)q+=k;if(isChar(c)&&((c.lore||0)>=3||(c.cost||0)>=6&&(c.lore||0)>=2))fin+=k;if(hasT(c,'r:draw'))dr+=k;if(hasT(c,'r:removal'))rm+=k}
+  const hyp=(K,N=60,draw=8)=>{let p=1;for(let i=0;i<draw;i++)p*=(N-K-i)/(N-i);return 1-p};
+  const st=style||'mid',T={early:st==='aggro'?16:st==='control'?10:12,ch:st==='aggro'?32:st==='control'?24:28,q:st==='aggro'?14:10,dr:st==='aggro'?4:7,rm:st==='aggro'?4:7,iw:st==='control'?46:44,fin:st==='control'?6:4};
+  return {n,early,ch,q,dr,rm,iw,fin,T,pEarly:hyp(early)}}
+function blocksHTML(b){const row=(lab,v,t,tip)=>`<div class="blk${v>=t?' ok':' ko'}"><b class="num">${v}</b><span>${lab}</span><small>${v>=t?'✓':'objectif '+t}</small></div>`;
+  return `<div class="blks">${row('Démarrage (coût 1-2)',b.early,b.T.early)}${row('Personnages',b.ch,b.T.ch)}${row('Quêteurs (2 lore et +)',b.q,b.T.q)}${row('Finisseurs',b.fin,b.T.fin)}${row('Pioche (moteur)',b.dr,b.T.dr)}${row('Interaction',b.rm,b.T.rm)}${row('Encrables',b.iw,b.T.iw)}</div>
+  <p class="mut" style="font-size:13px;text-align:center;margin:6px 0 0">Main de départ : <b>${Math.round(b.pEarly*100)} %</b> de chances d'avoir un coup à jouer avant le tour 3.</p>`}
 function synBuild(inks,o){
   const pool=synPool(inks,o);if(pool.length<18)return [];
   for(const x of pool){x.b=cscore(x.c,o.style)+roleB(x.c,o.style);x.G=new Set();x.W=new Set();for(const t of tgs(x.c)){if(t.startsWith('p:'))x.G.add(t.slice(2));else if(t.startsWith('w:'))x.W.add(t.slice(2))}}
@@ -1131,7 +1145,12 @@ function greedy(pool,S,WHY,seed,inks,o){
   const minDraw=o.style==='aggro'?4:7,minRem=o.style==='aggro'?4:7;
   swap(()=>cnt('r:draw')<minDraw,x=>hasT(x.c,'r:draw'));
   swap(()=>cnt('r:removal')<minRem,x=>hasT(x.c,'r:removal'));
-  swap(()=>inkable()<44,x=>x.c.iw);
+  const ch=()=>[...deck].reduce((a,[x,q])=>a+(isChar(x.c)?q:0),0),early=()=>[...deck].reduce((a,[x,q])=>a+((x.c.cost??9)<=2&&!hasT(x.c,'shift')?q:0),0),qs=()=>[...deck].reduce((a,[x,q])=>a+(isChar(x.c)&&(x.c.lore||0)>=2?q:0),0);
+  const T=deckBlocks({},o.style).T;
+  swap(()=>early()<T.early,x=>(x.c.cost??9)<=2&&!hasT(x.c,'shift'));
+  swap(()=>ch()<T.ch,x=>isChar(x.c));
+  swap(()=>qs()<T.q,x=>isChar(x.c)&&(x.c.lore||0)>=2);
+  swap(()=>inkable()<T.iw,x=>x.c.iw);
   // score : qualité des cartes + synergies internes + rôles indispensables
   const L=[...deck];let syT=0;const combos=[];
   for(let a=0;a<L.length;a++)for(let b=a+1;b<L.length;b++){const [x,qx]=L[a],[y,qy]=L[b],v=S[x.i][y.i];if(!v)continue;syT+=v*qx*qy/16;const i=Math.min(x.i,y.i),j=Math.max(x.i,y.i);combos.push({v:v*(qx+qy),a:full(x.c),b:full(y.c),t:WHY[i+'|'+j]})}
@@ -1378,8 +1397,10 @@ function showCoach(){const res=CO.res;
   const alts=(CO.alts||[]).length>1&&res.src!=='meta'?`<div class="chips" style="margin:8px 0 0">${CO.alts.map((r,i)=>`<button class="chip${i===CO.ai?' on':''}" data-a="coalt" data-i="${i}">${inkDots(r.inks)} ${esc(themeName(r.theme))}</button>`).join('')}</div>`:'';
   const why=res.src==='meta'?`Construit à partir de <b>${res.metaN} deck${res.metaN>1?'s':''} méta</b> de ta bibliothèque.${res.core.length?`<br><b>Cœur du deck</b> (dans 80 % des listes ou plus) : ${esc(res.core.join(', '))}.`:''}${res.filled?`<br><b>${res.filled} cartes ajoutées automatiquement</b> pour compléter à 60 (pas assez de cartes communes aux decks méta).`:''}${res.subs.length?`<br><b>Remplacements avec tes cartes :</b> ${res.subs.map(x=>esc(x[2]+'× '+x[0]+' → '+x[1])).join(' ; ')}.`:''}`:(syn||`<b>Mode automatique</b> : il se base sur les stats et les effets des cartes.${res.keys?`<br><b>Cartes clés :</b> ${esc(res.keys.join(', '))}.`:''}`);
   const ids=s.ids.slice().sort((a,b)=>(BY[a].cost??0)-(BY[b].cost??0));
+  const B=deckBlocks(res.cards,CO.style),plan={aggro:'Poser des petits personnages dès les premiers tours et quêter vite, en arrêtant tôt de mettre des cartes en encre.',mid:"Développer un plateau solide, échanger efficacement grâce à l'interaction, puis prendre l'avantage avec les combos du deck.",control:"Continuer à mettre de l'encre, contrôler le plateau avec l'interaction, puis gagner avec des menaces difficiles à gérer."}[CO.style]||'';
   sheetModal(`<div class="shd"><h2>${inkDots(res.inks)} ${esc(res.inks.map(i=>(INKS[i]||[i])[0]).join(' / '))} · ${CO.fmt==='inf'?'Infinity':'Core'}</h2><button class="x" data-a="close" aria-label="Fermer">×</button></div>
-  <div class="card" style="font-size:15px;margin:8px 0">${why}${alts}</div>
+  <div class="card" style="font-size:15px;margin:8px 0">${plan?`<b>Plan de jeu :</b> ${esc(plan)}<br>`:''}${why}${alts}</div>
+  <div class="card" style="margin:8px 0"><h3 class="gh" style="margin:0 0 8px">Bilan du deck</h3>${blocksHTML(B)}</div>
   <div class="curve">${s.curve.map((v,i)=>`<div><b>${v||''}</b><i style="height:${v/mx*90}%"></i><span>${i===9?'9+':i}</span></div>`).join('')}</div>
   <div class="stats" style="margin-top:10px"><div class="kpi"><b class="num">${s.tot}</b><small>cartes</small></div><div class="kpi"><b class="num">${s.tot?Math.round(s.iw/s.tot*100):0}%</b><small>encrables</small></div><div class="kpi"><b class="num ${s.miss?'dn':'up'}">${s.miss}</b><small>à acheter</small></div><div class="kpi"><b class="num">${E(s.missCost)}</b><small>coût Cardmarket</small></div></div>
   <div class="grid sm" style="margin-top:12px">${ids.map(id=>{const c=BY[id],q=res.cards[id],have=dOwned(id,c);return `<div class="cell"><button class="tile" data-a="cpop" data-id="${esc(id)}" aria-label="${esc(full(c))} : voir les effets">${face(c)}${pic(c)}</button><div class="cap"><b>×${q}</b>${have<q?`<b class="dn">manque ${q-have}</b>`:''}</div></div>`}).join('')}</div>
