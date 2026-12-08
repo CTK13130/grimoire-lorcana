@@ -1590,13 +1590,13 @@ function notifCheck(now){if(!ST.cfg.notif)return;const LN=CAPP().LocalNotificati
 
 /* ---------- scanner de cartes (empreinte de l'illustration, hors ligne) ---------- */
 let SCANDB=null,SCN=null;
-async function scanDB(){if(SCANDB)return SCANDB;let j=null;
+async function scanDB(){if(SCANDB&&SCANDB.n>100)return SCANDB;let j=null;
   try{j=await idb.get('scan')}catch(e){}
   if(!j||!Object.keys(j).length){for(const u of [`https://raw.githubusercontent.com/${OTA_REPO}/data/scan.json?_=${Date.now()}`,'data/scan.json']){try{const r=await fetch(u,{cache:'no-store'});if(r.ok){j=await r.json();if(j&&Object.keys(j).length){try{idb.set('scan',j)}catch(e){}break}}}catch(e){}}}
   else{fetch(`https://raw.githubusercontent.com/${OTA_REPO}/data/scan.json?_=${Date.now()}`,{cache:'no-store'}).then(r=>r.ok?r.json():null).then(x=>{if(x&&Object.keys(x).length){idb.set('scan',x);SCANDB=null}}).catch(()=>{})}
   if(!j)return null;const ids=Object.keys(j).filter(id=>BY[id]),n=ids.length,H=new Uint32Array(n*8),C=new Float32Array(n*36);
   ids.forEach((id,k)=>{const [h,c]=j[id];for(let q=0;q<8;q++)H[k*8+q]=parseInt(h.substr(q*8,8),16)>>>0;const v=[];for(let q=0;q<36;q++)v.push(parseInt(c.substr(q*2,2),16));const z=zN(v);for(let q=0;q<36;q++)C[k*36+q]=z[q]});
-  return SCANDB={ids,H,C,n}}
+  const R={ids,H,C,n};if(n>100)SCANDB=R;return R}
 function zN(v){const m=v.reduce((a,b)=>a+b,0)/v.length;let sd=Math.sqrt(v.reduce((a,b)=>a+(b-m)*(b-m),0)/v.length)||1;return v.map(x=>(x-m)/sd)}
 const pc=x=>{x=x-((x>>>1)&0x55555555);x=(x&0x33333333)+((x>>>2)&0x33333333);return(((x+(x>>>4))&0x0F0F0F0F)*0x01010101)>>>24};
 function scanFrame(z){z=z||1;const v=SCN&&SCN.v,g=document.querySelector('#scan .sgd i');if(!v||!g||!v.videoWidth)return null;
@@ -1611,9 +1611,10 @@ function scanFrame(z){z=z||1;const v=SCN&&SCN.v,g=document.querySelector('#scan 
   const e=x3.getImageData(0,0,4,3).data,col=[];for(let i=0;i<12;i++)col.push(e[i*4],e[i*4+1],e[i*4+2]);return {h,col:zN(col)}}
 function scanMatch(f,db){const out=[];for(let k=0;k<db.n;k++){let hm=0;for(let q=0;q<8;q++)hm+=pc((db.H[k*8+q]^f.h[q])>>>0);let cr=0;for(let q=0;q<36;q++)cr+=db.C[k*36+q]*f.col[q];cr/=36;out.push([hm/256+.35*(1-cr)/2,k])}
   out.sort((a,b)=>a[0]-b[0]);const seen=new Set(),res=[];for(const [d,k] of out){const id=db.ids[k],c=BY[id];const key=c?full(c):id;if(seen.has(key))continue;seen.add(key);res.push({id,d});if(res.length>=4)break}return res}
+setTimeout(()=>{try{(window.requestIdleCallback||setTimeout)(()=>{scanDB().catch(()=>{})})}catch(e){}},6000);
 async function openScan(){if(SCN)return;const el=document.createElement('div');el.id='scan';
   el.innerHTML=`<video playsinline muted autoplay></video><div class="sgd"><i style="--p:0"></i></div><button class="x sclose" data-a="scanclose" aria-label="Fermer">×</button>`;
-  document.body.append(el);SCN={el,v:el.querySelector('video'),last:null,cf:0};
+  document.body.append(el);SCN={el,v:el.querySelector('video'),last:null,cf:0};ocrLoad().catch(()=>{});
   const db=await scanDB();if(!SCN)return;if(!db){toast('Empreintes des cartes indisponibles pour le moment');return closeScan()}
   try{const C={width:{ideal:1920},height:{ideal:1080}};let st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},...C},audio:false});
     try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'&&/back|rear|arri|environment/i.test(d.label));const main=ds.find(d=>/\b0\b/.test(d.label))||ds[0];const cur=st.getVideoTracks()[0].getSettings().deviceId;
@@ -1622,10 +1623,10 @@ async function openScan(){if(SCN)return;const el=document.createElement('div');e
     SCN.v.addEventListener('click',()=>{scanFocus('single-shot');setTimeout(()=>scanFocus('continuous'),1200)})}
   catch(e){toast("Caméra indisponible : autorise l'accès à la caméra (ou installe la dernière version de l'appli)");return closeScan()}
   SCN.tm=setInterval(()=>{if(!SCN||sheetId||document.hidden||document.getElementById('cpop'))return;let r=null;for(const z of [1,.9,.82,.74]){const f=scanFrame(z);if(!f)return;const q=scanMatch(f,db);if(q.length&&(!r||q[0].d<r[0].d))r=q}if(!r||!r.length)return;
-    const d1=r[0].d,d2=r[1]?r[1].d:.6,ab=Math.max(0,Math.min(1,(.34-d1)/.2)),rel=Math.max(0,Math.min(1,(d2-d1)/.1)),cf=Math.round(100*Math.sqrt(ab*rel));
-    SCN.cf=SCN.last===r[0].id?Math.round(SCN.cf*.4+cf*.6):cf;SCN.last=r[0].id;const st=SCN.el.querySelector('.sgd i');
+    const d1=r[0].d,d2=r[1]?r[1].d:.6,ab=Math.max(0,Math.min(1,(.42-d1)/.22)),rel=Math.max(0,Math.min(1,(d2-d1)/.07)),cf=Math.round(100*Math.sqrt(ab*rel));
+    SCN.cf=SCN.last===r[0].id?Math.max(cf,Math.round(SCN.cf*.5+cf*.5)):Math.round(cf*.7);SCN.last=r[0].id;const st=SCN.el.querySelector('.sgd i');
     if(st){st.style.setProperty('--p',SCN.cf);st.dataset.d=d1.toFixed(3)+'/'+d2.toFixed(3)}
-    if(SCN.cf>=75){SCN.cf=0;SCN.last=null;try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}const k0=ckey(BY[r[0].id]),vs=CARDS.filter(x=>x.name&&!x.stub&&ckey(x)===k0).map(x=>x.id);if(vs.length>1){SCN.pause=Date.now()+1e9;cardPop(r[0].id,vs)}else openCard(r[0].id)}},400)}
+    if(SCN.cf>=80){SCN.cf=0;SCN.last=null;try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}const k0=ckey(BY[r[0].id]),vs=CARDS.filter(x=>x.name&&!x.stub&&ckey(x)===k0).map(x=>x.id);if(vs.length>1){SCN.pause=Date.now()+1e9;cardPop(r[0].id,vs)}else openCard(r[0].id)}},200)}
 
 /* lecture du numéro de collection (ex. « 148/204 · FR · 14 ») par OCR */
 let OCRW=null,OCRP=null;
@@ -1641,7 +1642,7 @@ function ocrCanvas(fx,fy,fw,fh,inv){const v=SCN&&SCN.v,g=document.querySelector(
   const vr=v.getBoundingClientRect(),gr=g.getBoundingClientRect(),W=v.videoWidth,H=v.videoHeight,sc=Math.max(vr.width/W,vr.height/H),ox=(vr.width-W*sc)/2,oy=(vr.height-H*sc)/2;
   const gx=(gr.left-vr.left-ox)/sc,gy=(gr.top-vr.top-oy)/sc,gw=gr.width/sc,gh=gr.height/sc;
   let x=Math.max(0,gx+gw*fx),y=Math.max(0,gy+gh*fy),w=Math.min(W-x,gw*fw),h=Math.min(H-y,gh*fh);if(w<20||h<10)return null;
-  const k=Math.min(4,1000/w),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);const x2=c.getContext('2d',{willReadFrequently:true});x2.imageSmoothingQuality='high';x2.drawImage(v,x,y,w,h,0,0,c.width,c.height);
+  const k=Math.min(3,(fh<.16?520:620)/w),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);const x2=c.getContext('2d',{willReadFrequently:true});x2.imageSmoothingQuality='high';x2.drawImage(v,x,y,w,h,0,0,c.width,c.height);
   const im=x2.getImageData(0,0,c.width,c.height),d=im.data;let sum=0;const L=new Float32Array(d.length/4);for(let i=0;i<L.length;i++){L[i]=d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114;sum+=L[i]}
   const m=sum/L.length,t=inv?m+(255-m)*.35:m*.85;for(let i=0;i<L.length;i++){const o=inv?(L[i]>t?0:255):(L[i]<t?0:255);d[i*4]=d[i*4+1]=d[i*4+2]=o;d[i*4+3]=255}x2.putImageData(im,0,0);return c}
 const dfix=x=>String(x).toUpperCase().replace(/[O]/g,'0').replace(/[IL|]/g,'1').replace(/S/g,'5').replace(/B/g,'8').replace(/Z/g,'2');
@@ -1659,7 +1660,7 @@ async function ocrLoop(){try{await ocrLoad()}catch(e){return}
   while(SCN){if(!sheetId&&!document.hidden&&!document.getElementById('cpop')){
       try{const c=ocrCanvas(-.06,.86,.66,.2,true);if(c){const r=await OCRW.recognize(c);const tx=(r&&r.data&&r.data.text||'').replace(/\s+/g,' ').trim();ocrMsg('n:'+tx);const id=ocrParse(tx);if(id){hit([id]);continue}}}catch(e){}
       try{const c=ocrCanvas(.02,.55,.72,.13,false);if(c&&SCN&&!sheetId){const r=await OCRW.recognize(c);const tx=(r&&r.data&&r.data.text||'').replace(/\s+/g,' ').trim();ocrMsg('t:'+tx);const ids=ocrName(tx);if(ids){hit(ids);continue}}}catch(e){}}
-    await new Promise(r=>setTimeout(r,250))}}
+    await new Promise(r=>setTimeout(r,60))}}
 function scanFocus(m){try{const t=SCN&&SCN.st&&SCN.st.getVideoTracks()[0];if(!t)return;const cp=t.getCapabilities?t.getCapabilities():{};const a={};if(cp.focusMode&&cp.focusMode.includes(m))a.focusMode=m;else if(cp.focusMode&&cp.focusMode.includes('continuous'))a.focusMode='continuous';if(cp.pointsOfInterest)a.pointsOfInterest=[{x:.5,y:.45}];if(Object.keys(a).length)t.applyConstraints({advanced:[a]}).catch(()=>{})}catch(e){}}
 function closeScan(){if(!SCN)return;clearInterval(SCN.tm);try{SCN.st&&SCN.st.getTracks().forEach(t=>t.stop())}catch(e){}SCN.el.remove();SCN=null}
 
