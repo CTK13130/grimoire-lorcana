@@ -533,11 +533,17 @@ function dedupeQ(){
     if(!m[nid])m[nid]={...c,id:nid,set:r[1]};delete m[c.id];ch=true}
   if(ch){CARDS=Object.values(m);index();save('coll');save('wish');save('decks');idb.set('cards',CARDS)}
 }
-function mergeLJ(j){
+const nrm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+function sameCard(o,c){if(o.cmid&&c.cmid)return String(o.cmid)===String(c.cmid);const a=nrm(c.name),b=[nrm(o.name),nrm(o.en&&String(o.en).split(' - ')[0])];return !!a&&b.includes(a)}
+function mergeLJ(j,prune){
   const arr=Array.isArray(j)?j:(j&&j.cards)||[];if(!arr.length)return 0;
-  const m={};for(const c of CARDS)m[c.id]=c;let n=0;
-  for(const r of arr){if(!r||r.setCode==null||r.number==null)continue;const c=fromLJ(r);const o=m[c.id];
-    m[c.id]=o?{...o,...Object.fromEntries(Object.entries(c).filter(([k,v])=>v!==''&&v!==undefined&&v!==null)),usd:o.usd??null,usdf:o.usdf??null,cm30:o.cm30??null,cm30f:o.cm30f??null,txt:o.txt||'',stub:false}:{...c,txt:'',usd:null,usdf:null};n++}
+  const m={};for(const c of CARDS)m[c.id]=c;let n=0;const seen=new Set();
+  for(const r of arr){if(!r||r.setCode==null||r.number==null)continue;const c=fromLJ(r);const o=m[c.id];seen.add(c.id);
+    const nn=Object.fromEntries(Object.entries(c).filter(([k,v])=>v!==''&&v!==undefined&&v!==null));
+    if(o&&sameCard(o,c)){const pc=String(o.cmid||'')===String(c.cmid||'');m[c.id]={...o,...nn,usd:o.usd??null,usdf:o.usdf??null,cm30:pc?o.cm30??null:null,cm30f:pc?o.cm30f??null:null,cmt:pc?o.cmt??null:null,txt:o.txt||'',stub:false}}
+    else m[c.id]={...c,txt:'',usd:null,usdf:null,cm30:null,cm30f:null,cmt:null};n++}
+  if(prune&&seen.size>1000){const keep=id=>owned(id)||(ST.wish&&ST.wish[id])||Object.values(ST.decks||{}).some(d=>d.cards&&d.cards[id]);
+    for(const id in m){const c=m[id];if(!seen.has(id)&&(c.lj||!/^\d+$/.test(c.set))&&!keep(id))delete m[id]}}
   if(j&&j.sets)for(const k in j.sets){const nm=j.sets[k].name||(j.sets[k].names&&j.sets[k].names.fr);if(nm)SETFR[k]=nm;if(!SETS.find(s=>s.code===k))SETS.push({code:k,name:nm||'Set '+k})}
   CARDS=Object.values(m);index();dedupeQ();fixFoil();return n;
 }
@@ -1386,7 +1392,7 @@ const fmtVer=t=>t?new Date(t).toLocaleString('fr-FR',{day:'numeric',month:'long'
   render();
   try{const r=await fetch('img/index.json');if(r.ok){const j=await r.json();LOCAL=new Set(Array.isArray(j)?j:[])}}catch(e){}
   try{const r=await fetch('data/prices.json');if(r.ok){PRICES=await r.json();if(PRICES.game&&!ST.cfg.cmGame){ST.cfg.cmGame=PRICES.game}}}catch(e){}
-  try{const r=await fetch('data/cards.json');if(r.ok){const j=await r.json();if(mergeLJ(j)){if(!ST.cfg.lastLJ){ST.cfg.lastLJ=Date.now();save('cfg')}}applyPrices();}}catch(e){}
+  try{const r=await fetch('data/cards.json');if(r.ok){const j=await r.json();if(mergeLJ(j,true)){if(!ST.cfg.lastLJ){ST.cfg.lastLJ=Date.now();save('cfg')}}applyPrices();}}catch(e){}
   render();
   const sf=await idb.get('setfr');if(sf&&typeof sf==='object')SETFR={...SETFR,...sf};
   render();
