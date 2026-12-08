@@ -1,0 +1,60 @@
+name: Analyse des données (temporaire)
+on:
+  workflow_dispatch:
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Analyse
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request, unicodedata, collections, time
+          UA={"User-Agent":"GrimoireLorcana-build/1.0"}
+          g=lambda u:json.loads(urllib.request.urlopen(urllib.request.Request(u,headers=UA),timeout=120).read())
+          groups=g("https://tcgcsv.com/tcgplayer/71/groups")["results"]
+          print("GROUPES",[(x["groupId"],x["name"]) for x in groups])
+          fin=collections.defaultdict(set); pname={}
+          for gr in groups:
+              gid=gr["groupId"]
+              try:
+                  pr=g(f"https://tcgcsv.com/tcgplayer/71/{gid}/prices")["results"]
+                  pd=g(f"https://tcgcsv.com/tcgplayer/71/{gid}/products")["results"]
+              except Exception as e: print("ERR",gid,e); continue
+              for p in pd: pname[p["productId"]]=(gr["name"],p["name"])
+              for r in pr: fin[r["productId"]].add(r.get("subTypeName"))
+              time.sleep(0.1)
+          print("TYPES",collections.Counter(t for s in fin.values() for t in s))
+          en=g("https://lorcanajson.org/files/current/en/allCards.json")
+          fr=g("https://lorcanajson.org/files/current/fr/allCards.json")
+          def key(c):
+              pg=c.get("promoGrouping")
+              if pg: return str(pg)+"-"+str(c.get("number"))
+              r=unicodedata.normalize("NFD",str(c.get("rarity") or "")).encode("ascii","ignore").decode().lower()
+              return ("S" if "special" in r and str(c.get("setCode")).isdigit() else "")+str(c.get("setCode"))+"-"+str(c.get("number"))
+          allc={}
+          for c in en["cards"]+fr["cards"]:
+              if c.get("setCode") is None: continue
+              allc.setdefault(key(c),c)
+          nomatch=0; out=[]
+          stat=collections.Counter()
+          for k,c in sorted(allc.items()):
+              tid=(c.get("externalLinks") or {}).get("tcgPlayerId")
+              ft=c.get("foilTypes") or []
+              ljn="None" in ft; ljf=any(x!="None" for x in ft)
+              t=fin.get(int(tid)) if tid else None
+              if not t: 
+                  if not k.split("-")[0].isdigit(): nomatch+=1; print("SANS TCG",k,c.get("name"),c.get("version"),ft)
+                  continue
+              tn="Normal" in t; tf=any(x!="Normal" for x in t)
+              prom=not k.split("-")[0].isdigit()
+              stat[(prom,ljn,ljf,tn,tf)]+=1
+              if prom and (tn and tf):
+                  out.append(k)
+                  print("DEUX",k,c.get("name"),"-",c.get("version"),"| LJ",ft,"| TCG",sorted(t),"|",pname.get(int(tid)))
+              elif prom and ((tn and not ljn) or (tf and not ljf)):
+                  print("DIFF",k,c.get("name"),"-",c.get("version"),"| LJ",ft,"| TCG",sorted(t))
+          print("promos sans lien TCG",nomatch)
+          print("STAT (promo, LJ n, LJ f, TCG n, TCG f)")
+          for a,b in sorted(stat.items()): print(a,b)
+          print("NB DEUX",len(out))
+          PY
