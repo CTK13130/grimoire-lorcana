@@ -50,26 +50,48 @@ main{max-width:900px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-i
 .hero{text-align:center}.hero .kpis{text-align:left}
 .hero::after{content:none;display:none}
 .nav button svg{padding:4px 12px!important;width:52px!important}.nav button[aria-current=page] svg{width:52px!important;padding:4px 12px!important}.nav button{font-size:11px!important}
-.lore{position:fixed;left:0;right:0;top:0;bottom:calc(66px + env(safe-area-inset-bottom));z-index:25;display:grid;gap:4px;padding:calc(env(safe-area-inset-top) + 4px) 4px 4px;background:var(--bg);touch-action:manipulation;user-select:none;-webkit-user-select:none}
-.lore.n1{grid-template:1fr/1fr}.lore.n2{grid-template:1fr 1fr/1fr}.lore.n3{grid-template:1fr 1fr/1fr 1fr}.lore.n3 .lz:first-child{grid-column:1/-1}.lore.n4{grid-template:1fr 1fr/1fr 1fr}
-.lz{position:relative;border-radius:18px;overflow:hidden;background:radial-gradient(120% 90% at 50% 40%,color-mix(in srgb,var(--lc) 55%,#1b1526),color-mix(in srgb,var(--lc) 22%,#0e0b14));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--lc) 45%,transparent)}
+.lore{position:fixed;left:0;right:0;top:0;bottom:calc(66px + env(safe-area-inset-bottom));z-index:25;display:grid;padding:calc(env(safe-area-inset-top) + 10px) 10px 10px;touch-action:manipulation;user-select:none;-webkit-user-select:none;color:#3a2410;
+ background:radial-gradient(130% 80% at 30% 20%,#fbf0d6 0%,#f5e3bd 55%,#ecd5a6 100%);--lg:#c4a86d}
+.lore::before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(115deg,rgba(255,255,255,.0) 0 40px,rgba(255,255,255,.18) 40px 42px,rgba(255,255,255,0) 42px 120px);opacity:.6}
+.lore.n1{grid-template:1fr/1fr}.lore.n2,.lore.tour{grid-template:1fr 1fr/1fr}.lore.n3{grid-template:1fr 1fr/1fr 1fr}.lore.n3 .lz:first-child{grid-column:1/-1}.lore.n4{grid-template:1fr 1fr/1fr 1fr}
+.lcor{position:absolute;width:30%;max-width:150px;aspect-ratio:1;pointer-events:none;color:var(--lg)}.lcor svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.6}
+.lcor.tl{top:calc(env(safe-area-inset-top) + 6px);left:6px}.lcor.tr{top:calc(env(safe-area-inset-top) + 6px);right:6px;transform:scaleX(-1)}.lcor.bl{bottom:6px;left:6px;transform:scaleY(-1)}.lcor.br{bottom:6px;right:6px;transform:scale(-1,-1)}
+.lz{position:relative;min-height:0}
 .lz.rot{transform:rotate(180deg)}
-.lzu,.lzd{position:absolute;left:0;right:0;height:50%;border:0;background:none;color:rgba(255,255,255,.35);font:700 26px 'GLSans',Poppins,sans-serif;display:flex;justify-content:flex-end;padding:0 18px;z-index:2}
-.lzu{top:0;align-items:flex-start;padding-top:12px}.lzd{bottom:0;align-items:flex-end;padding-bottom:12px}
-.lzu:active{background:rgba(255,255,255,.08)}.lzd:active{background:rgba(0,0,0,.15)}
-.lzc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;color:#fff}
-.lzn{font:700 clamp(64px,22vmin,150px)/1 'GLSans',Poppins,sans-serif;text-shadow:0 4px 18px rgba(0,0,0,.35)}
-.lore.n4 .lzn,.lore.n3 .lzn{font-size:clamp(52px,15vmin,110px)}
-.lzi{display:flex;align-items:center;gap:6px;margin-top:4px;opacity:.85}.lzi svg{width:22px;height:22px;fill:none;stroke:#f0d28a;stroke-width:1.6;stroke-linejoin:round}.lzi small{font-size:14px;font-weight:600}
-.lzw{display:none;margin-top:8px;font:700 18px 'GLTitle',Cinzel,serif;color:#ffe7a3;letter-spacing:.04em}
-.lz.win{box-shadow:inset 0 0 0 3px #f0c75a,0 0 28px rgba(240,199,90,.45)}.lz.win .lzw{display:block}.lz.win .lzi{display:none}
+.lore.n4 .lz:nth-child(2n){border-left:1px solid color-mix(in srgb,var(--lg) 50%,transparent)}
+.lzu,.lzd{position:absolute;left:0;right:0;height:50%;border:0;background:none;z-index:1}
+.lzu{top:0}.lzd{bottom:0}
+.lzu:active{background:rgba(255,255,255,.18)}.lzd:active{background:rgba(120,80,20,.08)}
+.lzc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;pointer-events:none;z-index:2}
+.lzrow{display:flex;align-items:center;justify-content:center;gap:clamp(14px,6vw,40px)}
+.lpm{pointer-events:auto;width:48px;height:48px;border-radius:50%;border:0;background:color-mix(in srgb,var(--lg) 35%,transparent);color:#3a2410;font:400 30px/1 'GLSans',Poppins,sans-serif;display:grid;place-items:center}
+.lpm.m{background:color-mix(in srgb,var(--lg) 18%,transparent);color:color-mix(in srgb,#3a2410 45%,transparent)}
+.lpm:active{transform:scale(.92)}
+.ldia{position:relative;width:clamp(110px,34vmin,170px);aspect-ratio:3/4;display:grid;place-items:center}
+.ldia svg{position:absolute;inset:0;width:100%;height:100%}
+.lzn{position:relative;font:700 clamp(40px,12vmin,68px)/1 'GLSans',Poppins,sans-serif;letter-spacing:-.02em;color:#3a2410}
+.lzname{font:700 clamp(15px,4.6vw,22px)/1 'GLSans',Poppins,sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.lore.n3 .ldia,.lore.n4 .ldia{width:clamp(80px,24vmin,120px)}.lore.n3 .lpm,.lore.n4 .lpm{width:38px;height:38px;font-size:24px}.lore.n4 .lzrow,.lore.n3 .lzrow{gap:8px}.lore.n4 .lzname,.lore.n3 .lzname{font-size:13px}
+.lzw{display:none;font:700 20px 'GLTitle',Cinzel,serif;color:#9b6514;letter-spacing:.06em}
+.lz.win .lzw{display:block}.lz.win .ldia svg{filter:drop-shadow(0 0 10px rgba(226,169,59,.8))}
 .lz.fu .lzn{animation:lpu .25s ease}.lz.fd .lzn{animation:lpd .25s ease}
-@keyframes lpu{40%{transform:scale(1.12)}}@keyframes lpd{40%{transform:scale(.9)}}
-.lmid{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;display:flex;align-items:center;gap:6px;background:rgba(15,11,22,.85);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.12);border-radius:99px;padding:4px}
-.lpl{display:flex;gap:2px}.lpl button,.lrs{width:34px;height:34px;border-radius:50%;border:0;background:none;color:#cfc8da;font:700 14px 'GLSans',Poppins,sans-serif}
-.lpl button.on{background:var(--gold);color:#1b1526}
-.lrs{display:grid;place-items:center;color:var(--gold)}.lrs svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.lore.n1 .lmid{top:auto;bottom:10px;transform:translateX(-50%)}
+@keyframes lpu{40%{transform:scale(1.15)}}@keyframes lpd{40%{transform:scale(.88)}}
+.ldiv{position:absolute;left:8%;right:8%;top:50%;height:24px;transform:translateY(-50%);pointer-events:none;color:var(--lg);z-index:3}.ldiv svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.4}
+.lore.n3 .ldiv,.lore.n4 .ldiv{display:none}
+.ltop{position:absolute;top:calc(env(safe-area-inset-top) + 18px);right:18px;display:flex;gap:10px;z-index:6}
+.lbtn{width:46px;height:46px;border-radius:50%;border:2px solid var(--lg);background:#140e08;color:#e9cf8f;display:grid;place-items:center}
+.lbtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lmenu{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:6;border:0;background:none;color:#3a2410;font:700 15px 'GLSans',Poppins,sans-serif;letter-spacing:.1em;text-decoration:underline;text-underline-offset:4px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.lmenu svg{width:22px;height:10px;fill:none;stroke:currentColor;stroke-width:2}
+.ltim{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;display:flex;align-items:center;gap:10px;background:#140e08;border:2px solid var(--lg);border-radius:99px;padding:6px 8px 6px 16px;color:#f3dfa8}
+.ltim .ltm{font:700 26px/1 'GLSans',Poppins,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.02em;min-width:76px;text-align:center}
+.ltim .ltm.r{transform:rotate(180deg);font-size:15px;opacity:.7;min-width:48px}
+.ltim.low{border-color:#d0283b}.ltim.low .ltm{color:#ff8f9c}.ltim.over{animation:lblink 1s steps(2) infinite}
+@keyframes lblink{50%{opacity:.45}}
+.ltim .lbtn{width:40px;height:40px;border-width:1px}
+.lore.tour .ldiv{display:none}
+.lset{display:flex;align-items:center;justify-content:center;gap:12px;margin:8px 0}
+.lset b{font:700 28px 'GLSans',Poppins,sans-serif;min-width:110px;text-align:center}
 
 html,body,button,input,select,textarea,h1,h2,h3,h4,.num,.big{font-variant-numeric:lining-nums tabular-nums;font-feature-settings:'lnum' 1,'tnum' 1}
 .bigv{display:flex;align-items:center;justify-content:center;gap:12px;position:relative;margin-top:4px}
@@ -1430,18 +1452,37 @@ function obsMore(){if(!('IntersectionObserver' in window))return;if(MOREIO)MOREI
   document.querySelectorAll('#main [data-a="more"],#main [data-a="dmore"],#main [data-a="smore"]').forEach(b=>MOREIO.observe(b))}
 
 /* ---------- compteur de lore ---------- */
-const LORE_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.6C11.2 7 8.6 11 4.6 13.6c3.6 1.6 6.1 4.6 7.4 8.8 1.3-4.2 3.8-7.2 7.4-8.8C15.4 11 12.8 7 12 1.6z"/><path d="M12 8.6 8.2 13.4 12 18.2l3.8-4.8z"/></svg>';
-const LCOL=[['Amber','#f2b12d'],['Sapphire','#1d8cc9'],['Ruby','#d0283b'],['Emerald','#2f9a4a']];
-function loreSt(){const c=ST.cfg;if(!c.lore||!Array.isArray(c.lore.v))c.lore={n:2,v:[0,0,0,0]};return c.lore}
-function vLore(){const L=loreSt(),n=L.n;
+const LDIA='<svg viewBox="0 0 120 160" aria-hidden="true"><path d="M60 4C56 40 38 66 6 84c32 16 50 40 54 72 4-32 22-56 54-72C82 66 64 40 60 4z" fill="#c4a86d"/><path d="M60 22C56 50 44 68 22 82c22 12 34 28 38 52 4-24 16-40 38-52C76 68 64 50 60 22z" fill="#f8ead0"/><path d="M60 34C56 54 47 69 32 80c15 10 24 22 28 40 4-18 13-30 28-40C73 69 64 54 60 34z" fill="none" stroke="#c4a86d" stroke-width="3"/></svg>';
+const LCOR='<svg viewBox="0 0 100 100"><path d="M4 96V30c0-14 12-26 26-26h66"/><path d="M12 96V34c0-12 10-22 22-22h62"/><path d="M4 60l8-6M40 4l-6 8"/></svg>';
+const LDIV='<svg viewBox="0 0 400 24" preserveAspectRatio="none"><path d="M0 12h160M240 12h160"/><path d="M150 12l30-6 14 6-14 6zM250 12l-30-6-14 6 14 6z"/><circle cx="200" cy="12" r="5"/></svg>';
+const LSVG='<svg viewBox="0 0 24 24"><path d="M12 1.6C11.2 7 8.6 11 4.6 13.6c3.6 1.6 6.1 4.6 7.4 8.8 1.3-4.2 3.8-7.2 7.4-8.8C15.4 11 12.8 7 12 1.6z"/><path d="M12 8.6 8.2 13.4 12 18.2l3.8-4.8z"/></svg>';
+function loreSt(){const c=ST.cfg;if(!c.lore||!Array.isArray(c.lore.v))c.lore={n:2,v:[0,0,0,0]};const L=c.lore;if(!L.mode)L.mode='free';if(!L.dur)L.dur=50*60;if(L.left==null)L.left=L.dur;if(L.run==null)L.run=false;return L}
+function tLeft(L){return Math.max(0,L.run?L.left-(Date.now()-L.ts)/1000:L.left)}
+const fmtT=x=>{x=Math.ceil(x);return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')};
+function vLore(){const L=loreSt(),tour=L.mode==='tour',n=tour?2:L.n;
   const zone=i=>{const v=L.v[i]||0,rot=(n===2&&i===0)||(n===3&&i===0)||(n===4&&i<2);
-    return `<div class="lz${rot?' rot':''}${v>=20?' win':''}" style="--lc:${LCOL[i][1]}" data-lz="${i}"><button class="lzu" data-a="lore" data-p="${i}" data-d="1" aria-label="Joueur ${i+1} : ajouter un lore">+</button><button class="lzd" data-a="lore" data-p="${i}" data-d="-1" aria-label="Joueur ${i+1} : retirer un lore">−</button>
-    <div class="lzc"><span class="lzn num">${v}</span><span class="lzi">${LORE_SVG}<small class="num">/ 20</small></span><b class="lzw">Victoire !</b></div></div>`};
-  return `<div class="lore n${n}" data-noswipe="1">${[...Array(n).keys()].map(zone).join('')}
-  <div class="lmid"><div class="lpl">${[1,2,3,4].map(k=>`<button class="${k===n?'on':''}" data-a="loren" data-v="${k}" aria-label="${k} joueur${k>1?'s':''}">${k}</button>`).join('')}</div><button class="lrs" data-a="lorereset" aria-label="Remettre à zéro"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.6"/><path d="M4 3.5v5.1h5.1"/></svg></button></div></div>`}
+    return `<div class="lz${rot?' rot':''}${v>=20?' win':''}" data-lz="${i}"><button class="lzu" data-a="lore" data-p="${i}" data-d="1" aria-label="Joueur ${i+1} : +1 lore"></button><button class="lzd" data-a="lore" data-p="${i}" data-d="-1" aria-label="Joueur ${i+1} : −1 lore"></button>
+    <div class="lzc"><div class="lzrow"><button class="lpm m" data-a="lore" data-p="${i}" data-d="-1" aria-label="Retirer un lore">−</button><div class="ldia">${LDIA}<span class="lzn num">${v}</span></div><button class="lpm p" data-a="lore" data-p="${i}" data-d="1" aria-label="Ajouter un lore">+</button></div><div class="lzname">Joueur ${n===2?2-i:i+1}</div><b class="lzw">Victoire !</b></div></div>`};
+  const t=tLeft(L);
+  return `<div class="lore ${tour?'tour':'n'+n}" data-noswipe="1"><span class="lcor tl">${LCOR}</span><span class="lcor tr">${LCOR}</span><span class="lcor bl">${LCOR}</span><span class="lcor br">${LCOR}</span>
+  ${[...Array(n).keys()].map(zone).join('')}<div class="ldiv">${LDIV}</div>
+  ${tour?`<div class="ltim${t<=300&&t>0?' low':''}${t<=0?' over':''}"><span class="ltm r">${fmtT(t)}</span><span class="ltm">${fmtT(t)}</span><button class="lbtn" data-a="ltimer" aria-label="${L.run?'Pause':'Démarrer'}">${L.run?'<svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>':'<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>'}</button></div>`:''}
+  <div class="ltop"><button class="lbtn" data-a="lorereset" aria-label="Remettre les scores à zéro"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.6"/><path d="M4 3.5v5.1h5.1"/></svg></button></div>
+  <button class="lmenu" data-a="lmenu"><svg viewBox="0 0 22 10"><path d="M2 8l9-6 9 6"/></svg>Menu</button></div>`}
 function loreTap(i,d){const L=loreSt();L.v[i]=Math.max(0,Math.min(99,(L.v[i]||0)+d));save('cfg');try{navigator.vibrate&&navigator.vibrate(d>0?12:6)}catch(e){}
   const z=document.querySelector(`.lz[data-lz="${i}"]`);if(!z)return render();z.querySelector('.lzn').textContent=L.v[i];z.classList.toggle('win',L.v[i]>=20);
   z.classList.remove('fu','fd');void z.offsetWidth;z.classList.add(d>0?'fu':'fd');if(d>0&&L.v[i]===20)try{navigator.vibrate&&navigator.vibrate([40,60,40])}catch(e){}}
+function loreMenu(){const L=loreSt(),tour=L.mode==='tour';
+  sheetModal(`<div class="shd"><h2>Compteur</h2><button class="x" data-a="close" aria-label="Fermer">×</button></div>
+  <div class="seg2 wide" style="margin:10px 0"><button class="${tour?'':'on'}" data-a="lmode" data-v="free">Partie libre</button><button class="${tour?'on':''}" data-a="lmode" data-v="tour">Tournoi</button></div>
+  ${tour?`<p class="mut" style="text-align:center;margin:12px 0 0">Durée de la partie</p><div class="lset"><button class="btn" data-a="ldur" data-d="-5">−5</button><button class="btn" data-a="ldur" data-d="-1">−1</button><b class="num">${Math.round(L.dur/60)} min</b><button class="btn" data-a="ldur" data-d="1">+1</button><button class="btn" data-a="ldur" data-d="5">+5</button></div>
+  <div class="btns" style="justify-content:center">${[50,40,30,20].map(m=>`<button class="btn sm${L.dur===m*60?' pri':''}" data-a="ldurset" data-v="${m}">${m} min</button>`).join('')}</div>
+  <div class="btns" style="justify-content:center;margin-top:14px"><button class="btn" data-a="ltreset">Remettre le chrono à ${Math.round(L.dur/60)} min</button></div>`
+  :`<p class="mut" style="text-align:center;margin:12px 0 6px">Nombre de joueurs</p><div class="btns" style="justify-content:center">${[1,2,3,4].map(k=>`<button class="btn${L.n===k?' pri':''}" data-a="loren" data-v="${k}">${k}</button>`).join('')}</div>`}
+  <div class="btns" style="justify-content:center;margin-top:14px"><button class="btn" data-a="lorereset">Remettre les scores à zéro</button></div>`)}
+setInterval(()=>{if(view!=='lore')return;const L=loreSt();if(L.mode!=='tour')return;const t=tLeft(L),el=document.querySelector('.ltim');
+  if(L.run&&t<=0){L.run=false;L.left=0;save('cfg');try{navigator.vibrate&&navigator.vibrate([300,150,300,150,300])}catch(e){}render();return}
+  if(el){el.querySelectorAll('.ltm').forEach(x=>x.textContent=fmtT(t));el.classList.toggle('low',t<=300&&t>0);el.classList.toggle('over',t<=0)}},500);
 function render(){
   top();
   const m=$('#main'),y=window.scrollY,ae=document.activeElement,aid=ae&&ae.dataset&&ae.dataset.k?ae.dataset.f+':'+ae.dataset.k:null,sel=ae&&ae.selectionStart;
@@ -1515,8 +1556,13 @@ document.addEventListener('click',e=>{
   else if(a==='drem'){const d=ST.decks[deckId],c=BY[id];if(!d||!c)return;const fn=full(c);const k=(d.cards[id]?id:null)||Object.keys(d.cards).find(x=>BY[x]&&full(BY[x])===fn);if(!k)return;d.cards[k]--;if(d.cards[k]<=0)delete d.cards[k];d.upd=Date.now();save('decks');render()}
   else if(a==='coalt'){const r=(CO.alts||[])[+b.dataset.i];if(r){CO.ai=+b.dataset.i;CO.res=r;showCoach()}}
   else if(a==='lore')loreTap(+b.dataset.p,+b.dataset.d);
-  else if(a==='loren'){loreSt().n=+b.dataset.v;save('cfg');render()}
-  else if(a==='lorereset'){const L=loreSt();L.v=[0,0,0,0];save('cfg');render()}
+  else if(a==='loren'){loreSt().n=+b.dataset.v;save('cfg');closeSheet();render()}
+  else if(a==='lorereset'){const L=loreSt();L.v=[0,0,0,0];save('cfg');closeSheet();render()}
+  else if(a==='lmenu')loreMenu();
+  else if(a==='lmode'){const L=loreSt();L.mode=b.dataset.v;save('cfg');render();loreMenu()}
+  else if(a==='ldur'||a==='ldurset'){const L=loreSt();L.dur=a==='ldurset'?+b.dataset.v*60:Math.max(60,Math.min(180*60,L.dur+(+b.dataset.d)*60));if(!L.run){L.left=L.dur}save('cfg');render();loreMenu()}
+  else if(a==='ltreset'){const L=loreSt();L.run=false;L.left=L.dur;save('cfg');closeSheet();render()}
+  else if(a==='ltimer'){const L=loreSt();if(L.run){L.left=tLeft(L);L.run=false}else{if(L.left<=0)L.left=L.dur;L.ts=Date.now();L.run=true}save('cfg');render()}
   else if(a==='fopen'){const f=F[b.dataset.c];f.open=!f.open;render()}
   else if(a==='freset'){const f=F[b.dataset.c];f.ink='';if(b.dataset.c!=='coll')f.set='';f.rar='';f.own=b.dataset.c==='mkt'?'1':'';render()}
   else if(a==='refresh'){if(RFR)return;RFR=true;render();Promise.resolve(daily(true)).then(()=>remoteData(true)).catch(()=>{}).finally(()=>{RFR=false;moversCache=null;render()})}
