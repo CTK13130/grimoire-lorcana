@@ -807,7 +807,7 @@ function filtered(ctx){
     if(q&&!(full(c)+' '+(c.en||'')+' '+(ALIAS[c.name]||c.alias||'')+' '+c.cls+' '+c.type+' '+(c.txtfr||'')+' '+c.txt+' '+c.set+'-'+c.num).toLowerCase().includes(q))return false;
     return true});
   const rk=c=>/^\d+$/.test(c.set)?0:/^S/.test(c.set)?1:2,nb=c=>parseInt(c.num)||0;
-  if(f.sort==='set'&&f.set)l.sort((a,b)=>rk(a)-rk(b)||nb(a)-nb(b));
+  if(f.sort==='set'&&f.set)l.sort((a,b)=>rk(a)-rk(b)||(rk(a)?String(a.set).localeCompare(String(b.set)):0)||nb(a)-nb(b));
   if(f.sort==='name')l.sort((a,b)=>full(a).localeCompare(full(b)));
   else if(f.sort==='val')l.sort((a,b)=>(lineVal(b.id)||unit(b.id,0)[0]/1000)-(lineVal(a.id)||unit(a.id,0)[0]/1000));
   else if(f.sort==='price')l.sort((a,b)=>unit(b.id,0)[0]-unit(a.id,0)[0]);
@@ -1042,7 +1042,8 @@ function poolFor2(d){
     if(DV.own&&!dOwned(c.id,c))continue;
     if(q&&!(full(c)+' '+(c.en||'')+' '+(ALIAS[c.name]||c.alias||'')+' '+(c.cls||'')+' '+(c.txtfr||'')+' '+(c.txt||'')).toLowerCase().includes(q))continue;
     const k=full(c).toLowerCase();if(seen.has(k))continue;seen.add(k);out.push(c)}
-  return out.sort((a,b)=>chapOrder(chap(a),chap(b))||(parseInt(a.num)||0)-(parseInt(b.num)||0)||String(a.num).localeCompare(String(b.num)));
+  const rk=c=>/^\d+$/.test(c.set)?0:/^S/.test(c.set)?1:2;
+  return out.sort((a,b)=>chapOrder(chap(a),chap(b))||rk(a)-rk(b)||String(a.set).localeCompare(String(b.set))||(parseInt(a.num)||0)-(parseInt(b.num)||0)||String(a.num).localeCompare(String(b.num)));
 }
 function chips(){
   const ch=(k,v,t)=>`<button class="chip${DV[k]===v?' on':''}" data-a="chip" data-k="${k}" data-v="${v}">${t}</button>`;
