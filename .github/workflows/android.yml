@@ -26,7 +26,7 @@ jobs:
           java-version: 21
 
       - name: Installer Capacitor
-        run: npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+        run: npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/local-notifications@7 @capacitor/background-runner@2
 
       - name: Dater la version (mises à jour instantanées)
         run: |
@@ -428,19 +428,33 @@ jobs:
                   im = Image.open(io.BytesIO(get(url, 60))).convert("RGB")
                   w = 360
                   h = round(im.height * w / im.width)
-                  im.resize((w, h), Image.LANCZOS).save(f"{OUT}/img/{k}.webp", "WEBP", quality=72, method=4)
+                  sm = im.resize((w, h), Image.LANCZOS)
+                  sm.save(f"{OUT}/img/{k}.webp", "WEBP", quality=72, method=4)
+                  try:  # empreinte de l'illustration pour le scanner de cartes
+                      art = sm.crop((int(w * .06), int(h * .06), int(w * .94), int(h * .50)))
+                      g = art.convert("L").resize((17, 16), Image.BOX)
+                      px = list(g.getdata())
+                      bits = "".join("1" if px[r * 17 + c] < px[r * 17 + c + 1] else "0" for r in range(16) for c in range(16))
+                      col = art.resize((4, 3), Image.BOX)
+                      SCAN[k] = [format(int(bits, 2), "064x"), bytes(v for px_ in col.getdata() for v in px_).hex()]
+                  except Exception:
+                      pass
                   return k
               except Exception as e:
                   print("image ratée", k, e)
                   return None
 
           ok = []
+          SCAN = {}
           with cf.ThreadPoolExecutor(8) as ex:
               for r in ex.map(fetch, jobs):
                   if r:
                       ok.append(r)
           with open(OUT + "/img/index.json", "w") as f:
               json.dump(sorted(ok), f)
+          with open(OUT + "/data/scan.json", "w") as f:
+              json.dump(SCAN, f, separators=(",", ":"))
+          print(len(SCAN), "empreintes de cartes pour le scanner")
           size = sum(os.path.getsize(f"{OUT}/img/{k}.webp") for k in ok)
           print(len(ok), "/", len(jobs), "images intégrées,", round(size / 1e6, 1), "Mo")
 
@@ -477,7 +491,7 @@ jobs:
       - name: Publier les données pour les mises à jour instantanées (branche data)
         continue-on-error: true
         run: |
-          mkdir -p /tmp/pub && cp www/data/cards.json www/data/prices.json /tmp/pub/ 2>/dev/null || true
+          mkdir -p /tmp/pub && cp www/data/cards.json www/data/prices.json www/data/scan.json /tmp/pub/ 2>/dev/null || true
           cd /tmp/pub
           git init -q -b data
           git config user.name "github-actions"
@@ -491,6 +505,8 @@ jobs:
         run: |
           npx cap add android
           sed -i '0,/<activity/s//<activity android:screenOrientation="portrait"/' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.CAMERA' android/app/src/main/AndroidManifest.xml || sed -i 's#</manifest>#    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
+          grep -E "CAMERA|POST_NOTIFICATIONS" android/app/src/main/AndroidManifest.xml
           grep -o 'screenOrientation="[a-z]*"' android/app/src/main/AndroidManifest.xml
           sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"1.6.${{ github.run_number }}\"/" android/app/build.gradle
           grep -E "versionCode|versionName" android/app/build.gradle

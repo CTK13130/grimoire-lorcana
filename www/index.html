@@ -655,6 +655,14 @@ html,body,*{scrollbar-width:none}::-webkit-scrollbar{display:none;width:0;height
 .lres{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:7;display:grid;justify-items:center;gap:10px;min-width:min(300px,84vw);text-align:center;background:#140e08f2;border:2px solid var(--lg,#d9b46a);border-radius:20px;padding:16px 18px;color:#fff8e6;box-shadow:0 12px 40px rgba(0,0,0,.6)}
 .lres small{opacity:.75;letter-spacing:.1em;text-transform:uppercase;font-size:12px}.lres b{font:700 22px/1.2 'GLTitle',Cinzel,Georgia,serif;color:#f6d98e}.lres .btns{justify-content:center;gap:8px}
 .ltim.xt .ltm small{font-size:12px;font-weight:600;opacity:.8;margin-right:4px}.ltim.xt .ltm{min-width:0}
+#scan{position:fixed;inset:0;z-index:45;background:#000;overflow:hidden}#scan video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#scan .sgd{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}#scan .sgd i{width:min(70vw,330px);aspect-ratio:5/7;border:3px solid #e8c071;border-radius:18px;box-shadow:0 0 0 100vmax rgba(4,6,14,.55),0 0 24px rgba(232,192,113,.5)}
+#scan .stop{position:absolute;top:calc(env(safe-area-inset-top) + 16px);left:0;right:0;display:grid;justify-items:center;gap:2px;color:#f6ecd6;text-align:center}#scan .stop b{font:700 20px 'GLTitle',Cinzel,serif;color:#f1cf7f}#scan .stop small{opacity:.85}
+#scan .sclose{position:absolute;top:calc(env(safe-area-inset-top) + 12px);right:12px;background:rgba(0,0,0,.5);color:#fff;border-color:rgba(232,192,113,.5)}
+#scan .scand{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 14px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:0 12px}
+.scc{display:grid;gap:3px;justify-items:center;background:rgba(9,14,28,.85);border:1px solid rgba(232,192,113,.3);border-radius:12px;padding:6px;color:#f2e9d6}.scc.good{border-color:#e8c071;box-shadow:0 0 14px rgba(232,192,113,.6)}
+.scc .tile{width:100%}.scn{font-size:11px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.scp{font-size:12px;color:#e8c071;font-weight:700}
+.rfr.rsc{right:auto;left:10px}.scanbtn{display:flex;margin:0 auto 12px}.scanbtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}.rsc svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 </style>
 <div class="ov" id="ov" data-a="close"></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true"></section>
@@ -726,7 +734,7 @@ const idb={d:null,mem:{},
   set(k,v){this.mem[k]=v;return new Promise(r=>{if(!this.d)return r();try{const t=this.d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=r;t.onerror=r}catch(e){r()}})}};
 let DB=null,UID=null;const tm={},ch={};
 function save(k){
-  LS.set(k,ST[k]);moversCache=null;
+  LS.set(k,ST[k]);moversCache=null;if(k==='wish'){clearTimeout(save.sw);save.sw=setTimeout(()=>{try{syncWish()}catch(e){}},400)}
   if(!DB)return;
   clearTimeout(tm[k]);
   tm[k]=setTimeout(()=>{ch[k]=(ch[k]||Promise.resolve()).then(()=>DB.doc('data/users/'+UID+'/'+k).set({v:ST[k],t:Date.now()})).then(()=>{if(cloud!=='ok'){cloud='ok';top()}}).catch(e=>{cloud='err';top();if(e&&e.code==='quota_exceeded')toast('Espace de synchro plein : fais une sauvegarde dans Réglages.')})},900);
@@ -1171,7 +1179,7 @@ function vHome(){
   const mrow=x=>{const c=BY[x.id];return `<div class="it"><span class="dot" style="background:${dotBg(c||{})}"></span><div><button class="nm" data-a="card" data-id="${esc(x.id)}">${esc(c?full(c):x.id)}</button><div class="sub">×${owned(x.id)} · ${esc(x.id)}</div></div><b class="num ${x.d>0?'up':'dn'}">${x.d>0?'+':''}${E(x.d)}</b></div>`};
   const sets=SETS.map(s=>{const all=CARDS.filter(c=>c.set===s.code),own=all.filter(c=>owned(c.id)).length;return {s,all:all.length,own}}).filter(x=>x.all);
   const src=online===true||PRICES?'Cotes Cardmarket (moyenne 30 jours)':online===false?'Cotes en ligne indisponibles ici : prix manuels et forfaits utilisés':'Cotes du dernier relevé';
-  return `<section class="hero"><button class="rfr${RFR?' on':''}" data-a="refresh" aria-label="Rafraîchir les cotes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 21v-5h-5"/></svg></button>${(()=>{return carHTML()})()}<div class="bigv"><span class="gico" aria-hidden="true"><svg viewBox="0 0 48 48"><defs><linearGradient id="gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe7a3"/><stop offset=".5" stop-color="#e2a93b"/><stop offset="1" stop-color="#9b6514"/></linearGradient></defs><path d="M10 6h26a4 4 0 0 1 4 4v30a2 2 0 0 1-2 2H12a4 4 0 0 1-4-4V8a2 2 0 0 1 2-2z" fill="url(#gg)"/><path d="M12 36h27M12 36a2 2 0 0 0 0 4" fill="none" stroke="#5a3a0a" stroke-width="1.6" opacity=".55"/><path d="M24 13l2.2 5.3 5.6.4-4.3 3.6 1.4 5.5L24 24.8l-4.9 3 1.4-5.5-4.3-3.6 5.6-.4z" fill="#fff8e1" opacity=".95"/><rect x="11" y="9" width="2" height="25" rx="1" fill="#fff" opacity=".35"/></svg></span><div class="big num">${E(t.v)}</div></div>
+  return `<section class="hero"><button class="rfr rsc" data-a="scan" aria-label="Scanner une carte"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><rect x="8" y="7" width="8" height="10" rx="1.5"/></svg></button><button class="rfr${RFR?' on':''}" data-a="refresh" aria-label="Rafraîchir les cotes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 21v-5h-5"/></svg></button>${(()=>{return carHTML()})()}<div class="bigv"><span class="gico" aria-hidden="true"><svg viewBox="0 0 48 48"><defs><linearGradient id="gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe7a3"/><stop offset=".5" stop-color="#e2a93b"/><stop offset="1" stop-color="#9b6514"/></linearGradient></defs><path d="M10 6h26a4 4 0 0 1 4 4v30a2 2 0 0 1-2 2H12a4 4 0 0 1-4-4V8a2 2 0 0 1 2-2z" fill="url(#gg)"/><path d="M12 36h27M12 36a2 2 0 0 0 0 4" fill="none" stroke="#5a3a0a" stroke-width="1.6" opacity=".55"/><path d="M24 13l2.2 5.3 5.6.4-4.3 3.6 1.4 5.5L24 24.8l-4.9 3 1.4-5.5-4.3-3.6 5.6-.4z" fill="#fff8e1" opacity=".95"/><rect x="11" y="9" width="2" height="25" rx="1" fill="#fff" opacity=".35"/></svg></span><div class="big num">${E(t.v)}</div></div>
   ${mv.length?`<div class="tick ${day>0?'up':day<0?'dn':'eq'}"><span class="tarr" aria-hidden="true">${day>0?'<svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>':day<0?'<svg viewBox="0 0 24 24"><path d="M3 7l6 6 4-4 8 8"/><path d="M15 17h6v-6"/></svg>':'<svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg>'}</span><b class="num">${day>0?'+':''}${E(day)}</b><small>${day>0?'en hausse':day<0?'en baisse':'stable'} depuis le ${esc(mv[0].since.split('-').reverse().join('/'))}</small></div>`:''}
   <div class="gprog">${(()=>{const lj=CARDS.some(c=>c.lj);return progRows(CARDS.filter(c=>c.name&&!c.stub&&!(lj&&!c.lj&&!/^\d+$/.test(c.set))),true)})()}</div></section>`+`<div class="sec">${vChapters(true)}</div>`;
 }
@@ -1446,7 +1454,7 @@ function vSearch(){
   const rarMain=['common','uncommon','rare','superrare','legendary','epic','enchanted','iconic'].filter(r=>base.some(c=>c.rar===r)),rarSp=[...new Set(base.map(c=>c.rar))].filter(r=>r&&!rarMain.includes(r));
   const rb=(k,v)=>`<button class="rb${SF[k].includes(v)?' on':''}" data-a="sch" data-k="${k}" data-v="${esc(v)}"><span>${RIMG[v]?rIcon(v,'rbi'):(RSYM[v]||'★')}</span>${esc(RAR[v]||v)}</button>`;
   const rgrp=(title,list)=>{if(!list.length)return '';const g='g'+(gi++);SFG[g]={k:'rar',list};return `${title?`<h4 class="sgt">${title}</h4>`:''}<div class="rgrid">${list.map(v=>rb('rar',v)).join('')}</div><button class="lnk ctr" data-a="sgall" data-g="${g}">${list.every(v=>SF.rar.includes(v))?'Tout désélectionner':'Tout sélectionner'}</button>`};
-  return `<h2 class="stitle">Recherche</h2>
+  return `<h2 class="stitle">Recherche</h2><button class="btn pri scanbtn" data-a="scan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><rect x="8" y="7" width="8" height="10" rx="1.5"/></svg>Scanner une carte</button>
   <input class="in sq" type="search" placeholder="Qu'est-ce que tu cherches ? (nom, classe, effet…)" value="${esc(SF.q)}" data-sq="1" aria-label="Rechercher">
   <div class="sfh"><h3>Filtres</h3></div>
   ${sActive()?`<button class="lnk ctr big" data-a="sclear">Effacer tous les filtres</button>`:''}
@@ -1487,6 +1495,7 @@ function vWish(){
       <div class="wst">${lab}</div>${x.c.cm?`<a class="wfr" href="${esc(cmFr(x.c,x.f,x.t))}" target="_blank" rel="noopener">🇫🇷 Offres en français · vendeurs FR</a>`:''}</div>
     <button class="wx" data-a="wdel" data-id="${esc(x.id)}" aria-label="Retirer de la liste">×</button></div>`}).join('');
   return `<div class="wsum"><div><b class="num">${nOk}</b><small>au bon prix</small></div><div><b class="num">${it.length}</b><small>souhaitées</small></div><div><b class="num">${E(tot)}</b><small>au prix actuel</small></div></div>
+  ${nT&&!ST.cfg.notif?`<button class="btn" style="display:flex;margin:0 auto 12px" data-a="notifon">🔔 Me prévenir quand un prix est atteint</button>`:''}
   ${nT<it.length?`<p class="mut pdesc" style="font-size:13px">Entre le prix que tu veux payer : la carte passe en vert dès que l'offre la moins chère sur Cardmarket est à ton prix ou en dessous.</p>`:''}
   <div class="wl">${rows}</div>`}
 function hDelta(id){const h=HIST[id]||[];if(h.length<2)return {n:null,f:null,since:null};const a=h[h.length-2],b=h[h.length-1];
@@ -1515,11 +1524,61 @@ function vCfg(){
   <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:15px"><input type="checkbox" id="repl" checked style="width:20px;height:20px"> Remplacer la collection actuelle</label>
   <details style="margin-top:8px"><summary class="mut">Ou coller le contenu du CSV</summary><textarea class="in" id="csvt" style="margin-top:8px"></textarea><button class="btn" style="margin-top:8px" data-a="csvpaste">Importer le texte</button></details></div></div>
   <div class="sec"><h2>Apparence</h2><label class="tgl"><span>Ciel étoilé animé</span><input type="checkbox" data-sky="1"${cf.sky!==false?' checked':''}><i></i></label></div>
+  <div class="sec"><h2>Notifications</h2><label class="tgl"><span>Alerte quand une carte souhaitée atteint mon prix</span><input type="checkbox" data-notif="1"${cf.notif?' checked':''}><i></i></label><p class="mut" style="font-size:13px;text-align:center;margin:-2px 8px 0">Vérifié plusieurs fois par jour, même appli fermée, pour les cartes où tu as indiqué « Mon prix ».</p></div>
   <div class="sec"><h2>Mises à jour</h2><div class="card"><p style="margin:0 0 4px">Version du ${esc(fmtVer(curVer()))}${window.__otaApplied?' · installée instantanément':''}</p><p class="mut" style="font-size:14px;margin:0 0 10px">Quand une modification est envoyée sur GitHub, l'appli la télécharge toute seule en quelques minutes et te propose de redémarrer. Les cartes et les cotes se mettent aussi à jour toutes seules : pas besoin de réinstaller l'APK.</p><div class="btns">${otaReady?'<button class="btn pri" data-a="otago">Redémarrer sur la nouvelle version</button>':''}<button class="btn" data-a="otacheck">Vérifier maintenant</button>${window.__otaApplied?'<button class="btn" data-a="otareset">Revenir à la version de l\'APK</button>':''}</div></div></div>
   <div class="sec"><h2>Sauvegarde</h2><div class="card"><p class="mut" style="margin:0 0 8px;font-size:14px">${cloud==='ok'?'Synchronisé avec ton compte Claude : tes données suivent sur téléphone et ordinateur.':'Données gardées sur cet appareil. Copie une sauvegarde de temps en temps.'}</p><div class="btns"><button class="btn" data-a="backup">Copier la sauvegarde</button></div>
   <details style="margin-top:8px"><summary class="mut">Restaurer une sauvegarde</summary><textarea class="in" id="rest" style="margin-top:8px"></textarea><button class="btn" style="margin-top:8px" data-a="restore">Restaurer</button></details></div></div>`;
 }
 
+
+/* ---------- alertes de prix (notifications) ---------- */
+const CAPP=()=>(window.Capacitor&&window.Capacitor.Plugins)||{};
+function wishItems(){const out=[];for(const id in ST.wish||{}){const c=BY[id],w=wObj(id);if(!c||!c.cmid||!(+w.t>0))continue;const v=fvOf(c);out.push({id,cmid:c.cmid,f:v==='foil'?1:v==='normal'?0:(w.f?1:0),t:+w.t,n:full(c)})}return out}
+function syncWish(){const BR=CAPP().BackgroundRunner;if(!BR)return;try{BR.dispatchEvent({label:'fr.ctk.grimoire.prix',event:'syncWish',details:{on:!!ST.cfg.notif,items:wishItems()}}).catch(()=>{})}catch(e){}}
+async function notifOn(on){const P=CAPP(),BR=P.BackgroundRunner,LN=P.LocalNotifications;
+  if(!on){ST.cfg.notif=false;save('cfg');syncWish();render();return toast('Alertes de prix désactivées')}
+  if(!BR&&!LN){toast("Installe la dernière version de l'appli (APK) pour activer les alertes");return render()}
+  try{let st='granted';if(LN){const r=await LN.requestPermissions();st=r&&r.display}else{const r=await BR.requestPermissions({apis:['notifications']});st=r&&r.notifications}
+    if(st!=='granted'){toast('Autorise les notifications dans les réglages du téléphone');return render()}}catch(e){}
+  ST.cfg.notif=true;save('cfg');syncWish();notifCheck(true);render();toast('Alertes de prix activées')}
+function notifCheck(now){if(!ST.cfg.notif)return;const LN=CAPP().LocalNotifications;if(!LN)return;const sent=ST.cfg.wsent||(ST.cfg.wsent={}),out=[];
+  for(const it of wishItems()){const c=BY[it.id];if(!c)continue;const lo=it.f?(c.cmlf??c.cm30f):(c.cml??c.cm30);if(lo==null)continue;
+    if(lo<=it.t){if(!sent[it.id]){sent[it.id]=1;out.push({id:Math.floor(Math.random()*2e9),title:'Prix atteint : '+it.n,body:(it.f?'Brillante':'Normale')+' à '+E(lo)+' (ton prix : '+E(it.t)+')'})}}else delete sent[it.id]}
+  save('cfg');if(out.length)try{LN.schedule({notifications:out})}catch(e){}}
+
+/* ---------- scanner de cartes (empreinte de l'illustration, hors ligne) ---------- */
+let SCANDB=null,SCN=null;
+async function scanDB(){if(SCANDB)return SCANDB;let j=null;
+  try{j=await idb.get('scan')}catch(e){}
+  if(!j||!Object.keys(j).length){for(const u of [`https://raw.githubusercontent.com/${OTA_REPO}/data/scan.json?_=${Date.now()}`,'data/scan.json']){try{const r=await fetch(u,{cache:'no-store'});if(r.ok){j=await r.json();if(j&&Object.keys(j).length){try{idb.set('scan',j)}catch(e){}break}}}catch(e){}}}
+  else{fetch(`https://raw.githubusercontent.com/${OTA_REPO}/data/scan.json?_=${Date.now()}`,{cache:'no-store'}).then(r=>r.ok?r.json():null).then(x=>{if(x&&Object.keys(x).length){idb.set('scan',x);SCANDB=null}}).catch(()=>{})}
+  if(!j)return null;const ids=Object.keys(j).filter(id=>BY[id]),n=ids.length,H=new Uint32Array(n*8),C=new Float32Array(n*36);
+  ids.forEach((id,k)=>{const [h,c]=j[id];for(let q=0;q<8;q++)H[k*8+q]=parseInt(h.substr(q*8,8),16)>>>0;const v=[];for(let q=0;q<36;q++)v.push(parseInt(c.substr(q*2,2),16));const z=zN(v);for(let q=0;q<36;q++)C[k*36+q]=z[q]});
+  return SCANDB={ids,H,C,n}}
+function zN(v){const m=v.reduce((a,b)=>a+b,0)/v.length;let sd=Math.sqrt(v.reduce((a,b)=>a+(b-m)*(b-m),0)/v.length)||1;return v.map(x=>(x-m)/sd)}
+const pc=x=>{x=x-((x>>>1)&0x55555555);x=(x&0x33333333)+((x>>>2)&0x33333333);return(((x+(x>>>4))&0x0F0F0F0F)*0x01010101)>>>24};
+function scanFrame(){const v=SCN&&SCN.v,g=document.querySelector('#scan .sgd i');if(!v||!g||!v.videoWidth)return null;
+  const vr=v.getBoundingClientRect(),gr=g.getBoundingClientRect(),W=v.videoWidth,Hh=v.videoHeight,sc=Math.max(vr.width/W,vr.height/Hh),ox=(vr.width-W*sc)/2,oy=(vr.height-Hh*sc)/2;
+  const cx=(gr.left-vr.left-ox)/sc,cy=(gr.top-vr.top-oy)/sc,cw=gr.width/sc,ch=gr.height/sc;
+  const ax=cx+cw*.06,ay=cy+ch*.06,aw=cw*.88,ah=ch*.44;
+  const c1=SCN.c1||(SCN.c1=Object.assign(document.createElement('canvas'),{width:68,height:64})),x1=c1.getContext('2d',{willReadFrequently:true});x1.imageSmoothingQuality='high';x1.drawImage(v,ax,ay,aw,ah,0,0,68,64);
+  const c2=SCN.c2||(SCN.c2=Object.assign(document.createElement('canvas'),{width:17,height:16})),x2=c2.getContext('2d',{willReadFrequently:true});x2.imageSmoothingQuality='high';x2.drawImage(c1,0,0,17,16);
+  const d=x2.getImageData(0,0,17,16).data,L=[];for(let i=0;i<17*16;i++)L.push(d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114);
+  const h=new Uint32Array(8);let b=0;for(let r=0;r<16;r++)for(let c=0;c<16;c++){if(L[r*17+c]<L[r*17+c+1])h[b>>5]|=1<<(31-(b&31));b++}
+  const c3=SCN.c3||(SCN.c3=Object.assign(document.createElement('canvas'),{width:4,height:3})),x3=c3.getContext('2d',{willReadFrequently:true});x3.imageSmoothingQuality='high';x3.drawImage(c1,0,0,4,3);
+  const e=x3.getImageData(0,0,4,3).data,col=[];for(let i=0;i<12;i++)col.push(e[i*4],e[i*4+1],e[i*4+2]);return {h,col:zN(col)}}
+function scanMatch(f,db){const out=[];for(let k=0;k<db.n;k++){let hm=0;for(let q=0;q<8;q++)hm+=pc((db.H[k*8+q]^f.h[q])>>>0);let cr=0;for(let q=0;q<36;q++)cr+=db.C[k*36+q]*f.col[q];cr/=36;out.push([hm/256+.35*(1-cr)/2,k])}
+  out.sort((a,b)=>a[0]-b[0]);const seen=new Set(),res=[];for(const [d,k] of out){const id=db.ids[k],c=BY[id];const key=c?full(c):id;if(seen.has(key))continue;seen.add(key);res.push({id,d});if(res.length>=4)break}return res}
+async function openScan(){if(SCN)return;const el=document.createElement('div');el.id='scan';
+  el.innerHTML=`<video playsinline muted autoplay></video><div class="sgd"><i></i></div><div class="stop"><b>Scanner une carte</b><small>Place la carte bien à plat dans le cadre</small></div><button class="x sclose" data-a="scanclose" aria-label="Fermer">×</button><div class="scand"></div>`;
+  document.body.append(el);SCN={el,v:el.querySelector('video'),last:null,hits:0};
+  const db=await scanDB();if(!SCN)return;if(!db){toast('Empreintes des cartes indisponibles pour le moment');return closeScan()}
+  try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960}},audio:false});if(!SCN){st.getTracks().forEach(t=>t.stop());return}SCN.st=st;SCN.v.srcObject=st;await SCN.v.play().catch(()=>{})}
+  catch(e){toast("Caméra indisponible : autorise l'accès à la caméra (ou installe la dernière version de l'appli)");return closeScan()}
+  SCN.tm=setInterval(()=>{if(!SCN||sheetId||document.hidden)return;const f=scanFrame();if(!f)return;const r=scanMatch(f,db);
+    const box=SCN.el.querySelector('.scand');box.innerHTML=r.map((x,i)=>{const c=BY[x.id],u=unit(x.id,0);return `<button class="scc${i===0&&x.d<.26?' good':''}" data-a="card" data-id="${esc(x.id)}"><span class="tile">${face(c)}${pic(c)}</span><span class="scn">${esc(c.name)}</span><span class="scp num">${u[1]?E(u[0]):'—'}</span></button>`}).join('');
+    const b=r[0];if(b&&b.d<.22){if(SCN.last===b.id)SCN.hits++;else{SCN.last=b.id;SCN.hits=1}if(SCN.hits>=2){SCN.hits=0;try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}openCard(b.id)}}else SCN.hits=0},450)}
+function closeScan(){if(!SCN)return;clearInterval(SCN.tm);try{SCN.st&&SCN.st.getTracks().forEach(t=>t.stop())}catch(e){}SCN.el.remove();SCN=null}
 /* ---------- fiche carte ---------- */
 const SYM={E:['↻','Exerter'],I:['⬡','Encre'],L:['◆','Lore'],S:['⚔','Force'],W:['⛨','Volonté'],C:['¤','Coût']};
 const SYMSVG={"E": "<path d=\"M12 4a8 8 0 1 1-7.4 5\" /><path d=\"M4 4v5h5\"/>", "I": "<path d=\"M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z\"/>", "L": "<path d=\"M12 3l6 9-6 9-6-9z\"/>", "S": "<path d=\"M5 19l9-9M14 4h6v6l-8 8-3-3z\"/><path d=\"M4 16l4 4\"/>", "W": "<path d=\"M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z\"/>", "C": "<circle cx=\"12\" cy=\"12\" r=\"7\"/>"};const SYMU={'⟳':'E','⬡':'I','◊':'L','¤':'S','⛉':'W'};
@@ -1742,6 +1801,9 @@ document.addEventListener('click',e=>{
   else if(a==='loren'){loreSt().n=+b.dataset.v;save('cfg');closeSheet();render()}
   else if(a==='lorereset'){const L=loreSt();L.v=[0,0,0,0];if(L.mode==='tour'){loreNewMatch(L)}save('cfg');closeSheet();render();toast(L.mode==='tour'?'Nouveau match : scores, victoires et chrono remis à zéro':'Scores remis à zéro')}
   else if(a==='lmenu')loreMenu();
+  else if(a==='scan')openScan();
+  else if(a==='scanclose')closeScan();
+  else if(a==='notifon')notifOn(true);
   else if(a==='lgw'){const L=loreSt(),i=L.pend;if(i==null)return;L.w[i]=(L.w[i]||0)+1;L.pend=null;if(L.w[i]>=boNeed(L))loreFinish(L,'Victoire de '+pName(i)+' !');else if(L.ph==='extra')loreResolve(L);else{L.v=[0,0,0,0];save('cfg');toast('Partie suivante')}render()}
   else if(a==='lgcancel'){const L=loreSt();if(L.pend!=null){L.v[L.pend]=19;L.pend=null;save('cfg')}render()}
   else if(a==='lxturn'){const L=loreSt();L.xt++;if(L.xt>=5)loreResolve(L);else save('cfg');try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}render()}
@@ -1789,6 +1851,7 @@ document.addEventListener('change',e=>{
   if(t.dataset.sf){SF[t.dataset.sf]=t.value;render();return}
   if(t.dataset.rg){render();return}
   if(t.dataset.sb){SF[t.dataset.sb]=t.checked;render();return}
+  if(t.dataset.notif){notifOn(t.checked);return}
   if(t.dataset.sky){ST.cfg.sky=t.checked;save('cfg');window.__sky&&window.__sky();return}
   if(t.dataset.f&&t.dataset.k&&t.dataset.k!=='q'){F[t.dataset.f][t.dataset.k]=t.value;render()}
   else if(t.id==='csvf'&&t.files[0])t.files[0].text().then(x=>importColl(x,$('#repl').checked));
@@ -1819,7 +1882,7 @@ async function remoteData(force){
     if(!j||!Array.isArray(j.cards))return;const fresh=String(j.built||'')>DBUILT;if(!fresh&&!force)return;
     if(fresh){await idb.set('rcards',j);DBUILT=String(j.built||'');mergeLJ(j,true)}
     try{const p=await fetch(b+'prices.json?_='+Date.now(),{cache:'no-store'});if(p.ok){const pj=await p.json();if(pj&&pj.p){PRICES=pj;await idb.set('rprices',pj);for(const c of CARDS){const v=c.cmid&&pj.p[c.cmid];if(v){c.cm30=v[0]??v[2]??null;c.cm30f=v[1]??v[3]??null;c.cmt=v[2]??null;if(v.length>4){c.cml=v[4]??null;c.cmlf=v[5]??null}}}}}}catch(e){}
-    await idb.set('cards',CARDS);moversCache=null;render();
+    await idb.set('cards',CARDS);moversCache=null;render();try{notifCheck();syncWish()}catch(e){}
   }catch(e){}
 }
 async function otaBoot(){

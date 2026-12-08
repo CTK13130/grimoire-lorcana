@@ -4,6 +4,15 @@
   "webDir": "www",
   "android": { "allowMixedContent": false },
   "plugins": {
-    "CapacitorHttp": { "enabled": true }
+    "CapacitorHttp": { "enabled": true },
+    "BackgroundRunner": {
+      "label": "fr.ctk.grimoire.prix",
+      "src": "runners/prix.js",
+      "event": "verifierPrix",
+      "repeat": true,
+      "interval": 240,
+      "autoStart": true
+    },
+    "LocalNotifications": { "iconColor": "#E8C071" }
   }
 }
