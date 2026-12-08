@@ -402,7 +402,7 @@ jobs:
               for r in rows:
                   i = r.get("idProduct")
                   if i in cmids:
-                      p[str(i)] = [v(r.get("avg30")), v(r.get("avg30-foil")), v(r.get("trend")), v(r.get("trend-foil"))]
+                      p[str(i)] = [v(r.get("avg30")), v(r.get("avg30-foil")), v(r.get("trend")), v(r.get("trend-foil")), v(r.get("low")), v(r.get("low-foil"))]
               with open(OUT + "/data/prices.json", "w") as f:
                   json.dump({"game": g, "date": pg.get("createdAt"), "p": p}, f, separators=(",", ":"))
               print("Cotes Cardmarket : jeu", g, "-", len(p), "cartes")

@@ -49,6 +49,7 @@ main{max-width:900px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-i
 .hero{background:var(--pan);border:1px solid var(--line);border-radius:18px;padding:20px;position:relative;overflow:hidden}
 .hero{text-align:center}.hero .kpis{text-align:left}
 .hero::after{content:none;display:none}
+.wavg{display:block;font-size:11px;opacity:.75}.wfr{display:inline-block;margin-top:6px;font-size:13px;color:var(--gold);text-decoration:none;padding:5px 10px;border:1px solid var(--line);border-radius:99px}
 .mlist{display:flex;flex-direction:column;gap:8px}
 .mi{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;align-items:start;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:10px}
 .mth{width:56px}
@@ -621,7 +622,7 @@ async function syncLJ(force){
   setSt('');
 }
 let PRICES=null;
-function applyPrices(){if(!PRICES||!PRICES.p)return;for(const c of CARDS){const p=c.cmid&&PRICES.p[c.cmid];if(!p)continue;if(c.cm30==null)c.cm30=p[0]??p[2]??null;if(c.cm30f==null)c.cm30f=p[1]??p[3]??null;if(c.cmt==null)c.cmt=p[2]??null}}
+function applyPrices(){if(!PRICES||!PRICES.p)return;for(const c of CARDS){const p=c.cmid&&PRICES.p[c.cmid];if(!p)continue;if(c.cm30==null)c.cm30=p[0]??p[2]??null;if(c.cm30f==null)c.cm30f=p[1]??p[3]??null;if(c.cmt==null)c.cmt=p[2]??null;if(p.length>4){if(c.cml==null)c.cml=p[4]??null;if(c.cmlf==null)c.cmlf=p[5]??null}}}
 async function syncCM(){
   const ids=new Set(CARDS.filter(c=>c.cmid).map(c=>+c.cmid));if(!ids.size)return;
   const tryIds=ST.cfg.cmGame?[ST.cfg.cmGame]:CMIDS;
@@ -631,7 +632,7 @@ async function syncCM(){
       if(hit<20)continue;
       const by={};for(const p of pg)by[p.idProduct]=p;
       const v=x=>x==null||x===''||+x<=0?null:+x;
-      for(const c of CARDS){const p=c.cmid&&by[c.cmid];if(!p)continue;c.cm30=v(p.avg30)??v(p.trend);c.cm30f=v(p['avg30-foil'])??v(p['trend-foil']);c.cmt=v(p.trend);c.cml=v(p.low)}
+      for(const c of CARDS){const p=c.cmid&&by[c.cmid];if(!p)continue;c.cm30=v(p.avg30)??v(p.trend);c.cm30f=v(p['avg30-foil'])??v(p['trend-foil']);c.cmt=v(p.trend);c.cml=v(p.low);c.cmlf=v(p['low-foil'])}
       if(ST.cfg.cmGame!==g){ST.cfg.cmGame=g;save('cfg')}
       ST.cfg.lastCM=Date.now();save('cfg');return true;
     }catch(e){}
@@ -1186,22 +1187,23 @@ function wSet(id,o){ST.wish=ST.wish||{};ST.wish[id]={...wObj(id),...o};save('wis
 function vMkt(){
   const seg=`<div class="seg2 wide" style="margin-bottom:14px"><button class="${MK.tab==='wish'?'on':''}" data-a="mktab" data-v="wish">Liste de souhaits</button><button class="${MK.tab==='coll'?'on':''}" data-a="mktab" data-v="coll">Cotes de ma collection</button></div>`;
   return `<h2 class="ptitle">Souhaits</h2>${seg}${MK.tab==='coll'?vMktColl():vWish()}`}
+function cmFr(c,f,t){const b=c.cm.replace(/cardmarket\.com\/(?:[a-z]{2}\/)?Lorcana\//,'cardmarket.com/fr/Lorcana/').split('?')[0];return b+'?language=2&sellerCountry=12'+(f?'&isFoil=Y':'')}
 function vWish(){
   const ids=Object.keys(ST.wish||{}).filter(id=>BY[id]);
   if(!ids.length)return `<div class="card empty"><h2>Aucune carte souhaitée</h2><p>Dans la fiche d'une carte, touche « ♡ Liste de souhaits ». Tu pourras ensuite fixer le prix que tu veux mettre : la carte passe au vert quand la cote Cardmarket descend à ton prix.</p><div class="btns"><button class="btn pri" data-a="go" data-v="search">Chercher des cartes</button></div></div>`;
-  const it=ids.map(id=>{const c=BY[id],w=wObj(id),v=fvOf(c),f=v==='foil'?1:v==='normal'?0:(w.f?1:0),u=unit(id,f),p=u[1]?u[0]:null,t=w.t>0?+w.t:null;
-    const st=p==null?'np':t==null?'nt':p<=t?'ok':'ko';return {id,c,f,p,t,st,v}});
+  const it=ids.map(id=>{const c=BY[id],w=wObj(id),v=fvOf(c),f=v==='foil'?1:v==='normal'?0:(w.f?1:0),u=unit(id,f),lo=(()=>{const a=f?c.cmlf:c.cml,b=f?c.cml:c.cmlf;return a!=null?a:(v!=='both'&&b!=null?b:null)})(),p=lo!=null?lo:(u[1]?u[0]:null),avg=u[1]?u[0]:null,t=w.t>0?+w.t:null;
+    const st=p==null?'np':t==null?'nt':p<=t?'ok':'ko';return {id,c,f,p,t,st,v,lo,avg}});
   const ord={ok:0,ko:1,nt:2,np:3};it.sort((a,b)=>ord[a.st]-ord[b.st]||(a.p!=null&&a.t!=null&&b.p!=null&&b.t!=null?(a.p-a.t)-(b.p-b.t):0)||full(a.c).localeCompare(full(b.c)));
   const nOk=it.filter(x=>x.st==='ok').length,nT=it.filter(x=>x.t!=null).length,tot=it.reduce((s,x)=>s+(x.p||0),0);
   const rows=it.map(x=>{const lab=x.st==='ok'?`✓ Au prix · ${E(x.t-x.p)} sous ton prix`:x.st==='ko'?`✗ Encore ${E(x.p-x.t)} au-dessus`:x.st==='nt'?'Fixe ton prix':'Pas encore de cote';
     return `<div class="wi ${x.st}"><button class="tile wth" data-a="card" data-id="${esc(x.id)}" aria-label="${esc(full(x.c))}">${face(x.c)}${pic(x.c)}</button>
     <div class="wb"><button class="nm" data-a="card" data-id="${esc(x.id)}">${esc(full(x.c))}</button><div class="sub">${esc(x.c.set+'-'+x.c.num)} · ${rIcon(x.c.rar)}${esc(RAR[x.c.rar]||'')}</div>
       ${x.v==='both'?`<div class="wv"><button class="${x.f?'':'on'}" data-a="wf" data-id="${esc(x.id)}" data-v="0">Normale</button><button class="${x.f?'on':''} wvf" data-a="wf" data-id="${esc(x.id)}" data-v="1">${FOIL} Brillante</button></div>`:`<div class="sub">${x.v==='foil'?FOIL+' Brillante uniquement':'Normale uniquement'}</div>`}
-      <div class="wp"><div><small>Cote</small><b class="num">${x.p!=null?E(x.p):'—'}</b></div><label><small>Mon prix</small><span class="wtin"><input class="in num" type="number" inputmode="decimal" min="0" step="0.5" placeholder="—" value="${x.t!=null?x.t:''}" data-wt="${esc(x.id)}" aria-label="Prix que je veux payer"><i>€</i></span></label></div>
-      <div class="wst">${lab}</div></div>
+      <div class="wp"><div><small>${x.lo!=null?'Moins cher':'Cote'}</small><b class="num">${x.p!=null?E(x.p):'—'}</b>${x.lo!=null&&x.avg!=null?`<small class="wavg">moy. 30 j ${E(x.avg)}</small>`:''}</div><label><small>Mon prix</small><span class="wtin"><input class="in num" type="number" inputmode="decimal" min="0" step="0.5" placeholder="—" value="${x.t!=null?x.t:''}" data-wt="${esc(x.id)}" aria-label="Prix que je veux payer"><i>€</i></span></label></div>
+      <div class="wst">${lab}</div>${x.c.cm?`<a class="wfr" href="${esc(cmFr(x.c,x.f,x.t))}" target="_blank" rel="noopener">🇫🇷 Offres en français · vendeurs FR</a>`:''}</div>
     <button class="wx" data-a="wdel" data-id="${esc(x.id)}" aria-label="Retirer de la liste">×</button></div>`}).join('');
   return `<div class="wsum"><div><b class="num">${nOk}</b><small>au bon prix</small></div><div><b class="num">${it.length}</b><small>souhaitées</small></div><div><b class="num">${E(tot)}</b><small>au prix actuel</small></div></div>
-  ${nT<it.length?`<p class="mut pdesc" style="font-size:13px">Entre le prix que tu veux payer : la carte passe en vert dès que sa cote Cardmarket y est.</p>`:''}
+  ${nT<it.length?`<p class="mut pdesc" style="font-size:13px">Entre le prix que tu veux payer : la carte passe en vert dès que l'offre la moins chère sur Cardmarket est à ton prix ou en dessous.</p>`:''}
   <div class="wl">${rows}</div>`}
 function hDelta(id){const h=HIST[id]||[];if(h.length<2)return {n:null,f:null,since:null};const a=h[h.length-2],b=h[h.length-1];
   return {n:a[1]!=null&&b[1]!=null?b[1]-a[1]:null,f:a[2]!=null&&b[2]!=null?b[2]-a[2]:null,pn:a[1],pf:a[2],since:a[0]}}
@@ -1443,7 +1445,7 @@ async function remoteData(force){
     ST.cfg.lastRD=Date.now();save('cfg');
     if(!j||!Array.isArray(j.cards)||String(j.built||'')<=DBUILT)return;
     await idb.set('rcards',j);DBUILT=String(j.built||'');mergeLJ(j,true);
-    try{const p=await fetch(b+'prices.json?_='+Date.now(),{cache:'no-store'});if(p.ok){const pj=await p.json();if(pj&&pj.p){PRICES=pj;await idb.set('rprices',pj);for(const c of CARDS){const v=c.cmid&&pj.p[c.cmid];if(v){c.cm30=v[0]??v[2]??null;c.cm30f=v[1]??v[3]??null;c.cmt=v[2]??null}}}}}catch(e){}
+    try{const p=await fetch(b+'prices.json?_='+Date.now(),{cache:'no-store'});if(p.ok){const pj=await p.json();if(pj&&pj.p){PRICES=pj;await idb.set('rprices',pj);for(const c of CARDS){const v=c.cmid&&pj.p[c.cmid];if(v){c.cm30=v[0]??v[2]??null;c.cm30f=v[1]??v[3]??null;c.cmt=v[2]??null;if(v.length>4){c.cml=v[4]??null;c.cmlf=v[5]??null}}}}}}catch(e){}
     await idb.set('cards',CARDS);moversCache=null;render();
   }catch(e){}
 }
