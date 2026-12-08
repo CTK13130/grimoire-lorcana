@@ -540,7 +540,7 @@ body{font-feature-settings:"lnum" 1;letter-spacing:.005em}
 .cval{display:block;text-align:center;margin-top:6px}
 .chapl .chapt .prog{margin-top:6px}
 .ifil{display:grid;gap:10px;justify-items:center;background:var(--pan);border:1px solid var(--line);border-radius:18px;padding:14px 10px;margin:0 0 12px}
-.irow{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}.irow.dfil{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px;margin:8px 0}.dfil .ib{width:auto;height:42px;padding:5px}
+.irow{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}.irow.dfil{--s:min(42px,calc((100vw - 32px - 48px)/9));display:flex;flex-wrap:nowrap;justify-content:space-between;gap:0;margin:10px 0}.dfil .ib{width:var(--s);height:var(--s);flex:none;border-radius:50%;padding:0;overflow:hidden}.dfil .ib img{width:68%;height:68%;margin:0}.dfil .ib:not(.on) img{opacity:.6}.dfil .ib .ccost{width:78%;height:78%;font-size:calc(var(--s)*.36);margin:0}.dfil .ib:not(.on) .ccost{opacity:.55;filter:grayscale(1)}.dfil .ib.on{transform:none}
 .ib{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;border:1px solid var(--line);background:color-mix(in srgb,var(--ink) 5%,transparent);padding:6px;transition:transform .15s,background .2s,border-color .2s}
 .ib img{width:100%;height:100%;object-fit:contain;opacity:.42;filter:grayscale(1);transition:opacity .2s,filter .2s}
 .ib.on{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 16%,transparent);transform:translateY(-1px)}
@@ -1172,9 +1172,9 @@ function poolFor2(d){
 function chips(){
   const ch=(k,v,t)=>`<button class="chip${DV[k]===v?' on':''}" data-a="chip" data-k="${k}" data-v="${v}">${t}</button>`;
   return `<input class="in" type="search" placeholder="Nom, classe, effet…" value="${esc(DV.q)}" data-dq="1" aria-label="Rechercher une carte">
-  <div class="irow dfil" style="--n:6">${Object.keys(INKS).map(k=>`<button class="ib ink${DV.inks.includes(k)?' on':''}" data-a="dink" data-v="${k}" aria-pressed="${DV.inks.includes(k)}" aria-label="${esc(INKS[k][0])}">${iIcon(k,'')}</button>`).join('')}</div>
-  <div class="irow dfil" style="--n:8">${['common','uncommon','rare','superrare','legendary','epic','enchanted','iconic'].map(k=>`<button class="ib${DV.rars.includes(k)?' on':''}" data-a="drar" data-v="${k}" aria-pressed="${DV.rars.includes(k)}" aria-label="${esc(RAR[k])}">${RIMG[k]?`<img src="${RIMG[k]}" alt="">`:esc(RAR[k][0])}</button>`).join('')}</div>
-  <div class="chips">${['1','2','3','4','5','6','7','8','9'].map(v=>ch('cost',v,`<span class="ccost">${v==='9'?'9+':v}</span>`)).join('')}</div>
+  <div class="irow dfil">${Object.keys(INKS).map(k=>`<button class="ib ink${DV.inks.includes(k)?' on':''}" data-a="dink" data-v="${k}" aria-pressed="${DV.inks.includes(k)}" aria-label="${esc(INKS[k][0])}">${iIcon(k,'')}</button>`).join('')}</div>
+  <div class="irow dfil">${['common','uncommon','rare','superrare','legendary','epic','enchanted','iconic'].map(k=>`<button class="ib${DV.rars.includes(k)?' on':''}" data-a="drar" data-v="${k}" aria-pressed="${DV.rars.includes(k)}" aria-label="${esc(RAR[k])}">${RIMG[k]?`<img src="${RIMG[k]}" alt="">`:esc(RAR[k][0])}</button>`).join('')}</div>
+  <div class="irow dfil">${['1','2','3','4','5','6','7','8','9'].map(v=>`<button class="ib${DV.cost===v?' on':''}" data-a="chip" data-k="cost" data-v="${v}" aria-pressed="${DV.cost===v}" aria-label="Coût ${v==='9'?'9 et plus':v}"><span class="ccost">${v==='9'?'9+':v}</span></button>`).join('')}</div>
   <div class="chips">${[['Personnage','Personnages'],['Action','Actions'],['Chanson','Chansons'],['Objet','Objets'],['Lieu','Lieux']].map(([v,t])=>ch('type',v,t)).join('')}${ch('iw','1','Encrable')}${ch('own','1','Mes cartes')}</div>`;
 }
 function addBody(d){
