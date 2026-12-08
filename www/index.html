@@ -1599,7 +1599,7 @@ const LDIA='<img class="ldimg" alt="" aria-hidden="true" src="data:image/png;bas
 const LCOR='<svg viewBox="0 0 100 100"><path d="M4 96V30c0-14 12-26 26-26h66"/><path d="M12 96V34c0-12 10-22 22-22h62"/><path d="M4 60l8-6M40 4l-6 8"/></svg>';
 const LDIV='<svg viewBox="0 0 400 24" preserveAspectRatio="none"><path d="M0 12h160M240 12h160"/><path d="M150 12l30-6 14 6-14 6zM250 12l-30-6-14 6 14 6z"/><circle cx="200" cy="12" r="5"/></svg>';
 const LSVG='<svg viewBox="0 0 24 24"><path d="M12 1.6C11.2 7 8.6 11 4.6 13.6c3.6 1.6 6.1 4.6 7.4 8.8 1.3-4.2 3.8-7.2 7.4-8.8C15.4 11 12.8 7 12 1.6z"/><path d="M12 8.6 8.2 13.4 12 18.2l3.8-4.8z"/></svg>';
-function loreSt(){const c=ST.cfg;if(!c.lore||!Array.isArray(c.lore.v))c.lore={n:2,v:[0,0,0,0]};const L=c.lore;if(!L.mode)L.mode='free';if(!L.dur)L.dur=50*60;if(L.left==null)L.left=L.dur;if(L.run==null)L.run=false;L.bg='art';return L}
+function loreSt(){try{const _l=ST.cfg.lore;if(_l&&_l.v)_l.v=_l.v.map(x=>Math.min(20,x||0))}catch(e){}const c=ST.cfg;if(!c.lore||!Array.isArray(c.lore.v))c.lore={n:2,v:[0,0,0,0]};const L=c.lore;if(!L.mode)L.mode='free';if(!L.dur)L.dur=50*60;if(L.left==null)L.left=L.dur;if(L.run==null)L.run=false;L.bg='art';return L}
 function tLeft(L){return Math.max(0,L.run?L.left-(Date.now()-L.ts)/1000:L.left)}
 const fmtT=x=>{x=Math.ceil(x);return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')};
 function vLore(){const L=loreSt(),tour=L.mode==='tour',n=tour?2:L.n;
@@ -1614,7 +1614,7 @@ function vLore(){const L=loreSt(),tour=L.mode==='tour',n=tour?2:L.n;
   ${tour?`<div class="ltim${t<=300&&t>0?' low':''}${t<=0?' over':''}" data-a="ltimer" role="button" aria-label="${L.run?'Mettre le chrono en pause':'Démarrer le chrono'}"><span class="ltm r">${fmtT(t)}</span><span class="ltm">${fmtT(t)}</span><span class="lbtn" aria-hidden="true">${L.run?'<svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>':'<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>'}</span></div>`:''}
   <div class="ltop"><button class="lbtn" data-a="lorereset" aria-label="${tour?'Remettre les scores et le chrono à zéro':'Remettre les scores à zéro'}"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.6"/><path d="M4 3.5v5.1h5.1"/></svg></button></div>
   <button class="lmenu" data-a="lmenu"><svg viewBox="0 0 22 10"><path d="M2 8l9-6 9 6"/></svg>Menu</button></div>`}
-function loreTap(i,d){const L=loreSt();L.v[i]=Math.max(0,Math.min(99,(L.v[i]||0)+d));save('cfg');try{navigator.vibrate&&navigator.vibrate(d>0?12:6)}catch(e){}
+function loreTap(i,d){const L=loreSt();if(d>0&&(L.v[i]||0)>=20)return;L.v[i]=Math.max(0,Math.min(20,(L.v[i]||0)+d));save('cfg');try{navigator.vibrate&&navigator.vibrate(d>0?12:6)}catch(e){}
   const z=document.querySelector(`.lz[data-lz="${i}"]`);if(!z)return render();const zn=z.querySelector('.lzn');zn.textContent=L.v[i];zn.classList.toggle('two',L.v[i]>9);z.classList.toggle('win',L.v[i]>=20);
   z.classList.remove('fu','fd');void z.offsetWidth;z.classList.add(d>0?'fu':'fd');if(d>0&&L.v[i]===20)try{navigator.vibrate&&navigator.vibrate([40,60,40])}catch(e){}}
 function loreMenu(){const L=loreSt(),tour=L.mode==='tour';
