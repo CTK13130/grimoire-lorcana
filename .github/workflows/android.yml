@@ -44,7 +44,7 @@ jobs:
         run: |
           python3 -m pip install --quiet pillow
           python3 - <<'PY'
-          import json, os, io, sys, unicodedata, urllib.request, concurrent.futures as cf
+          import json, os, io, sys, unicodedata, urllib.request, urllib.parse, concurrent.futures as cf
           from PIL import Image
 
           UA = {"User-Agent": "GrimoireLorcana-build/1.0 (appli perso)"}
@@ -106,6 +106,49 @@ jobs:
 
           os.makedirs(OUT + "/data", exist_ok=True)
           os.makedirs(OUT + "/img", exist_ok=True)
+          # Promos qui existent en normale ET en foil sous le même numéro (vérifié sur TCGplayer via Lorcast)
+          try:
+              lsets = json.loads(get("https://api.lorcast.com/v0/sets"))
+              lsets = lsets.get("results", lsets) if isinstance(lsets, dict) else lsets
+              both_tcg = set()
+              for s in lsets:
+                  code = str(s.get("code"))
+                  if code.isdigit():
+                      continue
+                  try:
+                      lc = json.loads(get("https://api.lorcast.com/v0/sets/" + urllib.parse.quote(code) + "/cards", 60))
+                  except Exception:
+                      continue
+                  lc = lc.get("results", lc) if isinstance(lc, dict) else lc
+                  for x in lc:
+                      pr = x.get("prices") or {}
+                      if pr.get("usd") and pr.get("usd_foil") and x.get("tcgplayer_id"):
+                          both_tcg.add(int(x["tcgplayer_id"]))
+              def finish(c):
+                  f = c.get("foilTypes") or []
+                  return "n" if f == ["None"] else ("f" if f and "None" not in f else "b")
+              groups = {}
+              for c in cards:
+                  g2 = str(c.get("promoGrouping") or c.get("setCode"))
+                  groups.setdefault((g2, c.get("name"), c.get("version")), []).append(c)
+              nd = 0
+              for c in cards:
+                  k2 = key(c)
+                  if k2.split("-")[0].isdigit():
+                      continue
+                  tid = (c.get("externalLinks") or {}).get("tcgPlayerId")
+                  if not tid or int(tid) not in both_tcg:
+                      continue
+                  sib = groups.get((str(c.get("promoGrouping") or c.get("setCode")), c.get("name"), c.get("version")), [])
+                  if len({finish(x) for x in sib}) > 1:
+                      continue
+                  c["dual"] = True
+                  nd += 1
+                  print("Promo en normale et foil :", k2, c.get("name"), "-", c.get("version"))
+              print(nd, "promos en deux finitions")
+          except Exception as e:
+              print("Lorcast injoignable, finitions des promos non vérifiées :", e)
+
           frk = {key(c): c for c in fr.get("cards", []) if c.get("setCode") is not None and c.get("number") is not None}
           alias = {}
           for c in en.get("cards", []):
