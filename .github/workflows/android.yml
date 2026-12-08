@@ -89,7 +89,10 @@ jobs:
                   seen.add(k)
                   if c.get("id") is not None:
                       ids.add(c.get("id"))
-                  cards.append(compact(c))
+                  cc = compact(c)
+                  if lang == "en":
+                      cc["lang"] = "en"
+                  cards.append(cc)
                   im = (c.get("images") or {})
                   url = im.get("full") or im.get("thumbnail")
                   if url and url.startswith("https://"):
@@ -103,8 +106,17 @@ jobs:
 
           os.makedirs(OUT + "/data", exist_ok=True)
           os.makedirs(OUT + "/img", exist_ok=True)
+          frk = {key(c): c for c in fr.get("cards", []) if c.get("setCode") is not None and c.get("number") is not None}
+          alias = {}
+          for c in en.get("cards", []):
+              if c.get("setCode") is None or c.get("number") is None:
+                  continue
+              f2 = frk.get(key(c))
+              if f2 and f2.get("name") and c.get("name") and f2["name"] != c["name"]:
+                  alias.setdefault(c["name"], f2["name"])
           with open(OUT + "/data/cards.json", "w", encoding="utf-8") as f:
-              json.dump({"sets": sets, "cards": cards}, f, ensure_ascii=False, separators=(",", ":"))
+              json.dump({"sets": sets, "cards": cards, "alias": alias}, f, ensure_ascii=False, separators=(",", ":"))
+          print(len(alias), "noms anglais reliés à leur nom français")
           print(len(cards), "cartes ->", OUT + "/data/cards.json")
 
           def fetch(job):

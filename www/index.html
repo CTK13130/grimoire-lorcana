@@ -479,7 +479,7 @@ const full=c=>c.name+(c.ver?' - '+c.ver:'');
 const inkOf=c=>(c.inks&&c.inks.length?c.inks:(c.ink?[c.ink]:[]));
 const dotBg=c=>{const k=inkOf(c).map(i=>(INKS[i]||[0,'var(--steel)'])[1]);return k.length>1?`linear-gradient(90deg,${k[0]} 50%,${k[1]} 50%)`:(k[0]||'var(--steel)')};
 
-let CARDS=[],BY={},SETS=[],HIST={},NAMEIDX={},EO={};
+let CARDS=[],BY={},SETS=[],HIST={},NAMEIDX={},EO={},ALIAS={};
 let ST={coll:{},decks:{},prices:{},cfg:structuredClone(DEF),meta:[],wish:{}};
 let view='home',deckId=null,online=null,cloud='off',status='',sheetId=null,moversCache=null;
 const F={coll:{q:'',ink:'',set:'',rar:'',own:'',sort:'set',lim:240,grid:1},mkt:{q:'',ink:'',set:'',rar:'',own:'1',sort:'val',lim:80},deck:{q:'',ink:'',set:'',rar:'',own:'',sort:'cost',lim:30,cost:'',core:'1'}};
@@ -534,7 +534,7 @@ function mergeCards(list){
 function fromLJ(c){
   const set0=String(c.setCode||''),pg=c.promoGrouping?String(c.promoGrouping):'',sp=!pg&&/special/.test(String(c.rarity||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''))&&/^\d+$/.test(set0),set=pg||set0,num=String(c.number??'');
   const col=String(c.color||'').split('-').map(normInk).filter(Boolean),im=c.images?(c.images.full||c.images.thumbnail||''):'',ex=c.externalLinks||{},co=c.allowedInFormats&&c.allowedInFormats.Core;
-  return {id:(sp?'S'+set:set)+'-'+num,set:sp?'S'+set:set,num,...(pg?{ch:set0}:{}),name:c.name||'',ver:c.version||'',inks:col,ink:col[0]||'',cost:c.cost??null,iw:!!c.inkwell,rar:normRar(c.rarity),type:(TYFR[c.type]||c.type||'')+((c.subtypes||[]).some(x=>/^(song|chanson)$/i.test(x))?' · Chanson':''),cls:(c.subtypes||[]).filter(x=>!/^(song|chanson)$/i.test(x)).join(' · '),str:c.strength??null,wil:c.willpower??null,lore:c.lore??null,txtfr:c.fullText||'',kw:Array.isArray(c.keywordAbilities)?c.keywordAbilities:[],move:c.moveCost??null,fv:(()=>{const f=c.foilTypes;if(!Array.isArray(f)||!f.length)return undefined;const n=f.some(x=>/^none$/i.test(x)),y=f.some(x=>!/^none$/i.test(x));return n&&y?'both':y?'foil':n?'normal':undefined})(),img:/^https:\/\//.test(im)?im:'',th:/^https:\/\//.test((c.images||{}).thumbnail||'')?c.images.thumbnail:'',cm:/^https:\/\//.test(ex.cardmarketUrl||'')?ex.cardmarketUrl:'',cmid:ex.cardmarketId||null,tcgu:/^https:\/\//.test(ex.tcgPlayerUrl||'')?ex.tcgPlayerUrl:'',core:co?(co.allowed!==false&&!co.bannedSince):undefined,banned:!!(co&&co.bannedSince),fr:true,lj:true,eo:false};
+  return {id:(sp?'S'+set:set)+'-'+num,set:sp?'S'+set:set,num,...(pg?{ch:set0}:{}),name:c.name||'',ver:c.version||'',inks:col,ink:col[0]||'',cost:c.cost??null,iw:!!c.inkwell,rar:normRar(c.rarity),type:(TYFR[c.type]||c.type||'')+((c.subtypes||[]).some(x=>/^(song|chanson)$/i.test(x))?' · Chanson':''),cls:(c.subtypes||[]).filter(x=>!/^(song|chanson)$/i.test(x)).join(' · '),str:c.strength??null,wil:c.willpower??null,lore:c.lore??null,txtfr:c.fullText||'',kw:Array.isArray(c.keywordAbilities)?c.keywordAbilities:[],move:c.moveCost??null,fv:(()=>{const f=c.foilTypes;if(!Array.isArray(f)||!f.length)return undefined;const n=f.some(x=>/^none$/i.test(x)),y=f.some(x=>!/^none$/i.test(x));return n&&y?'both':y?'foil':n?'normal':undefined})(),img:/^https:\/\//.test(im)?im:'',th:/^https:\/\//.test((c.images||{}).thumbnail||'')?c.images.thumbnail:'',cm:/^https:\/\//.test(ex.cardmarketUrl||'')?ex.cardmarketUrl:'',cmid:ex.cardmarketId||null,tcgu:/^https:\/\//.test(ex.tcgPlayerUrl||'')?ex.tcgPlayerUrl:'',core:co?(co.allowed!==false&&!co.bannedSince):undefined,banned:!!(co&&co.bannedSince),fr:true,lj:true,eo:false,...(c.lang==='en'?{eo:true,fr:false,txt:c.fullText||'',txtfr:''}:{})};
 }
 function dedupeQ(){
   const m={};for(const c of CARDS)m[c.id]=c;let ch=false;
@@ -548,9 +548,11 @@ const nrm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036
 function sameCard(o,c){if(o.cmid&&c.cmid)return String(o.cmid)===String(c.cmid);const a=nrm(c.name),b=[nrm(o.name),nrm(o.en&&String(o.en).split(' - ')[0])];return !!a&&b.includes(a)}
 function mergeLJ(j,prune){
   const arr=Array.isArray(j)?j:(j&&j.cards)||[];if(!arr.length)return 0;
+  if(j&&j.alias&&typeof j.alias==='object'){ALIAS={...ALIAS,...j.alias};try{idb.set('alias',ALIAS)}catch(e){}}
   const m={};for(const c of CARDS)m[c.id]=c;let n=0;const seen=new Set();
   for(const r of arr){if(!r||r.setCode==null||r.number==null)continue;const c=fromLJ(r);const o=m[c.id];seen.add(c.id);
     const nn=Object.fromEntries(Object.entries(c).filter(([k,v])=>v!==''&&v!==undefined&&v!==null));
+    if(c.eo&&o&&!o.eo&&o.name){delete nn.name;delete nn.ver;delete nn.txtfr;delete nn.txt;nn.eo=false;nn.fr=true}
     if(o&&sameCard(o,c)){const pc=String(o.cmid||'')===String(c.cmid||'');m[c.id]={...o,...nn,usd:o.usd??null,usdf:o.usdf??null,cm30:pc?o.cm30??null:null,cm30f:pc?o.cm30f??null:null,cmt:pc?o.cmt??null:null,txt:o.txt||'',stub:false}}
     else m[c.id]={...c,txt:'',usd:null,usdf:null,cm30:null,cm30f:null,cmt:null};n++}
   if(prune&&seen.size>1000){const keep=id=>owned(id)||(ST.wish&&ST.wish[id])||Object.values(ST.decks||{}).some(d=>d.cards&&d.cards[id]);
@@ -598,6 +600,7 @@ async function syncEN(){
       else add.push([e,r,c])}
     for(const [e,r,o] of add){const enN=(r.name||'')+(r.version?' - '+r.version:'');const k=o&&o.eo?o:null;
       eo[e.id]={...e,en:enN,txt:e.txtfr||'',txtfr:'',fr:false,eo:true,alias:alias[nrm(r.name)]||'',usd:null,usdf:null,cm30:k?k.cm30??null:null,cm30f:k?k.cm30f??null:null,cmt:k?k.cmt??null:null};n++}
+    if(Object.keys(alias).length){for(const k in alias){const r=arr.find(x=>nrm(x.name)===k);if(r)ALIAS[r.name]=alias[k]}idb.set('alias',ALIAS)}
     if(Object.keys(eo).length){EO=eo;CARDS=CARDS.filter(c=>!c.eo);index();try{applyPrices()}catch(e){}await idb.set('eo',EO)}
     if(j.sets)for(const k in j.sets){if(!SETS.find(s=>s.code===k))SETS.push({code:k,name:SETFR[k]||j.sets[k].name||'Set '+k})}
     return n}catch(e){return 0}
@@ -650,7 +653,7 @@ async function importJSONFiles(files){
 
 /* ---------- prix ---------- */
 const isPromo=c=>!!c&&(!/^\d+$/.test(c.set||'')||c.rar==='special'||!!c.ch);
-const fvOf=c=>!c?'both':isPromo(c)?'both':/^(enchanted|iconic|epic)$/.test(c.rar)?'foil':c.fv||'both';
+const fvOf=c=>!c?'both':/^(enchanted|iconic|epic)$/.test(c.rar)?'foil':c.fv||'both';
 const hasV=(c,foil)=>{const v=fvOf(c);return v==='both'||(foil?v==='foil':v==='normal')};
 function unit(id,foil){const c=BY[id],v=fvOf(c);if(v!=='both'){const r=unit0(id,v==='foil'?1:0);return r[1]?r:unit0(id,v==='foil'?0:1)}const r=unit0(id,foil);if(!r[1]&&isPromo(c)){const o=unit0(id,foil?0:1);if(o[1])return o}return r}
 function unit0(id,foil){
@@ -733,7 +736,7 @@ function filtered(ctx){
     if(f.rars&&f.rars.length&&!f.rars.includes(c.rar))return false;
     if(f.inks&&f.inks.length&&!inkOf(c).some(i=>f.inks.includes(i)))return false;
     if(f.cost!==undefined&&f.cost!==''&&(f.cost==='9'?(c.cost??0)<9:c.cost!==+f.cost))return false;
-    if(q&&!(full(c)+' '+(c.en||'')+' '+(c.alias||'')+' '+c.cls+' '+c.type+' '+(c.txtfr||'')+' '+c.txt+' '+c.set+'-'+c.num).toLowerCase().includes(q))return false;
+    if(q&&!(full(c)+' '+(c.en||'')+' '+(ALIAS[c.name]||c.alias||'')+' '+c.cls+' '+c.type+' '+(c.txtfr||'')+' '+c.txt+' '+c.set+'-'+c.num).toLowerCase().includes(q))return false;
     return true});
   const rk=c=>/^\d+$/.test(c.set)?0:/^S/.test(c.set)?1:2,nb=c=>parseInt(c.num)||0;
   if(f.sort==='set'&&f.set)l.sort((a,b)=>rk(a)-rk(b)||nb(a)-nb(b));
@@ -957,7 +960,7 @@ function poolFor2(d){
     if(DV.type&&!(c.type||'').includes(DV.type))continue;
     if(DV.iw&&!c.iw)continue;
     if(DV.own&&!dOwned(c.id,c))continue;
-    if(q&&!(full(c)+' '+(c.en||'')+' '+(c.alias||'')+' '+(c.cls||'')+' '+(c.txtfr||'')+' '+(c.txt||'')).toLowerCase().includes(q))continue;
+    if(q&&!(full(c)+' '+(c.en||'')+' '+(ALIAS[c.name]||c.alias||'')+' '+(c.cls||'')+' '+(c.txtfr||'')+' '+(c.txt||'')).toLowerCase().includes(q))continue;
     const k=full(c).toLowerCase();if(seen.has(k))continue;seen.add(k);out.push(c)}
   return out.sort((a,b)=>(a.cost??99)-(b.cost??99)||full(a).localeCompare(full(b)));
 }
@@ -1076,7 +1079,7 @@ function sMatch(c){
   const rng=(v,a,b)=>{a=nOr(a);b=nOr(b);if(a==null&&b==null)return true;if(v==null)return false;return (a==null||v>=a)&&(b==null||v<=b)};
   if(!rng(c.cost,f.costMin,f.costMax)||!rng(c.lore,f.loreMin,f.loreMax)||!rng(c.str,f.strMin,f.strMax)||!rng(c.wil,f.wilMin,f.wilMax)||!rng(c.move,f.mvMin,f.mvMax))return false;
   if(f.legal.length&&!f.legal.some(l=>l==='core'?c.core===true:l==='inf'?!/^Q/.test(c.set||''):l==='ban'?!!c.banned:false))return false;
-  if(q&&!(full(c)+' '+(c.en||'')+' '+(c.alias||'')+' '+(c.cls||'')+' '+(c.type||'')+' '+(c.txtfr||'')+' '+(c.txt||'')+' '+c.set+'-'+c.num).toLowerCase().includes(q))return false;
+  if(q&&!(full(c)+' '+(c.en||'')+' '+(ALIAS[c.name]||c.alias||'')+' '+(c.cls||'')+' '+(c.type||'')+' '+(c.txtfr||'')+' '+(c.txt||'')+' '+c.set+'-'+c.num).toLowerCase().includes(q))return false;
   return true;
 }
 function sResults(){const lj=CARDS.some(c=>c.lj);return CARDS.filter(c=>!(lj&&!c.lj&&!/^\d+$/.test(c.set))&&sMatch(c))}
@@ -1406,6 +1409,7 @@ const fmtVer=t=>t?new Date(t).toLocaleString('fr-FR',{day:'numeric',month:'long'
   await idb.open();
   const [c,s,hi,eo]=await Promise.all([idb.get('cards'),idb.get('sets'),idb.get('hist'),idb.get('eo')]);
   if(eo&&typeof eo==='object')EO=eo;
+  try{const al=await idb.get('alias');if(al&&typeof al==='object')ALIAS={...al,...ALIAS}}catch(e){}
   if(Array.isArray(c)){mergeCards(c);try{dedupeQ()}catch(e){}}if(Array.isArray(s))for(const x of s)if(!SETS.find(y=>y.code===x.code))SETS.push(x);if(hi&&typeof hi==='object')HIST=hi;
   render();
   try{const r=await fetch('img/index.json');if(r.ok){const j=await r.json();LOCAL=new Set(Array.isArray(j)?j:[])}}catch(e){}
