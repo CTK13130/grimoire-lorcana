@@ -90,6 +90,16 @@ main{max-width:900px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-i
 @keyframes lblink{50%{opacity:.45}}
 .ltim .lbtn{width:40px;height:40px;border-width:1px}
 .lore.tour .ldiv{display:none}
+.lore.art{gap:6px;background:#140e08}.lore.art::before,.lore.art .lcor,.lore.art .ldiv{display:none}
+.lore.art .lz{border-radius:18px;overflow:hidden;background:#2a1d10}
+.lore.art .lz::before{content:"";position:absolute;inset:0;background-image:linear-gradient(180deg,rgba(18,10,4,.05),rgba(18,10,4,.42)),var(--bg);background-size:cover;background-position:center;z-index:0}
+.lore.art .lz::after{content:"";position:absolute;inset:0;border-radius:18px;box-shadow:inset 0 0 0 2px rgba(240,210,138,.55);pointer-events:none;z-index:3}
+.lore.art .lzname{color:#fff8e6;text-shadow:0 2px 6px rgba(0,0,0,.75),0 0 2px rgba(0,0,0,.9)}
+.lore.art .lpm{background:rgba(251,240,214,.88);color:#3a2410;box-shadow:0 2px 8px rgba(0,0,0,.3)}.lore.art .lpm.m{background:rgba(251,240,214,.62);color:#5a3f20}
+.lore.art .ldia svg{filter:drop-shadow(0 4px 10px rgba(0,0,0,.45))}
+.lore.art .lzw{color:#ffe7a3;text-shadow:0 2px 6px rgba(0,0,0,.8)}
+.lore.art .lmenu{color:#fff8e6;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+.lore.art .lz.win::after{box-shadow:inset 0 0 0 4px #f0c75a,inset 0 0 30px rgba(240,199,90,.6)}
 .lset{display:flex;align-items:center;justify-content:center;gap:12px;margin:8px 0}
 .lset b{font:700 28px 'GLSans',Poppins,sans-serif;min-width:110px;text-align:center}
 
@@ -1461,10 +1471,11 @@ function tLeft(L){return Math.max(0,L.run?L.left-(Date.now()-L.ts)/1000:L.left)}
 const fmtT=x=>{x=Math.ceil(x);return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')};
 function vLore(){const L=loreSt(),tour=L.mode==='tour',n=tour?2:L.n;
   const zone=i=>{const v=L.v[i]||0,rot=(n===2&&i===0)||(n===3&&i===0)||(n===4&&i<2);
-    return `<div class="lz${rot?' rot':''}${v>=20?' win':''}" data-lz="${i}"><button class="lzu" data-a="lore" data-p="${i}" data-d="1" aria-label="Joueur ${i+1} : +1 lore"></button><button class="lzd" data-a="lore" data-p="${i}" data-d="-1" aria-label="Joueur ${i+1} : −1 lore"></button>
+    const bi=(i%4)+1,bg=L.bg!=='plain'?` style="--bg:url(bg/lore${bi}.jpg),url(https://raw.githubusercontent.com/${OTA_REPO}/main/www/bg/lore${bi}.jpg)"`:'';
+    return `<div class="lz${rot?' rot':''}${v>=20?' win':''}" data-lz="${i}"${bg}><button class="lzu" data-a="lore" data-p="${i}" data-d="1" aria-label="Joueur ${i+1} : +1 lore"></button><button class="lzd" data-a="lore" data-p="${i}" data-d="-1" aria-label="Joueur ${i+1} : −1 lore"></button>
     <div class="lzc"><div class="lzrow"><button class="lpm m" data-a="lore" data-p="${i}" data-d="-1" aria-label="Retirer un lore">−</button><div class="ldia">${LDIA}<span class="lzn num">${v}</span></div><button class="lpm p" data-a="lore" data-p="${i}" data-d="1" aria-label="Ajouter un lore">+</button></div><div class="lzname">Joueur ${n===2?2-i:i+1}</div><b class="lzw">Victoire !</b></div></div>`};
   const t=tLeft(L);
-  return `<div class="lore ${tour?'tour':'n'+n}" data-noswipe="1"><span class="lcor tl">${LCOR}</span><span class="lcor tr">${LCOR}</span><span class="lcor bl">${LCOR}</span><span class="lcor br">${LCOR}</span>
+  return `<div class="lore ${tour?'tour':'n'+n}${L.bg!=='plain'?' art':''}" data-noswipe="1"><span class="lcor tl">${LCOR}</span><span class="lcor tr">${LCOR}</span><span class="lcor bl">${LCOR}</span><span class="lcor br">${LCOR}</span>
   ${[...Array(n).keys()].map(zone).join('')}<div class="ldiv">${LDIV}</div>
   ${tour?`<div class="ltim${t<=300&&t>0?' low':''}${t<=0?' over':''}"><span class="ltm r">${fmtT(t)}</span><span class="ltm">${fmtT(t)}</span><button class="lbtn" data-a="ltimer" aria-label="${L.run?'Pause':'Démarrer'}">${L.run?'<svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>':'<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>'}</button></div>`:''}
   <div class="ltop"><button class="lbtn" data-a="lorereset" aria-label="Remettre les scores à zéro"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.6"/><path d="M4 3.5v5.1h5.1"/></svg></button></div>
@@ -1479,6 +1490,7 @@ function loreMenu(){const L=loreSt(),tour=L.mode==='tour';
   <div class="btns" style="justify-content:center">${[50,40,30,20].map(m=>`<button class="btn sm${L.dur===m*60?' pri':''}" data-a="ldurset" data-v="${m}">${m} min</button>`).join('')}</div>
   <div class="btns" style="justify-content:center;margin-top:14px"><button class="btn" data-a="ltreset">Remettre le chrono à ${Math.round(L.dur/60)} min</button></div>`
   :`<p class="mut" style="text-align:center;margin:12px 0 6px">Nombre de joueurs</p><div class="btns" style="justify-content:center">${[1,2,3,4].map(k=>`<button class="btn${L.n===k?' pri':''}" data-a="loren" data-v="${k}">${k}</button>`).join('')}</div>`}
+  <p class="mut" style="text-align:center;margin:16px 0 6px">Fond</p><div class="seg2 wide"><button class="${L.bg!=='plain'?'on':''}" data-a="lbg" data-v="art">Illustrations</button><button class="${L.bg==='plain'?'on':''}" data-a="lbg" data-v="plain">Parchemin</button></div>
   <div class="btns" style="justify-content:center;margin-top:14px"><button class="btn" data-a="lorereset">Remettre les scores à zéro</button></div>`)}
 setInterval(()=>{if(view!=='lore')return;const L=loreSt();if(L.mode!=='tour')return;const t=tLeft(L),el=document.querySelector('.ltim');
   if(L.run&&t<=0){L.run=false;L.left=0;save('cfg');try{navigator.vibrate&&navigator.vibrate([300,150,300,150,300])}catch(e){}render();return}
@@ -1559,6 +1571,7 @@ document.addEventListener('click',e=>{
   else if(a==='loren'){loreSt().n=+b.dataset.v;save('cfg');closeSheet();render()}
   else if(a==='lorereset'){const L=loreSt();L.v=[0,0,0,0];save('cfg');closeSheet();render()}
   else if(a==='lmenu')loreMenu();
+  else if(a==='lbg'){const L=loreSt();L.bg=b.dataset.v;save('cfg');render();loreMenu()}
   else if(a==='lmode'){const L=loreSt();L.mode=b.dataset.v;save('cfg');render();loreMenu()}
   else if(a==='ldur'||a==='ldurset'){const L=loreSt();L.dur=a==='ldurset'?+b.dataset.v*60:Math.max(60,Math.min(180*60,L.dur+(+b.dataset.d)*60));if(!L.run){L.left=L.dur}save('cfg');render();loreMenu()}
   else if(a==='ltreset'){const L=loreSt();L.run=false;L.left=L.dur;save('cfg');closeSheet();render()}
