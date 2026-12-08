@@ -540,7 +540,7 @@ body{font-feature-settings:"lnum" 1;letter-spacing:.005em}
 .cval{display:block;text-align:center;margin-top:6px}
 .chapl .chapt .prog{margin-top:6px}
 .ifil{display:grid;gap:10px;justify-items:center;background:var(--pan);border:1px solid var(--line);border-radius:18px;padding:14px 10px;margin:0 0 12px}
-.irow{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.irow{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}.irow.dfil{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px;margin:8px 0}.dfil .ib{width:auto;height:42px;padding:5px}
 .ib{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;border:1px solid var(--line);background:color-mix(in srgb,var(--ink) 5%,transparent);padding:6px;transition:transform .15s,background .2s,border-color .2s}
 .ib img{width:100%;height:100%;object-fit:contain;opacity:.42;filter:grayscale(1);transition:opacity .2s,filter .2s}
 .ib.on{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 16%,transparent);transform:translateY(-1px)}
@@ -1127,7 +1127,7 @@ function deckStats(d){
   return {ids,tot,iw,miss,missCost,val,curve,inks:[...inks],over,types,illegal,avg:costN?costSum/costN:0};
 }
 function dOwned(id,c){c=c||BY[id];if(!c||!c.name)return owned(id);let s=0;const fn=full(c);for(const x of CARDS)if(x.name===c.name&&x.ver===c.ver)s+=owned(x.id);return s}
-const DV={tab:'deck',ink:'',cost:'',type:'',iw:'',own:'',q:'',lim:60,coach:false};
+const DV={tab:'deck',inks:[],rars:[],cost:'',type:'',iw:'',own:'',q:'',lim:60,coach:false};
 function nameCount(d,c){const fn=full(c);let n=0;for(const id in d.cards){const x=BY[id];if(x&&full(x)===fn)n+=d.cards[id]}return n}
 function hyp(k,n){if(k<=0)return 0;let p=1;for(let i=0;i<n;i++)p*=(60-k-i)/(60-i);return 1-p}
 function deckAlerts(d,s){const a=[];if(s.tot<60)a.push((60-s.tot)+' carte'+(60-s.tot>1?'s':'')+' à ajouter pour atteindre 60');if(s.inks.length>2)a.push(s.inks.length+' encres : 2 maximum');if(s.over.length)a.push('Plus de 4 exemplaires : '+s.over.map(x=>x[0]).join(', '));if(s.illegal.length)a.push(s.illegal.length+' carte(s) non légale(s) en '+(d.fmt==='inf'?'Infinity':'Core'));return a}
@@ -1158,7 +1158,8 @@ function deckBody(d,s,al){
 function poolFor2(d){
   const q=DV.q.trim().toLowerCase(),seen=new Set(),out=[];
   for(const c of CARDS){if(!legalFor(c,d.fmt==='inf'?'inf':'core'))continue;
-    if(DV.ink&&!inkOf(c).includes(DV.ink))continue;
+    if(DV.inks.length){const ci=inkOf(c);if(DV.inks.length===1?!ci.includes(DV.inks[0]):!ci.length||!ci.every(i=>DV.inks.includes(i)))continue}
+    if(DV.rars.length&&!DV.rars.includes(c.rar))continue;
     if(DV.cost&&(DV.cost==='9'?(c.cost??0)<9:c.cost!==+DV.cost))continue;
     if(DV.type&&!(c.type||'').includes(DV.type))continue;
     if(DV.iw&&!c.iw)continue;
@@ -1171,7 +1172,8 @@ function poolFor2(d){
 function chips(){
   const ch=(k,v,t)=>`<button class="chip${DV[k]===v?' on':''}" data-a="chip" data-k="${k}" data-v="${v}">${t}</button>`;
   return `<input class="in" type="search" placeholder="Nom, classe, effet…" value="${esc(DV.q)}" data-dq="1" aria-label="Rechercher une carte">
-  <div class="chips">${Object.keys(INKS).map(k=>ch('ink',k,`${iIcon(k)}${INKS[k][0]}`)).join('')}</div>
+  <div class="irow dfil" style="--n:6">${Object.keys(INKS).map(k=>`<button class="ib ink${DV.inks.includes(k)?' on':''}" data-a="dink" data-v="${k}" aria-pressed="${DV.inks.includes(k)}" aria-label="${esc(INKS[k][0])}">${iIcon(k,'')}</button>`).join('')}</div>
+  <div class="irow dfil" style="--n:8">${['common','uncommon','rare','superrare','legendary','epic','enchanted','iconic'].map(k=>`<button class="ib${DV.rars.includes(k)?' on':''}" data-a="drar" data-v="${k}" aria-pressed="${DV.rars.includes(k)}" aria-label="${esc(RAR[k])}">${RIMG[k]?`<img src="${RIMG[k]}" alt="">`:esc(RAR[k][0])}</button>`).join('')}</div>
   <div class="chips">${['1','2','3','4','5','6','7','8','9'].map(v=>ch('cost',v,`<span class="ccost">${v==='9'?'9+':v}</span>`)).join('')}</div>
   <div class="chips">${[['Personnage','Personnages'],['Action','Actions'],['Chanson','Chansons'],['Objet','Objets'],['Lieu','Lieux']].map(([v,t])=>ch('type',v,t)).join('')}${ch('iw','1','Encrable')}${ch('own','1','Mes cartes')}</div>`;
 }
@@ -1579,6 +1581,8 @@ document.addEventListener('click',e=>{
   else if(a==='opencoach'){DV.coach=true;deckId=null;window.scrollTo(0,0);render()}
   else if(a==='closecoach'){DV.coach=false;window.scrollTo(0,0);render()}
   else if(a==='dtab'){DV.tab=b.dataset.v;window.scrollTo(0,0);render()}
+  else if(a==='dink'){const v=b.dataset.v,l=DV.inks,i=l.indexOf(v);if(i>=0)l.splice(i,1);else{l.push(v);if(l.length>2)l.shift()}DV.lim=60;render()}
+  else if(a==='drar'){const v=b.dataset.v,l=DV.rars,i=l.indexOf(v);if(i>=0)l.splice(i,1);else l.push(v);DV.lim=60;render()}
   else if(a==='chip'){const k=b.dataset.k,v=b.dataset.v;DV[k]=DV[k]===v?'':v;DV.lim=60;render()}
   else if(a==='dmore'){DV.lim+=90;render()}
   else if(a==='addc'){const d=ST.decks[deckId],c=BY[id];if(!d||!c)return;const n=nameCount(d,c);if(n>=4)return toast('Déjà 4 exemplaires de '+full(c));d.cards[id]=(d.cards[id]||0)+1;d.upd=Date.now();save('decks');render()}
