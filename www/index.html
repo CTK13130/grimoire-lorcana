@@ -648,6 +648,8 @@ html{overflow-x:hidden}
 html,body,*{scrollbar-width:none}::-webkit-scrollbar{display:none;width:0;height:0}
 .chapbg{filter:none!important;mix-blend-mode:normal!important;opacity:.3}.chapc2 .chapbg{opacity:.22}
 .chapmark,.chapname{filter:none!important}
+.big img.bhi{opacity:0;transition:opacity .18s ease}.big img.bhi.on{opacity:1}.big .face{background:var(--pan2)}
+.ov.on{animation:ovin .22s ease}@keyframes ovin{from{opacity:0}}
 </style>
 <div class="ov" id="ov" data-a="close"></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true"></section>
@@ -1550,7 +1552,7 @@ function openCard(id){
   const pv=(s,f)=>{const v=p[s]?p[s][f]:null;return v==null||v===''?'':String(v).replace('.',',')};
   const mh=(p.h||[]).slice(-12).reverse();
   $('#sheet').innerHTML=`<div class="grab"></div><div class="chd"><span class="cink${inkOf(c).length>1?' two':''}" aria-label="${esc(inkOf(c).map(i=>(INKS[i]||[i])[0]).join(' / '))}">${inkOf(c).map(i=>iIcon(i,'cii')).join('')||`<span class="dot" style="background:${dotBg(c)}"></span>`}</span><div class="cht"><h2>${esc(c.name)}</h2>${c.ver?`<div class="mut chv">${esc(c.ver)}</div>`:''}</div>${two?'<span class="heart ghost" aria-hidden="true"></span>':`<button class="heart${(ST.wish||{})[id]?' on':''}" data-a="wish" data-id="${esc(id)}" data-f="${only==null?'':only}" aria-label="${(ST.wish||{})[id]?'Retirer de la liste de souhaits':'Ajouter à la liste de souhaits'}" aria-pressed="${(ST.wish||{})[id]?'true':'false'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.6C1.5 7.4 3.7 4 7.1 4c2 0 3.6 1.1 4.9 2.9C13.3 5.1 14.9 4 16.9 4c3.4 0 5.6 3.4 4.4 6.9-1.8 5-9.3 9.6-9.3 9.6z"/></svg></button>`}</div><div class="cq">${hv(0)?`<div class="cqi${two?' hl':''}">${two?'<i></i>':''}<small class="mut">Normale</small>${wh(0)}<div class="stp"><button data-a="q" data-id="${esc(id)}" data-f="0" data-d="-1" aria-label="Retirer une normale">−</button><b class="num">${k[0]}</b><button data-a="q" data-id="${esc(id)}" data-f="0" data-d="1" aria-label="Ajouter une normale">+</button></div></div>`:''}${hv(1)?`<div class="cqi${two?' hr':''}"><small class="mut fol">${FOIL} Brillante</small>${two?'<i></i>':''}<div class="stp foil"><button data-a="q" data-id="${esc(id)}" data-f="1" data-d="-1" aria-label="Retirer une brillante">−</button><b class="num">${k[1]}</b><button data-a="q" data-id="${esc(id)}" data-f="1" data-d="1" aria-label="Ajouter une brillante">+</button></div>${wh(1)}</div>`:''}<div class="cqv"><small class="mut">Valeur</small><b class="num">${E(lineVal(id))}</b></div></div>${NAV.indexOf(id)>=0&&NAV.length>1?`<div class="cpos mut num">${NAV.indexOf(id)+1} / ${NAV.length}</div>`:''}
-  <div class="big">${face(c)}${pic(c,'',1)}</div>
+  <div class="big">${face(c)}${pic(c,'bth')}${pic(c,'bhi',1)}</div>
   ${(()=>{const v=fvOf(c),cell=(f,lab)=>{const u=unit(id,f);return `<div><small class="mut">${lab}</small><div class="num" style="font:700 22px 'GLSans',Poppins,sans-serif;color:var(--gold)">${u[1]?E(u[0]):'—'}</div><small class="mut">${esc(SRC[u[1]]||'pas de cote')}${u[1]==='cm'?' · moy. 30 j':''}</small></div>`};
     return `<div class="card" style="display:flex;gap:10px;justify-content:space-around;text-align:center;margin-bottom:10px">${v==='both'?(only===1?'':cell(0,only===0?'Cote · version normale':'Cote normale'))+(only===0?'':cell(1,only===1?'Cote · version foil':'Cote brillante')):cell(v==='foil'?1:0,v==='foil'?'Cote · existe uniquement en brillante':'Cote · existe uniquement en normale')}</div>${(()=>{if(v==='both')return '';const o=v==='foil'?c.cm30:c.cm30f,m=unit(id,v==='foil'?1:0)[0];return o!=null&&Math.abs(o-m)>0.01?`<p class="mut" style="font-size:12.5px;margin:-4px 0 10px;text-align:center">Cardmarket affiche aussi ${E(o)} sur sa ligne « ${v==='foil'?'normale':'brillante'} » pour cette carte. L'appli utilise la cote ${v==='foil'?'brillante':'normale'}.</p>`:''})()}`})()}
   <div class="meta"><div><b>${c.cost??'—'}</b>coût</div><div><b>${c.iw?'Oui':'Non'}</b>encrable</div><div><b>${c.str??'—'}/${c.wil??'—'}</b>for/vol</div><div><b>${c.lore??'—'}</b>lore</div></div>
@@ -1862,7 +1864,7 @@ const fmtVer=t=>t?new Date(t).toLocaleString('fr-FR',{day:'numeric',month:'long'
 if(!window.__otaHold)window.__otaStart();
 </script>
 <script>
-document.addEventListener('load',e=>{const t=e.target;if(t&&t.tagName==='IMG'&&t.parentElement&&t.parentElement.classList.contains('tile'))t.parentElement.classList.add('ld')},true);
+document.addEventListener('load',e=>{const t=e.target;if(!t||t.tagName!=='IMG')return;if(t.classList.contains('bhi'))t.classList.add('on');if(t.parentElement&&t.parentElement.classList.contains('tile'))t.parentElement.classList.add('ld')},true);
 {let st0=0;addEventListener('scroll',()=>{const h=document.documentElement;if(!h.classList.contains('scr'))h.classList.add('scr');clearTimeout(st0);st0=setTimeout(()=>h.classList.remove('scr'),220)},{passive:true})}
 /* ciel étoilé (calque fixe dessiné une fois) + étoiles filantes (dessinées seulement quand il y en a) */
 (function(){
