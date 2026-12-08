@@ -676,6 +676,11 @@ html,body,*{scrollbar-width:none}::-webkit-scrollbar{display:none;width:0;height
 #scan .scst .ring b{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;background:#0b1326;font:700 17px 'GLSans',Poppins,sans-serif;color:#f1cf7f}
 #scan .scst small{font-size:14px;text-shadow:0 1px 4px #000}
 #scan .scocr{font-style:normal;font-size:11.5px;opacity:.75;max-width:90vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cpop{position:fixed;inset:0;z-index:70;display:grid;place-items:end center}#cpop .cpbg{position:absolute;inset:0;background:rgba(3,6,14,.7);animation:ovin .2s ease}
+#cpop .cpb{position:relative;width:min(560px,100%);max-height:88vh;overflow:auto;background:light-dark(#f6eedb,#0c1426);border-top:1px solid color-mix(in srgb,var(--gold) 45%,transparent);border-radius:22px 22px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));animation:cpup .25s ease}
+@keyframes cpup{from{transform:translateY(40%);opacity:.4}}#cpop h3{text-align:center;font-size:21px;margin-top:6px}#cpop .cpx{position:absolute;top:10px;right:10px}
+#cpop .cpimg{position:relative;width:min(230px,58vw);aspect-ratio:5/7;margin:4px auto 8px;border-radius:12px;overflow:hidden;display:block}
+.cpv{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;margin:4px 0 8px}.cpvi{display:grid;gap:2px;justify-items:center;background:var(--deep);border:1px solid var(--line);border-radius:12px;padding:6px;color:inherit}.cpvi.on{border-color:var(--gold)}.cpvi .tile{width:100%}.cpvi small{font-size:11px;color:var(--mut);text-align:center}.cpvi b{color:var(--gold);font-size:13px}
 </style>
 <div class="ov" id="ov" data-a="close"></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true"></section>
@@ -1377,7 +1382,7 @@ function showCoach(){const res=CO.res;
   <div class="card" style="font-size:15px;margin:8px 0">${why}${alts}</div>
   <div class="curve">${s.curve.map((v,i)=>`<div><b>${v||''}</b><i style="height:${v/mx*90}%"></i><span>${i===9?'9+':i}</span></div>`).join('')}</div>
   <div class="stats" style="margin-top:10px"><div class="kpi"><b class="num">${s.tot}</b><small>cartes</small></div><div class="kpi"><b class="num">${s.tot?Math.round(s.iw/s.tot*100):0}%</b><small>encrables</small></div><div class="kpi"><b class="num ${s.miss?'dn':'up'}">${s.miss}</b><small>à acheter</small></div><div class="kpi"><b class="num">${E(s.missCost)}</b><small>coût Cardmarket</small></div></div>
-  <div class="grid sm" style="margin-top:12px">${ids.map(id=>{const c=BY[id],q=res.cards[id],have=dOwned(id,c);return `<div class="cell"><span class="tile">${face(c)}${pic(c)}</span><div class="cap"><b>×${q}</b>${have<q?`<b class="dn">manque ${q-have}</b>`:''}</div></div>`}).join('')}</div>
+  <div class="grid sm" style="margin-top:12px">${ids.map(id=>{const c=BY[id],q=res.cards[id],have=dOwned(id,c);return `<div class="cell"><button class="tile" data-a="cpop" data-id="${esc(id)}" aria-label="${esc(full(c))} : voir les effets">${face(c)}${pic(c)}</button><div class="cap"><b>×${q}</b>${have<q?`<b class="dn">manque ${q-have}</b>`:''}</div></div>`}).join('')}</div>
   <div class="btns" style="margin-top:12px;position:sticky;bottom:0;background:var(--bg);padding:8px 0;z-index:10"><button class="btn pri" data-a="coachsave">Créer ce deck</button><button class="btn" data-a="coregen">Régénérer</button></div>`);
 }
 function vCoach(){
@@ -1594,11 +1599,11 @@ async function openScan(){if(SCN)return;const el=document.createElement('div');e
     if(!SCN){st.getTracks().forEach(t=>t.stop());return}SCN.st=st;SCN.v.srcObject=st;await SCN.v.play().catch(()=>{});scanFocus('continuous');ocrLoop();
     SCN.v.addEventListener('click',()=>{scanFocus('single-shot');setTimeout(()=>scanFocus('continuous'),1200)})}
   catch(e){toast("Caméra indisponible : autorise l'accès à la caméra (ou installe la dernière version de l'appli)");return closeScan()}
-  SCN.tm=setInterval(()=>{if(!SCN||sheetId||document.hidden)return;let r=null;for(const z of [1,.9,.82,.74]){const f=scanFrame(z);if(!f)return;const q=scanMatch(f,db);if(q.length&&(!r||q[0].d<r[0].d))r=q}if(!r||!r.length)return;
+  SCN.tm=setInterval(()=>{if(!SCN||sheetId||document.hidden||document.getElementById('cpop'))return;let r=null;for(const z of [1,.9,.82,.74]){const f=scanFrame(z);if(!f)return;const q=scanMatch(f,db);if(q.length&&(!r||q[0].d<r[0].d))r=q}if(!r||!r.length)return;
     const d1=r[0].d,d2=r[1]?r[1].d:.6,ab=Math.max(0,Math.min(1,(.34-d1)/.2)),rel=Math.max(0,Math.min(1,(d2-d1)/.1)),cf=Math.round(100*Math.sqrt(ab*rel));
     SCN.cf=SCN.last===r[0].id?Math.round(SCN.cf*.4+cf*.6):cf;SCN.last=r[0].id;const st=SCN.el.querySelector('.scst');
     if(st){st.style.setProperty('--p',SCN.cf);st.dataset.d=d1.toFixed(3)+'/'+d2.toFixed(3);st.querySelector('b').textContent=SCN.cf>=40?SCN.cf+' %':'…';st.querySelector('small').textContent=SCN.cf>=90?'Carte reconnue':SCN.cf>=40?'Reconnaissance en cours, ne bouge pas':'Recherche de la carte'}
-    if(SCN.cf>=90){SCN.cf=0;SCN.last=null;try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}openCard(r[0].id)}},400)}
+    if(SCN.cf>=90){SCN.cf=0;SCN.last=null;try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}const k0=ckey(BY[r[0].id]),vs=CARDS.filter(x=>x.name&&!x.stub&&ckey(x)===k0).map(x=>x.id);if(vs.length>1){SCN.pause=Date.now()+1e9;cardPop(r[0].id,vs)}else openCard(r[0].id)}},400)}
 
 /* lecture du numéro de collection (ex. « 148/204 · FR · 14 ») par OCR */
 let OCRW=null,OCRP=null;
@@ -1620,10 +1625,21 @@ function ocrCanvas(){const v=SCN&&SCN.v,g=document.querySelector('#scan .sgd i')
 function ocrParse(txt){const t=String(txt||'').replace(/[Oo]/g,'0').replace(/[|Il]/g,'1');const re=/(\d{1,3})\s*\/\s*(\d{2,3})[^0-9]{0,10}?(\d{1,2})(?!\d)/g;let m;
   while((m=re.exec(t))){const num=String(+m[1]),set=String(+m[3]),id=set+'-'+num;if(BY[id]&&+m[1]<=+m[2]+40)return id}return null}
 async function ocrLoop(){try{await ocrLoad()}catch(e){return}
-  while(SCN){if(!sheetId&&!document.hidden){const c=ocrCanvas();if(c){try{const r=await OCRW.recognize(c);const tx=(r&&r.data&&r.data.text||'').replace(/\s+/g,' ').trim();ocrMsg(tx?'Numéro lu : '+tx.slice(-28):'Numéro : rien de lisible');const id=ocrParse(tx);if(id&&SCN&&!sheetId){try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}const st=SCN.el.querySelector('.scst');if(st){st.style.setProperty('--p',100);st.querySelector('b').textContent='100 %'}SCN.cf=0;SCN.last=null;openCard(id)}}catch(e){}}}
+  while(SCN){if(!sheetId&&!document.hidden&&!document.getElementById('cpop')){const c=ocrCanvas();if(c){try{const r=await OCRW.recognize(c);const tx=(r&&r.data&&r.data.text||'').replace(/\s+/g,' ').trim();ocrMsg(tx?'Numéro lu : '+tx.slice(-28):'Numéro : rien de lisible');const id=ocrParse(tx);if(id&&SCN&&!sheetId){try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}const st=SCN.el.querySelector('.scst');if(st){st.style.setProperty('--p',100);st.querySelector('b').textContent='100 %'}SCN.cf=0;SCN.last=null;openCard(id)}}catch(e){}}}
     await new Promise(r=>setTimeout(r,350))}}
 function scanFocus(m){try{const t=SCN&&SCN.st&&SCN.st.getVideoTracks()[0];if(!t)return;const cp=t.getCapabilities?t.getCapabilities():{};const a={};if(cp.focusMode&&cp.focusMode.includes(m))a.focusMode=m;else if(cp.focusMode&&cp.focusMode.includes('continuous'))a.focusMode='continuous';if(cp.pointsOfInterest)a.pointsOfInterest=[{x:.5,y:.45}];if(Object.keys(a).length)t.applyConstraints({advanced:[a]}).catch(()=>{})}catch(e){}}
 function closeScan(){if(!SCN)return;clearInterval(SCN.tm);try{SCN.st&&SCN.st.getTracks().forEach(t=>t.stop())}catch(e){}SCN.el.remove();SCN=null}
+
+/* aperçu rapide d'une carte (par-dessus une fiche) */
+function cardPop(id,list){const c=BY[id];if(!c)return;closePop();const el=document.createElement('div');el.id='cpop';el.setAttribute('role','dialog');
+  const vers=list&&list.length>1?`<p class="mut" style="margin:4px 0 6px;text-align:center;font-size:13px">Plusieurs versions existent : choisis la tienne</p><div class="cpv">${list.map(v=>{const x=BY[v],u=unit(v,0);return `<button class="cpvi${v===id?' on':''}" data-a="cpick" data-id="${esc(v)}"><span class="tile">${face(x)}${pic(x)}</span><small>${esc(cardNo(x))}</small><small>${esc(setName(x.set))}</small><b class="num">${u[1]?E(u[0]):'—'}</b></button>`}).join('')}</div>`:'';
+  el.innerHTML=`<div class="cpbg" data-a="cpclose"></div><div class="cpb"><button class="x cpx" data-a="cpclose" aria-label="Fermer">×</button>${vers||`<div class="cpimg tile">${face(c)}${pic(c,'',1)}</div>`}
+  <h3>${esc(c.name)}</h3>${c.ver?`<div class="mut" style="text-align:center;margin-top:-4px">${esc(c.ver)}</div>`:''}
+  <div class="mut cmeta" style="margin:6px 0 8px">${inkOf(c).map(i=>iIcon(i)+esc((INKS[i]||[i])[0])).join(' / ')} · ${rIcon(c.rar)}${esc(RAR[c.rar]||'')}${c.cost!=null?` · <span class="ccost s">${c.cost}</span>`:''}${c.type?' · '+esc(c.type):''}</div>
+  ${c.txtfr?fxHTML(c.txtfr,c):c.txt?fxHTML(c.txt,c):'<p class="mut" style="text-align:center">Pas d\'effet</p>'}
+  ${list&&list.length>1?'':`<div class="btns" style="justify-content:center;margin-top:10px"><button class="btn" data-a="cpfull" data-id="${esc(id)}">Fiche complète</button></div>`}</div>`;
+  document.body.append(el)}
+function closePop(){const e=document.getElementById('cpop');if(e)e.remove()}
 /* ---------- fiche carte ---------- */
 const SYM={E:['↻','Exerter'],I:['⬡','Encre'],L:['◆','Lore'],S:['⚔','Force'],W:['⛨','Volonté'],C:['¤','Coût']};
 const SYMSVG={"E": "<path d=\"M12 4a8 8 0 1 1-7.4 5\" /><path d=\"M4 4v5h5\"/>", "I": "<path d=\"M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z\"/>", "L": "<path d=\"M12 3l6 9-6 9-6-9z\"/>", "S": "<path d=\"M5 19l9-9M14 4h6v6l-8 8-3-3z\"/><path d=\"M4 16l4 4\"/>", "W": "<path d=\"M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z\"/>", "C": "<circle cx=\"12\" cy=\"12\" r=\"7\"/>"};const SYMU={'⟳':'E','⬡':'I','◊':'L','¤':'S','⛉':'W'};
@@ -1848,6 +1864,10 @@ document.addEventListener('click',e=>{
   else if(a==='loren'){loreSt().n=+b.dataset.v;save('cfg');closeSheet();render()}
   else if(a==='lorereset'){const L=loreSt();L.v=[0,0,0,0];if(L.mode==='tour'){loreNewMatch(L)}save('cfg');closeSheet();render();toast(L.mode==='tour'?'Nouveau match : scores, victoires et chrono remis à zéro':'Scores remis à zéro')}
   else if(a==='lmenu')loreMenu();
+  else if(a==='cpop')cardPop(id);
+  else if(a==='cpclose')closePop();
+  else if(a==='cpick'){closePop();openCard(id)}
+  else if(a==='cpfull'){closePop();openCard(id)}
   else if(a==='scan')openScan();
   else if(a==='scanclose')closeScan();
   else if(a==='notifon')notifOn(true);
