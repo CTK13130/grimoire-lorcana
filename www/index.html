@@ -1454,12 +1454,13 @@ const curVer=()=>window.__otaDate||buildTime();
 let otaReady=false;
 let DBUILT='',RFR=false;
 async function remoteData(force){
-  if(!force&&Date.now()-(ST.cfg.lastRD||0)<6*3600e3)return;
+  const vv=String(curVer());if(ST.cfg.rdVer!==vv){force=true;ST.cfg.rdVer=vv;save('cfg')}
+  if(!force&&Date.now()-(ST.cfg.lastRD||0)<1800e3)return;
   try{const b=`https://raw.githubusercontent.com/${OTA_REPO}/data/`;
     const r=await fetch(b+'cards.json?_='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();
     ST.cfg.lastRD=Date.now();save('cfg');
-    if(!j||!Array.isArray(j.cards)||String(j.built||'')<=DBUILT)return;
-    await idb.set('rcards',j);DBUILT=String(j.built||'');mergeLJ(j,true);
+    if(!j||!Array.isArray(j.cards))return;const fresh=String(j.built||'')>DBUILT;if(!fresh&&!force)return;
+    if(fresh){await idb.set('rcards',j);DBUILT=String(j.built||'');mergeLJ(j,true)}
     try{const p=await fetch(b+'prices.json?_='+Date.now(),{cache:'no-store'});if(p.ok){const pj=await p.json();if(pj&&pj.p){PRICES=pj;await idb.set('rprices',pj);for(const c of CARDS){const v=c.cmid&&pj.p[c.cmid];if(v){c.cm30=v[0]??v[2]??null;c.cm30f=v[1]??v[3]??null;c.cmt=v[2]??null;if(v.length>4){c.cml=v[4]??null;c.cmlf=v[5]??null}}}}}}catch(e){}
     await idb.set('cards',CARDS);moversCache=null;render();
   }catch(e){}
