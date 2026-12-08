@@ -1190,7 +1190,7 @@ function vMkt(){
 function cmFr(c,f,t){const b=c.cm.replace(/cardmarket\.com\/(?:[a-z]{2}\/)?Lorcana\//,'cardmarket.com/fr/Lorcana/').split('?')[0];return b+'?language=2&sellerCountry=12'+(f?'&isFoil=Y':'')}
 function vWish(){
   const ids=Object.keys(ST.wish||{}).filter(id=>BY[id]);
-  if(!ids.length)return `<div class="card empty"><h2>Aucune carte souhaitée</h2><p>Dans la fiche d'une carte, touche « ♡ Liste de souhaits ». Tu pourras ensuite fixer le prix que tu veux mettre : la carte passe au vert quand la cote Cardmarket descend à ton prix.</p><div class="btns"><button class="btn pri" data-a="go" data-v="search">Chercher des cartes</button></div></div>`;
+  if(!ids.length)return `<p class="mut" style="text-align:center;font-size:13px;margin:24px 0">Touche le ♡ d'une carte pour la retrouver ici.</p>`;
   const it=ids.map(id=>{const c=BY[id],w=wObj(id),v=fvOf(c),f=v==='foil'?1:v==='normal'?0:(w.f?1:0),u=unit(id,f),lo=(()=>{const a=f?c.cmlf:c.cml,b=f?c.cml:c.cmlf;return a!=null?a:(v!=='both'&&b!=null?b:null)})(),p=lo!=null?lo:(u[1]?u[0]:null),avg=u[1]?u[0]:null,t=w.t>0?+w.t:null;
     const st=p==null?'np':t==null?'nt':p<=t?'ok':'ko';return {id,c,f,p,t,st,v,lo,avg}});
   const ord={ok:0,ko:1,nt:2,np:3};it.sort((a,b)=>ord[a.st]-ord[b.st]||(a.p!=null&&a.t!=null&&b.p!=null&&b.t!=null?(a.p-a.t)-(b.p-b.t):0)||full(a.c).localeCompare(full(b.c)));
