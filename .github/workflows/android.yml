@@ -229,6 +229,9 @@ jobs:
                       other = "avg30" if is_foil else "avg30-foil"
                       c3 = [c2 for c2 in cands if not pos(pgi.get(c2["idProduct"], {}).get(other))]
                       cands = c3 or cands
+                      own = "avg30-foil" if is_foil else "avg30"
+                      c4 = [c2 for c2 in cands if pos(pgi.get(c2["idProduct"], {}).get(own))]
+                      cands = c4 or cands
                       same = [c2 for c2 in cands if c2.get("idExpansion") == cm_exp.get(k5)]
                       cands = same or cands
                       cands = sorted(cands, key=lambda c2: str(c2.get("dateAdded") or ""))[-1:]
@@ -243,6 +246,32 @@ jobs:
                       jobs.append((grp + "-" + n2, img))
                   added += 1
                   print("Promo ajoutée :", grp + "-" + n2, "|", p["name"], "|", "foil" if is_foil else "normale", "+ foil" if both else "", "| Cardmarket", links.get("cardmarketId"))
+              # foil du Lorcana Challenge connue de Cardmarket mais pas de TCGplayer (ex. Headless Horseman C2-13)
+              for is_foil, p, num, full_name, b, both in items:
+                  k5 = nn(full_name)
+                  g3 = GROUP.get(k5)
+                  if is_foil or not g3:
+                      continue
+                  if any(i2[0] and nn(i2[3]) == k5 for i2 in items):
+                      continue
+                  fc = [c2 for c2 in cmby.get(k5, []) if c2["idProduct"] not in taken and c2.get("idExpansion") == cm_exp.get(k5)
+                        and pos(pgi.get(c2["idProduct"], {}).get("avg30-foil")) and not pos(pgi.get(c2["idProduct"], {}).get("avg30"))]
+                  if not fc:
+                      continue
+                  n3 = 1
+                  while g3 + "-" + str(n3) in used:
+                      n3 += 1
+                  o = dict(next(c for c in cards if (c.get("externalLinks") or {}).get("tcgPlayerId") == int(p["productId"])))
+                  o["number"] = str(n3)
+                  o["foilTypes"] = ["Holo"]
+                  o["externalLinks"] = {"cardmarketId": fc[0]["idProduct"]}
+                  used.add(g3 + "-" + str(n3))
+                  taken.add(fc[0]["idProduct"])
+                  cards.append(o)
+                  img = str(p.get("imageUrl") or "").replace("_200w", "_in_1000x1000")
+                  if img.startswith("https://"):
+                      jobs.append((g3 + "-" + str(n3), img))
+                  print("Promo ajoutée (foil via Cardmarket) :", g3 + "-" + str(n3), "|", full_name, "| Cardmarket", fc[0]["idProduct"])
               sets["LC"] = {"name": "Lorcana Challenge"}
               sets["PX"] = {"name": "Promos supplémentaires"}
               print(added, "promos ajoutées depuis TCGplayer")
