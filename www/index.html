@@ -561,16 +561,14 @@ body{padding-top:env(safe-area-inset-top)}
 :root{--bg:light-dark(#f3ead6,#090e1c);--pan:light-dark(#fbf5e6,#111a2f);--pan2:light-dark(#ede1c3,#1a2440);--ink:light-dark(#1c1a2b,#f2e9d6);--mut:light-dark(#6e6350,#a9a28f);--line:light-dark(rgba(150,108,32,.28),rgba(214,176,98,.2));--gold:light-dark(#94650f,#e8c071);--goldbg:light-dark(rgba(176,128,30,.14),rgba(232,192,113,.13));
  --goldg:linear-gradient(180deg,#fff5d6 0%,#f1cf7f 42%,#cf9a38 78%,#a8741f 100%);--goldh:linear-gradient(90deg,transparent,var(--gold) 20%,#fff0c4 50%,var(--gold) 80%,transparent);
  --panG:linear-gradient(180deg,light-dark(#fffbf2,#14203a) 0%,light-dark(#f7efdd,#0e172b) 100%);--deep:light-dark(#efe4c9,#0b1326);
- --sh:0 12px 30px -14px rgba(0,0,0,.7),inset 0 1px 0 light-dark(rgba(255,255,255,.7),rgba(255,255,255,.05))}
+ --sh:0 6px 12px -8px rgba(0,0,0,.6),inset 0 1px 0 light-dark(rgba(255,255,255,.7),rgba(255,255,255,.05))}
 body{background:radial-gradient(130% 55% at 50% -8%,light-dark(#fff9ea,#1c2c55) 0%,transparent 62%),radial-gradient(100% 45% at 100% 105%,light-dark(#ecdcb6,#1d1745) 0%,transparent 60%),radial-gradient(80% 40% at 0% 70%,light-dark(transparent,#0f2040) 0%,transparent 60%),var(--bg);letter-spacing:.005em}
 /* panneaux */
 .card,.hero,.list,.prog.big,.ifil,.tgl,.wi,.mi,.dcard,.wsum>div,.cq,.chapl .chapt{background:var(--panG);border:1px solid var(--line);box-shadow:var(--sh)}
 .card,.hero,.prog.big,.ifil{border-radius:18px;background:var(--panG);position:relative}
-.card::before,.hero::before,.prog.big::before,.ifil::before,.card::after,.hero::after,.prog.big::after,.ifil::after{content:"";display:block;position:absolute;inset:4px;border-radius:14px;pointer-events:none;border:1px solid var(--gold)}
-.card{padding:16px}.prog.big{padding:16px 18px}.ifil{padding:16px 12px}
-.card::before,.hero::before,.prog.big::before,.ifil::before{opacity:.16}
-.card::after,.hero::after,.prog.big::after,.ifil::after{opacity:.75;-webkit-mask:linear-gradient(#000 0 0) top left/26px 26px no-repeat,linear-gradient(#000 0 0) top right/26px 26px no-repeat,linear-gradient(#000 0 0) bottom left/26px 26px no-repeat,linear-gradient(#000 0 0) bottom right/26px 26px no-repeat;mask:linear-gradient(#000 0 0) top left/26px 26px no-repeat,linear-gradient(#000 0 0) top right/26px 26px no-repeat,linear-gradient(#000 0 0) bottom left/26px 26px no-repeat,linear-gradient(#000 0 0) bottom right/26px 26px no-repeat}
-.hero .prog.big::before,.hero .prog.big::after,.card .card::before,.card .card::after,.card .prog.big::before,.card .prog.big::after{display:none}
+.card::before,.hero::before,.prog.big::before,.ifil::before{content:"";display:block;position:absolute;inset:4px;border-radius:14px;pointer-events:none;border:1px solid color-mix(in srgb,var(--gold) 30%,transparent)}
+.card,.hero,.prog.big,.ifil{border-color:color-mix(in srgb,var(--gold) 34%,transparent)}
+.hero .prog.big::before,.card .card::before,.card .prog.big::before{display:none}
 .hero .prog.big,.card .card,.card .prog.big{background:light-dark(rgba(150,108,32,.06),rgba(0,0,0,.22));box-shadow:inset 0 1px 3px rgba(0,0,0,.25);border-color:var(--line)}
 .meta div{background:var(--panG);border:1px solid var(--line);box-shadow:var(--sh);border-radius:12px}
 .bigv .big{text-shadow:0 0 28px rgba(232,192,113,.3)}
@@ -637,6 +635,9 @@ input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--gold
 #sky{background-size:100% 100%;background-repeat:no-repeat}#sky canvas{position:absolute;left:0;top:0;width:100%;height:100%}
 #sky .tw{position:absolute;width:9px;height:9px;border-radius:50%;background:radial-gradient(circle,#fff 0 1.2px,rgba(255,236,200,.55) 1.6px,transparent 4.5px);transform:scale(var(--s));opacity:.2;animation:tw 4s ease-in-out infinite}#sky .sh{visibility:hidden}
 @keyframes tw{0%,100%{opacity:.15}50%{opacity:1}}
+.chapl{content-visibility:auto;contain-intrinsic-size:auto 340px}
+.mi,.wi,.it.crow{content-visibility:auto;contain-intrinsic-size:auto 110px}
+.pf .prb i,.qst.foil{animation:none}
 </style>
 <div class="ov" id="ov" data-a="close"></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true"></section>
@@ -1129,7 +1130,7 @@ function carStart(){clearInterval(CAR.tm);if(!document.querySelector('.car')||CA
    if(!ok)return;const V=['home','lore','search','decks','mkt','cfg'];
    if(view==='coll'&&F.coll.set){const m2=document.getElementById('main');if(chapStep(dx<0?1:-1)){m2.classList.remove('swl','swr');void m2.offsetWidth;m2.classList.add(dx<0?'swl':'swr')}return}
    if(view==='coll'||deckId||DV.coach||SFres)return;const k=V.indexOf(view);if(k<0)return;const n=k+(dx<0?1:-1);if(n<0||n>=V.length)return;
-   const m2=document.getElementById('main');m2.classList.remove('swl','swr');go(V[n]);void m2.offsetWidth;m2.classList.add(dx<0?'swl':'swr')},{passive:true});}
+   const m2=document.getElementById('main'),fromL=view==='lore';m2.classList.remove('swl','swr');go(V[n]);if(fromL||V[n]==='lore')return;void m2.offsetWidth;m2.classList.add(dx<0?'swl':'swr')},{passive:true});}
 document.addEventListener('click',e=>{const d=e.target.closest('.cdots i');if(d){carSet(+d.dataset.cd);carStart()}});
 function vHome(){
   const t=totals();
