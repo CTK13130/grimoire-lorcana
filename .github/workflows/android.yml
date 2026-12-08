@@ -430,6 +430,15 @@ jobs:
           grep -E "versionCode|versionName" android/app/build.gradle
           npx cap sync android
 
+      - name: Cache Gradle (évite les refus de téléchargement Maven)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-v1-${{ github.run_id }}
+          restore-keys: gradle-${{ runner.os }}-v1-
+
       - name: Préparer la clé de signature
         run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > grimoire-release.p12
 
@@ -438,6 +447,7 @@ jobs:
           chmod +x android/gradlew
           SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           export PATH="$PATH:$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)"
+          for t in 1 2 3; do (cd android && ./gradlew --no-daemon dependencies >/dev/null 2>&1 && ./gradlew --no-daemon assembleRelease -x lint >/dev/null 2>&1) && break; echo "Nouvel essai dans 30 s ($t)"; sleep 30; done
           npx cap build android \
             --keystorepath "$PWD/grimoire-release.p12" \
             --keystorepass "${{ secrets.KEYSTORE_PASSWORD }}" \
