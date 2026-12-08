@@ -1260,9 +1260,9 @@ function stepCard(dir){
   const sh=$('#sheet');SHV=null;openCard(NAV[j]);sh.scrollTop=0;
   sh.classList.remove('sl','sr');void sh.offsetWidth;sh.classList.add(dir>0?'sl':'sr');
 }
-{let x0=null,y0=null,t0=0;const sh=document.getElementById('sheet');
- sh.addEventListener('touchstart',e=>{if(!sheetId||e.target.closest('input,textarea,select'))return x0=null;const t=e.touches[0];x0=t.clientX;y0=t.clientY;t0=Date.now()},{passive:true});
- sh.addEventListener('touchend',e=>{if(x0==null)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;if(dy>90&&Math.abs(dy)>Math.abs(dx)*1.5&&sh.scrollTop<=0&&Date.now()-t0<800){closeSheet();return}if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5&&Date.now()-t0<700)stepCard(dx<0?1:-1)},{passive:true});}
+{let x0=null,y0=null,t0=0,s0=0;const sh=document.getElementById('sheet');
+ sh.addEventListener('touchstart',e=>{if(!sheetId||e.target.closest('input,textarea,select'))return x0=null;const t=e.touches[0];x0=t.clientX;y0=t.clientY;t0=Date.now();s0=sh.scrollTop},{passive:true});
+ sh.addEventListener('touchend',e=>{if(x0==null)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;if(dy>90&&Math.abs(dy)>Math.abs(dx)*1.5&&s0<=0&&sh.scrollTop<=0&&Date.now()-t0<800){closeSheet();return}if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5&&Date.now()-t0<700)stepCard(dx<0?1:-1)},{passive:true});}
 function closeSheet(){sheetId=null;$('#ov').classList.remove('on');$('#sheet').classList.remove('on')}
 function sheetModal(html){sheetId=null;$('#sheet').innerHTML=`<div class="grab"></div>`+html;$('#ov').classList.add('on');$('#sheet').classList.add('on')}
 
