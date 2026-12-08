@@ -1,0 +1,46 @@
+name: Analyse des données (temporaire)
+on:
+  workflow_dispatch:
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Analyse
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request, unicodedata, collections
+          UA={"User-Agent":"GrimoireLorcana-build/1.0"}
+          g=lambda u:json.loads(urllib.request.urlopen(urllib.request.Request(u,headers=UA),timeout=120).read())
+          fr=g("https://lorcanajson.org/files/current/fr/allCards.json"); en=g("https://lorcanajson.org/files/current/en/allCards.json")
+          def key(c):
+              pg=c.get("promoGrouping")
+              if pg: return str(pg)+"-"+str(c.get("number"))
+              r=unicodedata.normalize("NFD",str(c.get("rarity") or "")).encode("ascii","ignore").decode().lower()
+              return ("S" if "special" in r and str(c.get("setCode")).isdigit() else "")+str(c.get("setCode"))+"-"+str(c.get("number"))
+          FR={key(c):c for c in fr["cards"]}; EN={key(c):c for c in en["cards"]}
+          print("FR",len(FR),"EN",len(EN),"EN seulement",len(set(EN)-set(FR)))
+          eo=[k for k in EN if k not in FR]
+          print("exemples EN seulement:",[(k,EN[k]["name"]) for k in eo[:15]])
+          print("Cinderella EN:",[(k,EN[k].get("version"),k in FR) for k in EN if EN[k]["name"]=="Cinderella"])
+          pg=None
+          for gid in [19,20,21,22,23,24,25,26,27,28,29,30,17,16,15,14,13,12,11,10,9,8,7,5,4,2]:
+              try: p=g(f"https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_{gid}.json")
+              except Exception: continue
+              rows=p.get("priceGuides") or []
+              ids={(c.get("externalLinks") or {}).get("cardmarketId") for c in en["cards"]}
+              if sum(1 for r in rows if r.get("idProduct") in ids)>100: pg={r["idProduct"]:r for r in rows}; print("jeu CM",gid); break
+          def ft(c): return ",".join(c.get("foilTypes") or ["?"])
+          promo=[k for k in EN if not k.split("-")[0].isdigit()]
+          print("promos/speciales:",len(promo))
+          cnt=collections.Counter()
+          for k in sorted(promo):
+              c=FR.get(k) or EN[k]; cid=(c.get("externalLinks") or {}).get("cardmarketId"); r=pg.get(cid) if pg and cid else None
+              n=r and r.get("avg30") not in (None,0); f=r and r.get("avg30-foil") not in (None,0)
+              fts=c.get("foilTypes") or []
+              ljn="None" in fts; ljf=any(x!="None" for x in fts)
+              cnt[(ljn,ljf,bool(n),bool(f))]+=1
+              print(k, c["name"][:22], "|", c.get("rarity"), "| LJ:", ft(c), "| CM n:", r and r.get("avg30"), "f:", r and r.get("avg30-foil"), "lown:", r and r.get("low"), "lowf:", r and r.get("low-foil"))
+          print("RESUME (LJ normal, LJ foil, CM normal, CM foil):")
+          for k,v in cnt.most_common(): print(k,v)
+          print("Cles CM exemple:", list(next(iter(pg.values())).keys()) if pg else None)
+          PY
