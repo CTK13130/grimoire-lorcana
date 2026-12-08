@@ -48,7 +48,7 @@ main{max-width:900px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-i
 <style>
 .hero{background:var(--pan);border:1px solid var(--line);border-radius:18px;padding:20px;position:relative;overflow:hidden}
 .hero{text-align:center}.hero .kpis{text-align:left}
-.hero::after{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:conic-gradient(var(--amber),var(--amethyst),var(--emerald),var(--ruby),var(--sapphire),var(--steel),var(--amber));opacity:.16;filter:blur(2px)}
+.hero::after{content:none;display:none}
 .big{font:700 clamp(38px,11vw,60px)/1 'GLTitle',Cinzel,Georgia,serif;color:var(--gold);position:relative}
 .fan{display:flex;justify-content:center;gap:0;margin:4px 0 18px;position:relative;z-index:1}.fan .tile{width:96px;margin:0 -10px;box-shadow:0 8px 20px rgba(0,0,0,.4)}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px;position:relative}
