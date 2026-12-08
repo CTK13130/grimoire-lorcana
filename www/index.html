@@ -515,7 +515,7 @@ body{font-feature-settings:"lnum" 1;letter-spacing:.005em}
 .cdots{display:flex;justify-content:center;gap:6px;margin-top:8px}
 .cdots i{width:6px;height:6px;border-radius:99px;background:color-mix(in srgb,var(--ink) 25%,transparent);transition:width .3s,background .3s;cursor:pointer}
 .cdots i.on{width:18px;background:var(--gold)}
-#main.swl{animation:swl .28s ease-out}#main.swr{animation:swr .28s ease-out}
+#main{overflow-x:clip}#main.swl>*{animation:swl .28s ease-out}#main.swr>*{animation:swr .28s ease-out}
 @keyframes swl{from{opacity:.4;transform:translateX(28px)}to{opacity:1;transform:none}}
 @keyframes swr{from{opacity:.4;transform:translateX(-28px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.ci{transition:none}#main.swl,#main.swr{animation:none}}
@@ -639,6 +639,11 @@ input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--gold
 .mi,.wi,.it.crow{content-visibility:auto;contain-intrinsic-size:auto 110px}
 .pf .prb i,.qst.foil{animation:none}
 html.scr .chapgen *,html.scr .chapgen,html.scr #sky .tw,html.scr .gico::after{animation-play-state:paused!important}
+html{overflow-x:hidden}
+.grid .tile{box-shadow:0 0 0 1px light-dark(rgba(150,108,32,.18),rgba(232,192,113,.12))}
+.tile.ld>.face{visibility:hidden}
+.grid>.cell{content-visibility:auto;contain-intrinsic-size:auto 230px}
+.tile.no{opacity:1;filter:none}.tile.no::after{content:"";position:absolute;inset:0;z-index:4;border-radius:inherit;background:light-dark(rgba(243,234,214,.62),rgba(8,12,24,.64));pointer-events:none}
 </style>
 <div class="ov" id="ov" data-a="close"></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true"></section>
@@ -1839,6 +1844,7 @@ const fmtVer=t=>t?new Date(t).toLocaleString('fr-FR',{day:'numeric',month:'long'
 if(!window.__otaHold)window.__otaStart();
 </script>
 <script>
+document.addEventListener('load',e=>{const t=e.target;if(t&&t.tagName==='IMG'&&t.parentElement&&t.parentElement.classList.contains('tile'))t.parentElement.classList.add('ld')},true);
 {let st0=0;addEventListener('scroll',()=>{const h=document.documentElement;if(!h.classList.contains('scr'))h.classList.add('scr');clearTimeout(st0);st0=setTimeout(()=>h.classList.remove('scr'),220)},{passive:true})}
 /* ciel étoilé (calque fixe dessiné une fois) + étoiles filantes (dessinées seulement quand il y en a) */
 (function(){
