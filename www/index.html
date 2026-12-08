@@ -675,6 +675,7 @@ html,body,*{scrollbar-width:none}::-webkit-scrollbar{display:none;width:0;height
 #scan .scst .ring{width:74px;height:74px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#e8c071 calc(var(--p)*1%),rgba(255,255,255,.14) 0);transition:background .3s}
 #scan .scst .ring b{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;background:#0b1326;font:700 17px 'GLSans',Poppins,sans-serif;color:#f1cf7f}
 #scan .scst small{font-size:14px;text-shadow:0 1px 4px #000}
+#scan .scocr{font-style:normal;font-size:11.5px;opacity:.75;max-width:90vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 <div class="ov" id="ov" data-a="close"></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true"></section>
@@ -1584,7 +1585,7 @@ function scanFrame(z){z=z||1;const v=SCN&&SCN.v,g=document.querySelector('#scan 
 function scanMatch(f,db){const out=[];for(let k=0;k<db.n;k++){let hm=0;for(let q=0;q<8;q++)hm+=pc((db.H[k*8+q]^f.h[q])>>>0);let cr=0;for(let q=0;q<36;q++)cr+=db.C[k*36+q]*f.col[q];cr/=36;out.push([hm/256+.35*(1-cr)/2,k])}
   out.sort((a,b)=>a[0]-b[0]);const seen=new Set(),res=[];for(const [d,k] of out){const id=db.ids[k],c=BY[id];const key=c?full(c):id;if(seen.has(key))continue;seen.add(key);res.push({id,d});if(res.length>=4)break}return res}
 async function openScan(){if(SCN)return;const el=document.createElement('div');el.id='scan';
-  el.innerHTML=`<video playsinline muted autoplay></video><div class="sgd"><i></i></div><div class="stop"><b>Scanner une carte</b><small>Remplis le cadre : le numéro en bas à gauche (ex. 148/204 · FR · 14) doit être lisible · touche l'écran pour la mise au point</small></div><button class="x sclose" data-a="scanclose" aria-label="Fermer">×</button><div class="scst" style="--p:0"><span class="ring"><b>…</b></span><small>Recherche de la carte</small></div>`;
+  el.innerHTML=`<video playsinline muted autoplay></video><div class="sgd"><i></i></div><div class="stop"><b>Scanner une carte</b><small>Remplis le cadre : le numéro en bas à gauche (ex. 148/204 · FR · 14) doit être lisible · touche l'écran pour la mise au point</small></div><button class="x sclose" data-a="scanclose" aria-label="Fermer">×</button><div class="scst" style="--p:0"><span class="ring"><b>…</b></span><small>Recherche de la carte</small><em class="scocr"></em></div>`;
   document.body.append(el);SCN={el,v:el.querySelector('video'),last:null,cf:0};
   const db=await scanDB();if(!SCN)return;if(!db){toast('Empreintes des cartes indisponibles pour le moment');return closeScan()}
   try{const C={width:{ideal:1920},height:{ideal:1080}};let st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},...C},audio:false});
@@ -1601,8 +1602,14 @@ async function openScan(){if(SCN)return;const el=document.createElement('div');e
 
 /* lecture du numéro de collection (ex. « 148/204 · FR · 14 ») par OCR */
 let OCRW=null,OCRP=null;
-function ocrLoad(){if(OCRP)return OCRP;OCRP=new Promise((res,rej)=>{const go=()=>window.Tesseract.createWorker('eng',1,{logger:()=>{}}).then(async w=>{try{await w.setParameters({tessedit_char_whitelist:'0123456789/·.-FRENDITSJAZHOP ',tessedit_pageseg_mode:'6'})}catch(e){}OCRW=w;res(w)}).catch(rej);
-  if(window.Tesseract)return go();const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';sc.onload=go;sc.onerror=rej;document.head.append(sc)}).catch(e=>{OCRP=null;throw e});return OCRP}
+function ocrMsg(t){const e=SCN&&SCN.el.querySelector('.scocr');if(e)e.textContent=t}
+function ocrLoad(){if(OCRP)return OCRP;ocrMsg('Lecture du numéro : préparation…');OCRP=(async()=>{
+  const loc=new URL('ocr/',location.href).href;let local=false;try{local=(await fetch(loc+'tesseract.min.js',{method:'HEAD'})).ok}catch(e){}
+  const src=local?loc+'tesseract.min.js':'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+  if(!window.Tesseract)await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=src;sc.onload=res;sc.onerror=()=>rej(new Error('script'));document.head.append(sc)});
+  const opt=local?{workerPath:loc+'worker.min.js',corePath:loc,langPath:loc,gzip:true,logger:()=>{}}:{logger:()=>{}};
+  const w=await window.Tesseract.createWorker('eng',1,opt);try{await w.setParameters({tessedit_char_whitelist:'0123456789/·.-FRENDITSJAZHOP ',tessedit_pageseg_mode:'6'})}catch(e){}
+  OCRW=w;ocrMsg('Lecture du numéro : prête');return w})().catch(e=>{OCRP=null;ocrMsg('Lecture du numéro indisponible ('+(e&&e.message||'erreur')+')');throw e});return OCRP}
 function ocrCanvas(){const v=SCN&&SCN.v,g=document.querySelector('#scan .sgd i');if(!v||!g||!v.videoWidth)return null;
   const vr=v.getBoundingClientRect(),gr=g.getBoundingClientRect(),W=v.videoWidth,H=v.videoHeight,sc=Math.max(vr.width/W,vr.height/H),ox=(vr.width-W*sc)/2,oy=(vr.height-H*sc)/2;
   const gx=(gr.left-vr.left-ox)/sc,gy=(gr.top-vr.top-oy)/sc,gw=gr.width/sc,gh=gr.height/sc;
@@ -1613,7 +1620,7 @@ function ocrCanvas(){const v=SCN&&SCN.v,g=document.querySelector('#scan .sgd i')
 function ocrParse(txt){const t=String(txt||'').replace(/[Oo]/g,'0').replace(/[|Il]/g,'1');const re=/(\d{1,3})\s*\/\s*(\d{2,3})[^0-9]{0,10}?(\d{1,2})(?!\d)/g;let m;
   while((m=re.exec(t))){const num=String(+m[1]),set=String(+m[3]),id=set+'-'+num;if(BY[id]&&+m[1]<=+m[2]+40)return id}return null}
 async function ocrLoop(){try{await ocrLoad()}catch(e){return}
-  while(SCN){if(!sheetId&&!document.hidden){const c=ocrCanvas();if(c){try{const r=await OCRW.recognize(c);const id=ocrParse(r&&r.data&&r.data.text);if(id&&SCN&&!sheetId){try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}const st=SCN.el.querySelector('.scst');if(st){st.style.setProperty('--p',100);st.querySelector('b').textContent='100 %'}SCN.cf=0;SCN.last=null;openCard(id)}}catch(e){}}}
+  while(SCN){if(!sheetId&&!document.hidden){const c=ocrCanvas();if(c){try{const r=await OCRW.recognize(c);const tx=(r&&r.data&&r.data.text||'').replace(/\s+/g,' ').trim();ocrMsg(tx?'Numéro lu : '+tx.slice(-28):'Numéro : rien de lisible');const id=ocrParse(tx);if(id&&SCN&&!sheetId){try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}const st=SCN.el.querySelector('.scst');if(st){st.style.setProperty('--p',100);st.querySelector('b').textContent='100 %'}SCN.cf=0;SCN.last=null;openCard(id)}}catch(e){}}}
     await new Promise(r=>setTimeout(r,350))}}
 function scanFocus(m){try{const t=SCN&&SCN.st&&SCN.st.getVideoTracks()[0];if(!t)return;const cp=t.getCapabilities?t.getCapabilities():{};const a={};if(cp.focusMode&&cp.focusMode.includes(m))a.focusMode=m;else if(cp.focusMode&&cp.focusMode.includes('continuous'))a.focusMode='continuous';if(cp.pointsOfInterest)a.pointsOfInterest=[{x:.5,y:.45}];if(Object.keys(a).length)t.applyConstraints({advanced:[a]}).catch(()=>{})}catch(e){}}
 function closeScan(){if(!SCN)return;clearInterval(SCN.tm);try{SCN.st&&SCN.st.getTracks().forEach(t=>t.stop())}catch(e){}SCN.el.remove();SCN=null}
