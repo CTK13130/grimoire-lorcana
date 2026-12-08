@@ -1372,6 +1372,18 @@ const BUILD_TIME='__BUILD_TIME__',OTA_REPO='CTK13130/grimoire-lorcana';
 const buildTime=()=>/^\d{4}-/.test(BUILD_TIME)?Date.parse(BUILD_TIME):0;
 const curVer=()=>window.__otaDate||buildTime();
 let otaReady=false;
+let DBUILT='';
+async function remoteData(force){
+  if(!force&&Date.now()-(ST.cfg.lastRD||0)<6*3600e3)return;
+  try{const b=`https://raw.githubusercontent.com/${OTA_REPO}/data/`;
+    const r=await fetch(b+'cards.json?_='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();
+    ST.cfg.lastRD=Date.now();save('cfg');
+    if(!j||!Array.isArray(j.cards)||String(j.built||'')<=DBUILT)return;
+    await idb.set('rcards',j);DBUILT=String(j.built||'');mergeLJ(j,true);
+    try{const p=await fetch(b+'prices.json?_='+Date.now(),{cache:'no-store'});if(p.ok){const pj=await p.json();if(pj&&pj.p){PRICES=pj;await idb.set('rprices',pj);for(const c of CARDS){const v=c.cmid&&pj.p[c.cmid];if(v){c.cm30=v[0]??v[2]??null;c.cm30f=v[1]??v[3]??null;c.cmt=v[2]??null}}}}}catch(e){}
+    await idb.set('cards',CARDS);moversCache=null;render();
+  }catch(e){}
+}
 async function otaBoot(){
   if(window.__otaApplied)return false;
   try{await idb.open();const o=await idb.get('ota');
@@ -1414,12 +1426,16 @@ const fmtVer=t=>t?new Date(t).toLocaleString('fr-FR',{day:'numeric',month:'long'
   render();
   try{const r=await fetch('img/index.json');if(r.ok){const j=await r.json();LOCAL=new Set(Array.isArray(j)?j:[])}}catch(e){}
   try{const r=await fetch('data/prices.json');if(r.ok){PRICES=await r.json();if(PRICES.game&&!ST.cfg.cmGame){ST.cfg.cmGame=PRICES.game}}}catch(e){}
-  try{const r=await fetch('data/cards.json');if(r.ok){const j=await r.json();if(mergeLJ(j,true)){if(!ST.cfg.lastLJ){ST.cfg.lastLJ=Date.now();save('cfg')}}applyPrices();}}catch(e){}
+  try{let j=null;try{const r=await fetch('data/cards.json');if(r.ok)j=await r.json()}catch(e){}
+    const rj=await idb.get('rcards');if(rj&&rj.cards&&(!j||String(rj.built||'')>String(j.built||'')))j=rj;
+    if(j){DBUILT=String(j.built||'');if(mergeLJ(j,true)){if(!ST.cfg.lastLJ){ST.cfg.lastLJ=Date.now();save('cfg')}}}
+    const rp=await idb.get('rprices');if(rp&&rp.p&&(!PRICES||String(rp.date||'')>String(PRICES.date||'')))PRICES=rp;
+    applyPrices();}catch(e){}
   render();
   const sf=await idb.get('setfr');if(sf&&typeof sf==='object')SETFR={...SETFR,...sf};
   render();
   cloudInit();
-  daily(false).finally(()=>{if(!Object.keys(EO).length||Date.now()-(ST.cfg.lastEO||0)>3*86400e3)syncEN().then(async n=>{if(Object.keys(EO).length){ST.cfg.lastEO=Date.now();save('cfg');await idb.set('sets',SETS)}moversCache=null;render()})});
+  daily(false).then(()=>remoteData(false)).finally(()=>{if(!Object.keys(EO).length||Date.now()-(ST.cfg.lastEO||0)>3*86400e3)syncEN().then(async n=>{if(Object.keys(EO).length){ST.cfg.lastEO=Date.now();save('cfg');await idb.set('sets',SETS)}moversCache=null;render()})});
   setTimeout(()=>otaCheck(false),4000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)otaCheck(false)});
 })();

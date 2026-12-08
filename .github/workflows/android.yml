@@ -240,6 +240,9 @@ jobs:
                       taken.add(cands[0]["idProduct"])
                       cm_exp.setdefault(k5, cands[0].get("idExpansion"))
                   o["externalLinks"] = links
+                  im0 = str(p.get("imageUrl") or "").replace("_200w", "_in_1000x1000")
+                  if im0.startswith("https://"):
+                      o["images"] = {"full": im0}
                   cards.append(o)
                   img = str(p.get("imageUrl") or "").replace("_200w", "_in_1000x1000")
                   if img.startswith("https://"):
@@ -347,7 +350,7 @@ jobs:
               if f2 and f2.get("name") and c.get("name") and f2["name"] != c["name"]:
                   alias.setdefault(c["name"], f2["name"])
           with open(OUT + "/data/cards.json", "w", encoding="utf-8") as f:
-              json.dump({"sets": sets, "cards": cards, "alias": alias}, f, ensure_ascii=False, separators=(",", ":"))
+              json.dump({"built": __import__("datetime").datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"), "sets": sets, "cards": cards, "alias": alias}, f, ensure_ascii=False, separators=(",", ":"))
           print(len(alias), "noms anglais reliés à leur nom français")
           print(len(cards), "cartes ->", OUT + "/data/cards.json")
 
@@ -402,6 +405,18 @@ jobs:
           else:
               print("Guide des prix Cardmarket introuvable pour Lorcana")
           PY
+
+      - name: Publier les données pour les mises à jour instantanées (branche data)
+        continue-on-error: true
+        run: |
+          mkdir -p /tmp/pub && cp www/data/cards.json www/data/prices.json /tmp/pub/ 2>/dev/null || true
+          cd /tmp/pub
+          git init -q -b data
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A && git commit -qm "Données du $(date -u +%F)"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" data
+          echo "Données publiées sur la branche data"
 
       - name: Créer le projet Android
         run: |
