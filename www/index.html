@@ -49,6 +49,26 @@ main{max-width:900px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-i
 .hero{background:var(--pan);border:1px solid var(--line);border-radius:18px;padding:20px;position:relative;overflow:hidden}
 .hero{text-align:center}.hero .kpis{text-align:left}
 .hero::after{content:none;display:none}
+.mlist{display:flex;flex-direction:column;gap:8px}
+.mi{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;align-items:start;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:10px}
+.mth{width:56px}
+.mb .nm{white-space:normal;font-size:15px;line-height:1.25}
+.mb .sub{margin:2px 0 6px}
+.mr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:3px 0;font-size:14px}
+.ml{color:var(--mut);display:inline-flex;align-items:center;gap:3px}.ml b{color:var(--ink);font-weight:600}
+.mp{font-weight:600;text-align:right}
+.vp{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:700;padding:3px 8px;border-radius:99px;white-space:nowrap;min-width:64px;justify-content:center}
+.vp small{font-weight:500;opacity:.85}
+.vp.up{color:var(--up);background:color-mix(in srgb,var(--up) 15%,transparent)}
+.vp.dn{color:var(--dn);background:color-mix(in srgb,var(--dn) 15%,transparent)}
+.vp.eq{color:var(--mut);background:var(--pan2)}
+.mtot{display:flex;align-items:center;justify-content:space-between;gap:10px;border-radius:14px;padding:10px 14px;margin:0 0 10px;font-weight:700}
+.mtot small{font-weight:500;font-size:13px}
+.mtot b{font-size:18px}
+.mtot.up{color:var(--up);background:color-mix(in srgb,var(--up) 14%,transparent)}
+.mtot.dn{color:var(--dn);background:color-mix(in srgb,var(--dn) 14%,transparent)}
+.mtot.eq{color:var(--mut);background:var(--pan2)}
+
 .cm3{text-align:center;font-size:13px;line-height:1.45;margin:0 0 10px;display:flex;flex-direction:column;align-items:center;gap:2px}.cm3>div{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0 4px}.cm3a{color:var(--ink);font-weight:600;font-size:14px}
 .chint{text-align:center;font-size:12px;margin:2px 0 8px}
 .chd{display:flex;align-items:center;gap:10px;margin:2px 0 10px}
@@ -768,6 +788,8 @@ function filtered(ctx){
   if(f.sort==='name')l.sort((a,b)=>full(a).localeCompare(full(b)));
   else if(f.sort==='val')l.sort((a,b)=>(lineVal(b.id)||unit(b.id,0)[0]/1000)-(lineVal(a.id)||unit(a.id,0)[0]/1000));
   else if(f.sort==='price')l.sort((a,b)=>unit(b.id,0)[0]-unit(a.id,0)[0]);
+  else if(f.sort==='up')l.sort((a,b)=>valDelta(b.id)-valDelta(a.id));
+  else if(f.sort==='down')l.sort((a,b)=>valDelta(a.id)-valDelta(b.id));
   else if(f.sort==='cost')l.sort((a,b)=>(a.cost??99)-(b.cost??99)||full(a).localeCompare(full(b)));
   return l;
 }
@@ -781,7 +803,7 @@ function filtersUI(ctx,extra){
   <select class="in" data-f="${ctx}" data-k="rar" aria-label="Rareté">${o('','Raretés',f.rar)}${Object.keys(RAR).map(k=>o(k,RAR[k],f.rar)).join('')}</select>
   ${extra||''}
   <select class="in" data-f="${ctx}" data-k="own" aria-label="Possession">${o('','Toutes les cartes',f.own)}${o('1','Possédées',f.own)}${o('0','Manquantes',f.own)}</select>
-  <select class="in" data-f="${ctx}" data-k="sort" aria-label="Tri">${o('set','Tri : set',f.sort)}${o('name','Tri : nom',f.sort)}${o('cost','Tri : coût',f.sort)}${o('val','Tri : valeur',f.sort)}${o('price','Tri : prix unitaire',f.sort)}</select>
+  <select class="in" data-f="${ctx}" data-k="sort" aria-label="Tri">${o('set','Tri : set',f.sort)}${o('name','Tri : nom',f.sort)}${o('cost','Tri : coût',f.sort)}${o('val','Tri : valeur',f.sort)}${o('price','Tri : prix unitaire',f.sort)}${ctx==='mkt'?o('up','Tri : plus forte hausse',f.sort)+o('down','Tri : plus forte baisse',f.sort):''}</select>
   </div>`;
 }
 const setName=code=>(/^S\d+$/.test(code)?'Cartes spéciales · '+(SETFR[code.slice(1)]||'Chapitre '+code.slice(1)):'')||SETFR[code]||((SETS.find(x=>x.code===code)||{}).name)||'Set '+code;
@@ -1181,13 +1203,23 @@ function vWish(){
   return `<div class="wsum"><div><b class="num">${nOk}</b><small>au bon prix</small></div><div><b class="num">${it.length}</b><small>souhaitées</small></div><div><b class="num">${E(tot)}</b><small>au prix actuel</small></div></div>
   ${nT<it.length?`<p class="mut pdesc" style="font-size:13px">Entre le prix que tu veux payer : la carte passe en vert dès que sa cote Cardmarket y est.</p>`:''}
   <div class="wl">${rows}</div>`}
+function hDelta(id){const h=HIST[id]||[];if(h.length<2)return {n:null,f:null,since:null};const a=h[h.length-2],b=h[h.length-1];
+  return {n:a[1]!=null&&b[1]!=null?b[1]-a[1]:null,f:a[2]!=null&&b[2]!=null?b[2]-a[2]:null,pn:a[1],pf:a[2],since:a[0]}}
+function valDelta(id){const d=hDelta(id),k=cnt(id);return (d.n||0)*k[0]+(d.f||0)*k[1]}
+function vPill(d,base){if(d==null)return '<span class="vp eq">—</span>';const z=Math.abs(d)<0.005,pc=!z&&base>0?Math.round(d/base*100):null;
+  return `<span class="vp ${z?'eq':d>0?'up':'dn'}">${z?'=':d>0?'▲':'▼'} ${z?'stable':(d>0?'+':'−')+E(Math.abs(d))}${pc!=null&&pc!==0?` <small>${d>0?'+':'−'}${Math.abs(pc)} %</small>`:''}</span>`}
 function vMktColl(){
   const l=filtered('mkt'),f=F.mkt;
-  const rows=l.slice(0,f.lim).map(c=>{const u=unit(c.id,0),uf=unit(c.id,1),h=HIST[c.id]||[],a=h.length>1?h[h.length-2][1]:null,b=h.length?h[h.length-1][1]:null,d=a!=null&&b!=null?b-a:null;
-    return `<tr><td><button class="nm" style="white-space:normal" data-a="card" data-id="${esc(c.id)}">${esc(full(c))}</button><div class="sub">${esc(c.set+'-'+c.num)} · ×${owned(c.id)}</div></td><td class="num">${c.cm30!=null?E(c.cm30):'—'}</td><td class="num">${c.cm30f!=null?E(c.cm30f):'—'}</td><td class="num ${d>0?'up':d<0?'dn':''}">${d?(d>0?'▲ +':'▼ ')+E(d):'—'}</td></tr>`}).join('');
-  return `<p class="mut pdesc" style="font-size:14px">Les cotes Cardmarket (moyenne 30 jours) des cartes que tu possèdes, et leur variation depuis le dernier relevé.</p>
+  const tot=l.reduce((s,c)=>s+valDelta(c.id),0),since=(l.map(c=>hDelta(c.id).since).filter(Boolean).sort()[0])||null;
+  const rows=l.slice(0,f.lim).map(c=>{const k=cnt(c.id),d=hDelta(c.id),v=fvOf(c),showN=k[0]>0||(!k[1]&&v!=='foil'),showF=k[1]>0||(!k[0]&&v==='foil');
+    const line=(lab,cls,price,dd,base,q)=>`<div class="mr"><span class="ml ${cls}">${lab}${q?` <b>×${q}</b>`:''}</span><span class="num mp">${price!=null?E(price):'—'}</span>${vPill(dd,base)}</div>`;
+    return `<div class="mi"><button class="tile mth" data-a="card" data-id="${esc(c.id)}" aria-label="${esc(full(c))}">${face(c)}${pic(c)}</button>
+    <div class="mb"><button class="nm" data-a="card" data-id="${esc(c.id)}">${esc(full(c))}</button><div class="sub">${esc(cardNo(c))} · ${esc(setName(c.set))}</div>
+    ${showN?line('Normale','',c.cm30,d.n,d.pn,k[0]):''}${showF?line(FOIL+' Brillante','fol',c.cm30f,d.f,d.pf,k[1]):''}</div></div>`}).join('');
+  return `<p class="mut pdesc" style="font-size:14px">Cotes Cardmarket (moyenne 30 jours) des cartes que tu possèdes, avec leur variation depuis le relevé précédent.</p>
+  <div class="mtot ${tot>0.005?'up':tot<-0.005?'dn':'eq'}"><small>Variation de ces cartes${since?' depuis le '+esc(since.split('-').reverse().join('/')):''}</small><b class="num">${tot>0.005?'▲ +':tot<-0.005?'▼ −':'= '}${E(Math.abs(tot))}</b></div>
   ${filtersUI('mkt')}
-  <div class="list scroll"><table class="mkt"><thead><tr><th>Carte</th><th>Normale</th><th>Brillante</th><th>Variation</th></tr></thead><tbody>${rows||`<tr><td colspan="4" class="mut">Aucune carte</td></tr>`}</tbody></table></div>
+  <div class="mlist">${rows||`<div class="card empty"><p>Aucune carte</p></div>`}</div>
   ${l.length>f.lim?`<button class="btn" style="width:100%;margin-top:8px" data-a="more" data-c="mkt">Afficher plus (${l.length-f.lim})</button>`:''}`;
 }
 function vCfg(){
