@@ -303,6 +303,7 @@ textarea.in{min-height:120px;font-family:ui-monospace,monospace;font-size:14px}
 .chev{font-size:22px;line-height:1;transition:transform .2s;color:var(--mut)}.chev.up{transform:rotate(180deg)}
 .sbody{padding:0 0 16px}
 .chips.wrap{flex-wrap:wrap;overflow:visible}
+.coinks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;margin:4px 0 0}.coinks .hex{padding:2px}.coinks .hi{width:46px;height:46px}
 .hexes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 4px}
 .hex{display:grid;justify-items:center;gap:6px;background:none;border:0;font-size:14px;font-weight:600;color:var(--mut);padding:4px}
 .hex span{width:64px;height:72px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:color-mix(in srgb,var(--c) 28%,var(--pan2));transition:background .2s,transform .2s}
@@ -1238,15 +1239,20 @@ function showCoach(){const res=CO.res;
 }
 function vCoach(){
   const o=(v,t,cur)=>`<option value="${v}"${v===cur?' selected':''}>${t}</option>`,ik=cur=>o('','Encre : auto',cur)+Object.keys(INKS).map(k=>o(k,INKS[k][0],cur)).join('');
-  const ms=ST.meta||[],nc=ms.filter(m=>m.fmt!=='inf').length,ni=ms.length-nc;
+  const ms=ST.meta||[],nc=ms.filter(m=>m.fmt!=='inf').length,ni=ms.length-nc,sel=[CO.i1,CO.i2].filter(Boolean);
+  const seg=(k,a)=>`<div class="seg2 wide">${a.map(([v,t])=>`<button class="${(CO[k]||'')===v?'on':''}" data-a="coset" data-k="${k}" data-v="${v}">${t}</button>`).join('')}</div>`;
   return `<div class="dtop"><button class="btn sm" data-a="closecoach" aria-label="Retour">←</button><h2 style="font-size:22px;flex:1">Coach de decks</h2></div>
   <div class="card"><h3 class="gh" style="margin-top:0">1 · Bibliothèque méta</h3><p class="mut" style="font-size:14px;margin:0 0 10px">Le coach construit à partir de vrais decks de tournoi. Ouvre InkDecks, choisis un deck bien classé, copie sa liste (export texte), puis colle-la ici. Avec 5 à 10 decks par archétype, les propositions deviennent solides.</p>
   <div class="btns"><a class="btn" href="https://inkdecks.com/lorcana-metagame" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">Ouvrir InkDecks</a><button class="btn pri" data-a="metaadd">Coller un deck méta</button></div>
   <p class="mut num" style="font-size:14px;margin:10px 0 6px">Core : ${nc} deck${nc>1?'s':''} · Infinity : ${ni} deck${ni>1?'s':''}</p>
   ${ms.length?`<div class="list">${ms.slice().reverse().map(m=>{const n=Object.values(m.cards).reduce((a,b)=>a+b,0);return `<div class="it" style="grid-template-columns:auto minmax(0,1fr) auto"><span class="dinks">${inkDots(deckInks(m.cards))}</span><div><b class="nm" style="display:block">${esc(m.name)}</b><div class="sub">${m.fmt==='inf'?'Infinity':'Core'} · ${n} cartes · ${esc(m.date||'')}</div></div><button class="x" data-a="metadel" data-id="${esc(m.id)}" aria-label="Supprimer">×</button></div>`}).join('')}</div>`:''}</div>
   <div class="card" style="margin-top:12px"><h3 class="gh" style="margin-top:0">2 · Générer un deck</h3>
-  <div class="flt" style="margin:0"><select class="in" data-co="fmt" aria-label="Format">${o('core','Core',CO.fmt)}${o('inf','Infinity',CO.fmt)}</select><select class="in" data-co="i1" aria-label="Encre 1">${ik(CO.i1)}</select><select class="in" data-co="i2" aria-label="Encre 2">${ik(CO.i2)}</select>
-  <select class="in" data-co="style" aria-label="Style">${o('mid','Équilibré',CO.style)}${o('aggro','Agressif',CO.style)}${o('control','Contrôle',CO.style)}</select><select class="in" data-co="own" aria-label="Cartes" style="grid-column:span 2">${o('','Toutes les cartes',CO.own)}${o('1','Remplacer par mes cartes',CO.own)}</select>${ms.length?`<select class="in wide" data-co="useMeta" aria-label="Decks méta">${o('','Decks méta : renforcer les synergies',CO.useMeta||'')}${o('copy','Decks méta : reprendre le plus joué',CO.useMeta||'')}</select>`:''}</div>
+  ${seg('fmt',[['core','Core construit'],['inf','Infinity']])}
+  <div class="coinks">${Object.keys(INKS).map(k=>`<button class="hex${sel.includes(k)?' on':''}" data-a="coink" data-v="${k}" style="--c:${INKS[k][1]}" aria-label="${INKS[k][0]}">${iIcon(k,'hi')}</button>`).join('')}</div>
+  <p class="mut" style="font-size:13px;text-align:center;margin:2px 0 10px">${sel.length?sel.map(i=>INKS[i][0]).join(' + ')+(sel.length<2?' + le coach choisit':''):'Aucune encre : le coach choisit'}</p>
+  ${seg('style',[['aggro','Agressif'],['mid','Midrange'],['control','Contrôle']])}
+  ${seg('own',[['','Toutes les cartes'],['1','Avec mes cartes']])}
+  ${ms.length?`<select class="in" style="width:100%" data-co="useMeta" aria-label="Decks méta">${o('','Decks méta : renforcer les synergies',CO.useMeta||'')}${o('copy','Decks méta : reprendre le plus joué',CO.useMeta||'')}</select>`:''}
   <button class="btn pri" style="margin-top:10px;width:100%" data-a="coachgo">Générer le deck</button>
   <p class="mut" style="font-size:13px;margin:8px 0 0">${ms.length?'Les decks méta collés servent à repérer les cartes qui marchent ensemble : le coach les favorise dans ses propositions.':'Ajoute quelques decks méta pour que le coach repère les cartes qui marchent ensemble en tournoi.'}</p></div>`;
 }
@@ -1561,6 +1567,8 @@ document.addEventListener('click',e=>{
   else if(a==='dfmt'){const d=ST.decks[deckId];if(d){d.fmt=b.dataset.v==='inf'?'inf':'core';d.upd=Date.now();save('decks');render()}}
   else if(a==='chap'){F.coll.from=view;F.coll.set=b.dataset.s;F.coll.q='';F.coll.own='';F.coll.sort='set';F.coll.lim=240;F.coll.grid=1;if(view!=='coll'){view='coll'}window.scrollTo(0,0);render()}
   else if(a==='chapback')chapBack();
+  else if(a==='coset'){CO[b.dataset.k]=b.dataset.v;render()}
+  else if(a==='coink'){const v=b.dataset.v,l=[CO.i1,CO.i2].filter(Boolean);const i=l.indexOf(v);if(i>=0)l.splice(i,1);else{l.push(v);if(l.length>2)l.shift()}CO.i1=l[0]||'';CO.i2=l[1]||'';render()}
   else if(a==='coachgo'){CO.jit=0;CO.seen=new Set();coachBuild()}
   else if(a==='coregen'){const al=CO.alts||[];if(CO.res&&CO.res.src!=='meta'&&CO.ai<al.length-1){CO.ai++;CO.res=al[CO.ai];showCoach()}else{CO.jit=Math.min(3,(CO.jit||0)+1.2);coachBuild()}toast('Nouvelle proposition')}
   else if(a==='coachsave'){const r=CO.res;if(!r)return;const id=newDeck('Coach '+r.inks.map(i=>(INKS[i]||[i])[0]).join('/')+' '+(CO.fmt==='inf'?'Infinity':'Core'),{...r.cards});ST.decks[id].fmt=CO.fmt;save('decks');closeSheet();DV.coach=false;DV.tab='deck';view='decks';render();toast('Deck créé')}
