@@ -552,7 +552,7 @@ const full=c=>c.name+(c.ver?' - '+c.ver:'');
 const inkOf=c=>(c.inks&&c.inks.length?c.inks:(c.ink?[c.ink]:[]));
 const dotBg=c=>{const k=inkOf(c).map(i=>(INKS[i]||[0,'var(--steel)'])[1]);return k.length>1?`linear-gradient(90deg,${k[0]} 50%,${k[1]} 50%)`:(k[0]||'var(--steel)')};
 
-let CARDS=[],BY={},SETS=[],HIST={},NAMEIDX={},EO={},ALIAS={};
+let CARDS=[],BY={},SETS=[],HIST={},NAMEIDX={},EO={},ALIAS={},SUBFR={};
 let ST={coll:{},decks:{},prices:{},cfg:structuredClone(DEF),meta:[],wish:{}};
 let view='home',deckId=null,online=null,cloud='off',status='',sheetId=null,moversCache=null;
 const F={coll:{q:'',ink:'',set:'',rar:'',own:'',sort:'set',lim:240,grid:1},mkt:{q:'',ink:'',set:'',rar:'',own:'1',sort:'val',lim:80},deck:{q:'',ink:'',set:'',rar:'',own:'',sort:'cost',lim:30,cost:'',core:'1'}};
@@ -607,7 +607,7 @@ function mergeCards(list){
 function fromLJ(c){
   const set0=String(c.setCode||''),pg=c.promoGrouping?String(c.promoGrouping):'',sp=!pg&&/special/.test(String(c.rarity||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''))&&/^\d+$/.test(set0),set=pg||set0,num=String(c.number??'');
   const col=String(c.color||'').split('-').map(normInk).filter(Boolean),im=c.images?(c.images.full||c.images.thumbnail||''):'',ex=c.externalLinks||{},co=c.allowedInFormats&&c.allowedInFormats.Core;
-  return {id:(sp?'S'+set:set)+'-'+num,set:sp?'S'+set:set,num,...(pg?{ch:set0}:{}),name:c.name||'',ver:c.version||'',inks:col,ink:col[0]||'',cost:c.cost??null,iw:!!c.inkwell,rar:normRar(c.rarity),type:(TYFR[c.type]||c.type||'')+((c.subtypes||[]).some(x=>/^(song|chanson)$/i.test(x))?' · Chanson':''),cls:(c.subtypes||[]).filter(x=>!/^(song|chanson)$/i.test(x)).join(' · '),str:c.strength??null,wil:c.willpower??null,lore:c.lore??null,txtfr:c.fullText||'',kw:Array.isArray(c.keywordAbilities)?c.keywordAbilities:[],move:c.moveCost??null,fv:(()=>{const f=c.foilTypes;if(!Array.isArray(f)||!f.length)return undefined;const n=f.some(x=>/^none$/i.test(x)),y=f.some(x=>!/^none$/i.test(x));return n&&y?'both':y?'foil':n?'normal':undefined})(),img:/^https:\/\//.test(im)?im:'',th:/^https:\/\//.test((c.images||{}).thumbnail||'')?c.images.thumbnail:'',cm:/^https:\/\//.test(ex.cardmarketUrl||'')?ex.cardmarketUrl:'',cmid:ex.cardmarketId||null,tcgu:/^https:\/\//.test(ex.tcgPlayerUrl||'')?ex.tcgPlayerUrl:'',core:co?(co.allowed!==false&&!co.bannedSince):undefined,banned:!!(co&&co.bannedSince),fr:true,lj:true,eo:false,...(c.dual?{dual:true,fv:'both'}:{}),...(c.lang==='en'?{eo:true,fr:false,txt:c.fullText||'',txtfr:''}:{})};
+  return {id:(sp?'S'+set:set)+'-'+num,set:sp?'S'+set:set,num,...(pg?{ch:set0}:{}),name:c.name||'',ver:c.version||'',inks:col,ink:col[0]||'',cost:c.cost??null,iw:!!c.inkwell,rar:normRar(c.rarity),type:(TYFR[c.type]||c.type||'')+((c.subtypes||[]).some(x=>/^(song|chanson)$/i.test(x))?' · Chanson':''),cls:(c.subtypes||[]).filter(x=>!/^(song|chanson)$/i.test(x)).join(' · '),str:c.strength??null,wil:c.willpower??null,lore:c.lore??null,txtfr:c.fullText||'',kw:Array.isArray(c.keywordAbilities)?c.keywordAbilities:[],move:c.moveCost??null,fv:(()=>{const f=c.foilTypes;if(!Array.isArray(f)||!f.length)return undefined;const n=f.some(x=>/^none$/i.test(x)),y=f.some(x=>!/^none$/i.test(x));return n&&y?'both':y?'foil':n?'normal':undefined})(),img:/^https:\/\//.test(im)?im:'',th:/^https:\/\//.test((c.images||{}).thumbnail||'')?c.images.thumbnail:'',cm:/^https:\/\//.test(ex.cardmarketUrl||'')?ex.cardmarketUrl:'',cmid:ex.cardmarketId||null,tcgu:/^https:\/\//.test(ex.tcgPlayerUrl||'')?ex.tcgPlayerUrl:'',core:co?(co.allowed!==false&&!co.bannedSince):undefined,banned:!!(co&&co.bannedSince),fr:true,lj:true,eo:false,...(Array.isArray(c.tg)?{tg:c.tg}:{}),...(c.dual?{dual:true,fv:'both'}:{}),...(c.lang==='en'?{eo:true,fr:false,txt:c.fullText||'',txtfr:''}:{})};
 }
 function dedupeQ(){
   const m={};for(const c of CARDS)m[c.id]=c;let ch=false;
@@ -622,6 +622,7 @@ function sameCard(o,c){if(o.cmid&&c.cmid)return String(o.cmid)===String(c.cmid);
 const GHOSTS=['10-0'];
 function mergeLJ(j,prune){
   const arr=Array.isArray(j)?j:(j&&j.cards)||[];if(!arr.length)return 0;
+  if(j&&j.subfr&&typeof j.subfr==='object'){SUBFR={...SUBFR,...j.subfr};try{idb.set('subfr',SUBFR)}catch(e){}}
   if(j&&j.alias&&typeof j.alias==='object'){ALIAS={...ALIAS,...j.alias};try{idb.set('alias',ALIAS)}catch(e){}}
   const m={};for(const c of CARDS)m[c.id]=c;let n=0;const seen=new Set();
   for(const r of arr){if(!r||r.setCode==null||r.number==null)continue;const c=fromLJ(r);const o=m[c.id];seen.add(c.id);
@@ -889,6 +890,48 @@ function buildFor(inks,o){
   const kw={};for(const [x,q] of deck){const t=(x.c.txtfr||'')+' '+(x.c.txt||'');for(const k of KW)if(k[0].test(t))kw[k[2]]=(kw[k[2]]||0)+q}
   return {inks,cards,score,keys,top,kw,ink:inkable()};
 }
+/* ---------- coach : moteur de synergies ---------- */
+const RNAME={'r:draw':'pioche','r:removal':'élimination','r:ramp':"accélération d'encre",'r:lore':'gain de lore','r:heal':'soin','r:tutor':'recherche de cartes','r:discard':'défausse adverse','r:protect':'protection','r:evasive':'évasif','r:rush':'attaque rapide'};
+const TNAME={Song:'Chansons',Item:'Objets',Location:'Lieux',Action:'Actions',Damage:'Dommages',Inkwell:"Réserve d'encre",Banish:'Bannissement',Singer:'Chanteurs'};
+const themeName=t=>t?(TNAME[t]||SUBFR[t]||t):'Meilleures cartes';
+const tgs=c=>c.tg||[];
+const hasT=(c,t)=>tgs(c).includes(t);
+function roleB(c,st){let b=0;if(hasT(c,'r:draw'))b+=1.4;if(hasT(c,'r:removal'))b+=st==='aggro'?1.2:2;if(hasT(c,'r:ramp'))b+=st==='control'?1:.5;if(hasT(c,'r:tutor'))b+=.8;if(hasT(c,'r:protect'))b+=.4;if(hasT(c,'r:evasive'))b+=st==='aggro'?1:.5;if(hasT(c,'r:lore'))b+=.6;return b}
+function synPool(inks,o){const m={};for(const c of CARDS){if(!legalFor(c,o.fmt))continue;const ci=inkOf(c);if(!ci.length||!ci.every(i=>inks.includes(i)))continue;
+  const k=full(c).toLowerCase(),p=m[k];if(!p||(!p.tg&&c.tg)||(o.own&&dOwned(c.id,c)>dOwned(p.id,p))||(/^\d+$/.test(c.set)&&!/^\d+$/.test(p.set)&&!(!c.tg&&p.tg)))m[k]=c}
+  return Object.values(m).map(c=>({c,cap:o.own?Math.min(4,dOwned(c.id,c)):4})).filter(x=>x.cap>0)}
+const GENERIC=new Set(['Hero','Ally','Villain','Action','Damage','Banish','Inkwell']);
+function synBuild(inks,o){
+  const pool=synPool(inks,o);if(pool.length<18)return [];
+  for(const x of pool)x.b=cscore(x.c,o.style)+roleB(x.c,o.style);
+  const pay={},prov={};for(const x of pool)for(const t of tgs(x.c)){if(t.startsWith('w:'))(pay[t.slice(2)]=pay[t.slice(2)]||[]).push(x);else if(t.startsWith('p:'))(prov[t.slice(2)]=prov[t.slice(2)]||[]).push(x)}
+  const themes=[null,...Object.keys(pay).filter(t=>!GENERIC.has(t)&&pay[t].length>=2&&(prov[t]||[]).length>=(t==='Song'||t==='Item'||t==='Location'?4:6))];
+  const out=[];for(const th of themes){const r=assemble(pool,th,pay,prov,inks,o);if(r)out.push(r)}
+  return out}
+function assemble(pool,th,pay,prov,inks,o){
+  const np=th?(prov[th]||[]).length:0,nw=th?(pay[th]||[]).length:0,names={};
+  for(const x of pool){const n=x.c.name;names[n]=(names[n]||0)+1}
+  for(const x of pool){let s=x.b;if(th){if(hasT(x.c,'w:'+th))s+=2.6+Math.min(np,14)*.12;if(hasT(x.c,'p:'+th))s+=.9+Math.min(nw,8)*.3}
+    if(hasT(x.c,'shift')&&names[x.c.name]>1)s+=1.2;else if(names[x.c.name]>1&&pool.some(y=>y!==x&&y.c.name===x.c.name&&hasT(y.c,'shift')))s+=.6;x.s=s}
+  const P=pool.slice().sort((a,b)=>b.s-a.s),tgt=CURVE[o.style].slice(),deck=new Map();let n=0;
+  const add=(x,q)=>{q=Math.min(q,x.cap-(deck.get(x)||0),60-n);if(q<=0)return 0;deck.set(x,(deck.get(x)||0)+q);n+=q;return q};
+  for(let b=1;b<=7;b++){let need=tgt[b];for(const x of P){if(need<=1)break;if(Math.min(7,Math.max(1,x.c.cost??1))!==b)continue;need-=add(x,4)}}
+  for(const x of P){if(n>=60)break;if(!deck.has(x))add(x,4)}
+  for(const x of P){if(n>=60)break;add(x,4)}
+  if(n<60)return null;
+  const cnt=t=>[...deck].reduce((a,[x,q])=>a+(hasT(x.c,t)?q:0),0),inkable=()=>[...deck].reduce((a,[x,q])=>a+(x.c.iw?q:0),0);
+  const swap=(need,test)=>{let g=0;while(need()&&g++<12){const cand=P.find(x=>test(x)&&!deck.has(x));if(!cand)break;const worst=[...deck].filter(([x])=>!test(x)&&!(th&&(hasT(x.c,'w:'+th)))).sort((a,b)=>a[0].s-b[0].s)[0];if(!worst)break;const q=Math.min(worst[1],cand.cap);deck.set(worst[0],worst[1]-q);if(!deck.get(worst[0]))deck.delete(worst[0]);n-=q;add(cand,q)}};
+  const minDraw=o.style==='aggro'?4:7,minRem=o.style==='aggro'?4:7;
+  swap(()=>cnt('r:draw')<minDraw,x=>hasT(x.c,'r:draw'));
+  swap(()=>cnt('r:removal')<minRem,x=>hasT(x.c,'r:removal'));
+  swap(()=>inkable()<44,x=>x.c.iw);
+  let score=[...deck].reduce((a,[x,q])=>a+x.s*q,0);
+  if(th){const w=cnt('w:'+th),p=cnt('p:'+th);score+=Math.min(w,16)*Math.min(p,30)*.05}
+  score+=Math.min(cnt('r:draw'),10)*.6+Math.min(cnt('r:removal'),12)*.6-(inkable()<44?(44-inkable())*1.5:0);
+  const cards={};for(const [x,q] of deck)cards[x.c.id]=q;
+  const roles={};for(const k in RNAME){const v=cnt(k);if(v)roles[k]=v}
+  const keys=[...deck].filter(([x])=>th?hasT(x.c,'w:'+th):true).sort((a,b)=>b[0].s-a[0].s).slice(0,4).map(([x])=>full(x.c));
+  return {src:'auto',inks,cards,score,theme:th,keys,roles,nPay:th?cnt('w:'+th):0,nProv:th?cnt('p:'+th):0,ink:inkable()}}
 function claudePrompt(){
   const fmt=CO.fmt==='core'?'Core constructed (sets légaux actuels en tournoi officiel)':'Infinity constructed';
   const inks=[CO.i1,CO.i2].filter(Boolean).map(i=>INKS[i][0]);
@@ -1105,15 +1148,21 @@ function coachBuild(){
   let res=metaBuild();
   if(!res){const o={fmt:CO.fmt,style:CO.style,own:CO.own},ink=Object.keys(INKS);let pairs=[];
     if(CO.i1&&CO.i2&&CO.i1!==CO.i2)pairs=[[CO.i1,CO.i2]];else{const f=CO.i1||CO.i2;for(let i=0;i<6;i++)for(let j=i+1;j<6;j++)if(!f||ink[i]===f||ink[j]===f)pairs.push([ink[i],ink[j]])}
-    let best=null;for(const p of pairs){const r=buildFor(p,o);if(r&&(!best||r.score>best.score))best=r}
-    if(best)res={src:'auto',inks:best.inks,cards:best.cards,keys:best.keys,top:best.top}}
-  CO.res=res;
+    let all=[];for(const p of pairs)all=all.concat(synBuild(p,o));
+    all.sort((a,b)=>b.score-a.score);const seen=new Set();CO.alts=all.filter(r=>{const k=r.inks.join('/')+'|'+r.theme;if(seen.has(k))return false;seen.add(k);return true}).slice(0,5);CO.ai=0;
+    res=CO.alts[0]||null;
+    if(!res){let best=null;for(const p of pairs){const r=buildFor(p,o);if(r&&(!best||r.score>best.score))best=r}if(best)res={src:'auto',inks:best.inks,cards:best.cards,keys:best.keys,top:best.top}}}
+  CO.res=res;showCoach()}
+function showCoach(){const res=CO.res;
   if(!res)return sheetModal(`<div class="shd"><h2>Pas assez de cartes</h2><button class="x" data-a="close" aria-label="Fermer">×</button></div><p class="mut">Impossible de réunir 60 cartes avec ces critères${CO.own?' dans ta collection':''}. Essaie d'autres encres, ou « Toutes les cartes ».</p>`);
   const d={cards:res.cards,fmt:CO.fmt},s=deckStats(d),mx=Math.max(1,...s.curve);
-  const why=res.src==='meta'?`Construit à partir de <b>${res.metaN} deck${res.metaN>1?'s':''} méta</b> de ta bibliothèque.${res.core.length?`<br><b>Cœur du deck</b> (dans 80 % des listes ou plus) : ${esc(res.core.join(', '))}.`:''}${res.filled?`<br><b>${res.filled} cartes ajoutées automatiquement</b> pour compléter à 60 (pas assez de cartes communes aux decks méta).`:''}${res.subs.length?`<br><b>Remplacements avec tes cartes :</b> ${res.subs.map(x=>esc(x[2]+'× '+x[0]+' → '+x[1])).join(' ; ')}.`:''}`:`<b>Mode automatique</b>, sans deck méta : il se base sur les stats et les effets des cartes, c'est moins fiable. Ajoute des decks de tournoi dans la bibliothèque méta pour de vraies propositions.${res.keys?`<br><b>Cartes clés :</b> ${esc(res.keys.join(', '))}.`:''}`;
+  if(!res)return;
+  const syn=res.theme!==undefined?`<b>Thème : ${esc(themeName(res.theme))}</b>${res.theme?` · ${res.nPay} cartes qui en profitent, ${res.nProv} qui l'alimentent`:''}.<br>${Object.entries(res.roles||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${v} ${RNAME[k]}`).join(' · ')}${res.keys&&res.keys.length?`<br><b>Cartes clés :</b> ${esc(res.keys.join(', '))}.`:''}`:'';
+  const alts=(CO.alts||[]).length>1&&res.src!=='meta'?`<div class="chips" style="margin:8px 0 0">${CO.alts.map((r,i)=>`<button class="chip${i===CO.ai?' on':''}" data-a="coalt" data-i="${i}">${inkDots(r.inks)} ${esc(themeName(r.theme))}</button>`).join('')}</div>`:'';
+  const why=res.src==='meta'?`Construit à partir de <b>${res.metaN} deck${res.metaN>1?'s':''} méta</b> de ta bibliothèque.${res.core.length?`<br><b>Cœur du deck</b> (dans 80 % des listes ou plus) : ${esc(res.core.join(', '))}.`:''}${res.filled?`<br><b>${res.filled} cartes ajoutées automatiquement</b> pour compléter à 60 (pas assez de cartes communes aux decks méta).`:''}${res.subs.length?`<br><b>Remplacements avec tes cartes :</b> ${res.subs.map(x=>esc(x[2]+'× '+x[0]+' → '+x[1])).join(' ; ')}.`:''}`:(syn||`<b>Mode automatique</b> : il se base sur les stats et les effets des cartes.${res.keys?`<br><b>Cartes clés :</b> ${esc(res.keys.join(', '))}.`:''}`);
   const ids=s.ids.slice().sort((a,b)=>(BY[a].cost??0)-(BY[b].cost??0));
   sheetModal(`<div class="shd"><h2>${inkDots(res.inks)} ${esc(res.inks.map(i=>(INKS[i]||[i])[0]).join(' / '))} · ${CO.fmt==='inf'?'Infinity':'Core'}</h2><button class="x" data-a="close" aria-label="Fermer">×</button></div>
-  <div class="card" style="font-size:15px;margin:8px 0">${why}</div>
+  <div class="card" style="font-size:15px;margin:8px 0">${why}${alts}</div>
   <div class="curve">${s.curve.map((v,i)=>`<div><b>${v||''}</b><i style="height:${v/mx*90}%"></i><span>${i===9?'9+':i}</span></div>`).join('')}</div>
   <div class="stats" style="margin-top:10px"><div class="kpi"><b class="num">${s.tot}</b><small>cartes</small></div><div class="kpi"><b class="num">${s.tot?Math.round(s.iw/s.tot*100):0}%</b><small>encrables</small></div><div class="kpi"><b class="num ${s.miss?'dn':'up'}">${s.miss}</b><small>à acheter</small></div><div class="kpi"><b class="num">${E(s.missCost)}</b><small>coût Cardmarket</small></div></div>
   <div class="grid sm" style="margin-top:12px">${ids.map(id=>{const c=BY[id],q=res.cards[id],have=dOwned(id,c);return `<div class="cell"><span class="tile">${face(c)}${pic(c)}</span><div class="cap"><b>×${q}</b>${have<q?`<b class="dn">manque ${q-have}</b>`:''}</div></div>`}).join('')}</div>
@@ -1427,6 +1476,7 @@ document.addEventListener('click',e=>{
   else if(a==='smore'){SFlim+=180;render()}
   else if(a==='more'){F[b.dataset.c].lim+=150;render()}
   else if(a==='drem'){const d=ST.decks[deckId],c=BY[id];if(!d||!c)return;const fn=full(c);const k=(d.cards[id]?id:null)||Object.keys(d.cards).find(x=>BY[x]&&full(BY[x])===fn);if(!k)return;d.cards[k]--;if(d.cards[k]<=0)delete d.cards[k];d.upd=Date.now();save('decks');render()}
+  else if(a==='coalt'){const r=(CO.alts||[])[+b.dataset.i];if(r){CO.ai=+b.dataset.i;CO.res=r;showCoach()}}
   else if(a==='fopen'){const f=F[b.dataset.c];f.open=!f.open;render()}
   else if(a==='freset'){const f=F[b.dataset.c];f.ink='';if(b.dataset.c!=='coll')f.set='';f.rar='';f.own=b.dataset.c==='mkt'?'1':'';render()}
   else if(a==='refresh'){if(RFR)return;RFR=true;render();Promise.resolve(daily(true)).then(()=>remoteData(true)).catch(()=>{}).finally(()=>{RFR=false;moversCache=null;render()})}
@@ -1533,6 +1583,7 @@ const fmtVer=t=>t?new Date(t).toLocaleString('fr-FR',{day:'numeric',month:'long'
   await idb.open();
   const [c,s,hi,eo]=await Promise.all([idb.get('cards'),idb.get('sets'),idb.get('hist'),idb.get('eo')]);
   if(eo&&typeof eo==='object')EO=eo;
+  try{const sf2=await idb.get('subfr');if(sf2&&typeof sf2==='object')SUBFR={...sf2,...SUBFR}}catch(e){}
   try{const al=await idb.get('alias');if(al&&typeof al==='object')ALIAS={...al,...ALIAS}}catch(e){}
   if(Array.isArray(c)){mergeCards(c);try{dedupeQ()}catch(e){}}if(Array.isArray(s))for(const x of s)if(!SETS.find(y=>y.code===x.code))SETS.push(x);if(hi&&typeof hi==='object')HIST=hi;
   render();

@@ -346,6 +346,79 @@ jobs:
               print("Promo en normale et foil :", k2, c.get("name"), "-", c.get("version"), "(" + why + ")")
           print(nd, "promos en deux finitions")
 
+          # Étiquettes de synergie pour le coach (lues sur le texte anglais, plus régulier)
+          try:
+              import re as _re
+              enk = {key(c): c for c in en.get("cards", []) if c.get("setCode") is not None and c.get("number") is not None}
+              frk2 = {key(c): c for c in fr.get("cards", []) if c.get("setCode") is not None and c.get("number") is not None}
+              BORN = {"Storyborn", "Dreamborn", "Floodborn"}
+              subs = {}
+              for c in en.get("cards", []):
+                  for s_ in c.get("subtypes") or []:
+                      if s_ not in BORN and s_ != "Song":
+                          subs[s_] = subs.get(s_, 0) + 1
+              SUBS = [s_ for s_, n_ in subs.items() if n_ >= 6]
+              subfr = {}
+              for k_, c in enk.items():
+                  f_ = frk2.get(k_)
+                  if f_ and len(f_.get("subtypes") or []) == len(c.get("subtypes") or []):
+                      for a_, b_ in zip(c.get("subtypes") or [], f_.get("subtypes") or []):
+                          subfr.setdefault(a_, b_)
+              R = [
+                  ("r:draw", r"\bdraws? (a|an|\d+|that many|cards?)\b|\bdraw a card\b"),
+                  ("r:removal", r"\bbanish (chosen|all|each|another|up to|that|them)\b|deal \d+ damage to (chosen|each|all|another|up to|them)|return (chosen|another chosen|up to \d+ chosen) (opposing )?(character|item|location)s?[^.]*?(their|its|owners?'?s?) (player's )?hand|put chosen [^.]*? on the bottom"),
+                  ("r:ramp", r"(put|puts|add)[^.]{0,60}\binto (your|their) inkwell"),
+                  ("r:lore", r"\bgain \d+ lore\b|\bgains? \d+ lore\b|loses? \d+ lore"),
+                  ("r:heal", r"remove up to \d+ damage"),
+                  ("r:tutor", r"search (your|their) deck|look at the top \d+ cards"),
+                  ("r:discard", r"(opponent|player)s? [^.]{0,40}discards?"),
+                  ("r:protect", r"\b(Bodyguard|Ward|Resist)\b"),
+                  ("r:evasive", r"\bEvasive\b"),
+                  ("r:rush", r"\bRush\b|\bChallenger\b"),
+              ]
+              WANT = [("Song", r"\bsongs?\b|\bsing\b|\bsings\b"), ("Item", r"\bitems?\b"), ("Location", r"\blocations?\b"),
+                      ("Action", r"\bactions?\b"), ("Damage", r"\bdamaged\b"), ("Inkwell", r"\binkwell\b"), ("Banish", r"is banished|are banished")]
+              ntag = 0
+              for c in cards:
+                  k_ = key(c)
+                  ec = enk.get(k_) or c
+                  t_ = str(ec.get("fullText") or "")
+                  tg = []
+                  for nm_, rx in R:
+                      if _re.search(rx, t_, _re.I):
+                          tg.append(nm_)
+                  own = [s_ for s_ in (ec.get("subtypes") or []) if s_ not in BORN]
+                  for s_ in own:
+                      tg.append("p:" + s_)
+                  ty = str(ec.get("type") or "")
+                  if "Song" in (ec.get("subtypes") or []):
+                      tg.append("p:Song")
+                  for x_ in ("Item", "Location", "Action"):
+                      if x_ in ty:
+                          tg.append("p:" + x_)
+                  if _re.search(r"\bSinger \d", t_):
+                      tg.append("p:Singer")
+                  if "r:removal" in tg and "damage" in t_.lower():
+                      tg.append("p:Damage")
+                  if "r:ramp" in tg:
+                      tg.append("p:Inkwell")
+                  body = _re.sub(r"\((?:[^()]|\([^()]*\))*\)", "", t_)  # sans les rappels de règles entre parenthèses
+                  for s_ in SUBS:
+                      if _re.search(r"\b" + _re.escape(s_) + r"s?\b", body):
+                          tg.append("w:" + s_)
+                  for w_, rx in WANT:
+                      if _re.search(rx, body, _re.I) and ("p:" + w_) not in tg:
+                          tg.append("w:" + w_)
+                  if _re.search(r"\bShift \d", t_):
+                      tg.append("shift")
+                  if tg:
+                      c["tg"] = sorted(set(tg))
+                      ntag += 1
+              print(ntag, "cartes étiquetées pour le coach,", len(SUBS), "classes suivies")
+          except Exception as e:
+              subfr = {}
+              print("Étiquetage du coach impossible :", e)
+
           frk = {key(c): c for c in fr.get("cards", []) if c.get("setCode") is not None and c.get("number") is not None}
           alias = {}
           for c in en.get("cards", []):
@@ -355,7 +428,7 @@ jobs:
               if f2 and f2.get("name") and c.get("name") and f2["name"] != c["name"]:
                   alias.setdefault(c["name"], f2["name"])
           with open(OUT + "/data/cards.json", "w", encoding="utf-8") as f:
-              json.dump({"built": __import__("datetime").datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"), "sets": sets, "cards": cards, "alias": alias}, f, ensure_ascii=False, separators=(",", ":"))
+              json.dump({"built": __import__("datetime").datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"), "sets": sets, "cards": cards, "alias": alias, "subfr": subfr}, f, ensure_ascii=False, separators=(",", ":"))
           print(len(alias), "noms anglais reliés à leur nom français")
           print(len(cards), "cartes ->", OUT + "/data/cards.json")
 
