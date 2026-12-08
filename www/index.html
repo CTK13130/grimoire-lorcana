@@ -53,7 +53,7 @@ main{max-width:900px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-i
 .lore{position:fixed;left:0;right:0;top:0;bottom:calc(66px + env(safe-area-inset-bottom));z-index:25;display:grid;padding:calc(env(safe-area-inset-top) + 10px) 10px 10px;touch-action:manipulation;user-select:none;-webkit-user-select:none;color:#3a2410;
  background:radial-gradient(130% 80% at 30% 20%,#fbf0d6 0%,#f5e3bd 55%,#ecd5a6 100%);--lg:#c4a86d}
 .lore::before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(115deg,rgba(255,255,255,.0) 0 40px,rgba(255,255,255,.18) 40px 42px,rgba(255,255,255,0) 42px 120px);opacity:.6}
-.lore.n1{grid-template:1fr/1fr}.lore.n2,.lore.tour{grid-template:1fr 1fr/1fr}.lore.n3{grid-template:1fr 1fr/1fr 1fr}.lore.n3 .lz:first-child{grid-column:1/-1}.lore.n4{grid-template:1fr 1fr/1fr 1fr}
+.lore.n1{grid-template:1fr/1fr}.lore.n2,.lore.tour{grid-template:1fr 1fr/1fr}.lore.n3{grid-template:1fr 1fr/1fr 1fr}.lore.n3 .lz:first-of-type{grid-column:1/-1}.lore.n4{grid-template:1fr 1fr/1fr 1fr}
 .lcor{position:absolute;width:30%;max-width:150px;aspect-ratio:1;pointer-events:none;color:var(--lg)}.lcor svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.6}
 .lcor.tl{top:calc(env(safe-area-inset-top) + 6px);left:6px}.lcor.tr{top:calc(env(safe-area-inset-top) + 6px);right:6px;transform:scaleX(-1)}.lcor.bl{bottom:6px;left:6px;transform:scaleY(-1)}.lcor.br{bottom:6px;right:6px;transform:scale(-1,-1)}
 .lz{position:relative;min-height:0}
@@ -92,8 +92,11 @@ main{max-width:900px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-i
 .lore.tour .ldiv{display:none}
 .lore.art{gap:6px;background:#140e08}.lore.art::before,.lore.art .lcor,.lore.art .ldiv{display:none}
 .lore.art .lz{border-radius:18px;overflow:hidden;background:#2a1d10}
-.lore.art .lz::before{content:"";position:absolute;inset:0;background-image:linear-gradient(180deg,rgba(18,10,4,.05),rgba(18,10,4,.42)),var(--bg);background-size:cover;background-position:center;z-index:0}
-.lore.art .lz::after{content:"";position:absolute;inset:0;border-radius:18px;box-shadow:inset 0 0 0 2px rgba(240,210,138,.55);pointer-events:none;z-index:3}
+.lore.art .lz{container-type:size}
+.lore.art .lbg{position:absolute;left:50%;top:50%;width:100cqw;height:100cqh;transform:translate(-50%,-50%);background-image:var(--bg);background-size:cover;background-position:center;z-index:0}
+@container (max-aspect-ratio: 4/5){.lore.art .lbg{width:100cqh;height:100cqw;transform:translate(-50%,-50%) rotate(90deg)}}
+.lore.art .lz::after{content:"";position:absolute;inset:0;border-radius:18px;background:linear-gradient(180deg,rgba(18,10,4,.04),rgba(18,10,4,.4));box-shadow:inset 0 0 0 2px rgba(240,210,138,.55);pointer-events:none;z-index:1}
+.lore.art .lzu,.lore.art .lzd{z-index:2}.lore.art .lzc{z-index:3}
 .lore.art .lzname{color:#fff8e6;text-shadow:0 2px 6px rgba(0,0,0,.75),0 0 2px rgba(0,0,0,.9)}
 .lore.art .lpm{background:rgba(251,240,214,.88);color:#3a2410;box-shadow:0 2px 8px rgba(0,0,0,.3)}.lore.art .lpm.m{background:rgba(251,240,214,.62);color:#5a3f20}
 .lore.art .ldia svg{filter:drop-shadow(0 4px 10px rgba(0,0,0,.45))}
@@ -1472,7 +1475,7 @@ const fmtT=x=>{x=Math.ceil(x);return String(Math.floor(x/60)).padStart(2,'0')+':
 function vLore(){const L=loreSt(),tour=L.mode==='tour',n=tour?2:L.n;
   const zone=i=>{const v=L.v[i]||0,rot=(n===2&&i===0)||(n===3&&i===0)||(n===4&&i<2);
     const bi=(i%4)+1,bg=L.bg!=='plain'?` style="--bg:url(bg/lore${bi}.jpg),url(https://raw.githubusercontent.com/${OTA_REPO}/main/www/bg/lore${bi}.jpg)"`:'';
-    return `<div class="lz${rot?' rot':''}${v>=20?' win':''}" data-lz="${i}"${bg}><button class="lzu" data-a="lore" data-p="${i}" data-d="1" aria-label="Joueur ${i+1} : +1 lore"></button><button class="lzd" data-a="lore" data-p="${i}" data-d="-1" aria-label="Joueur ${i+1} : −1 lore"></button>
+    return `<div class="lz${rot?' rot':''}${v>=20?' win':''}" data-lz="${i}"${bg}>${bg?'<span class="lbg"></span>':''}<button class="lzu" data-a="lore" data-p="${i}" data-d="1" aria-label="Joueur ${i+1} : +1 lore"></button><button class="lzd" data-a="lore" data-p="${i}" data-d="-1" aria-label="Joueur ${i+1} : −1 lore"></button>
     <div class="lzc"><div class="lzrow"><div class="ldia">${LDIA}<span class="lzn num">${v}</span></div></div><div class="lzname">Joueur ${n===2?2-i:i+1}</div><b class="lzw">Victoire !</b></div></div>`};
   const t=tLeft(L);
   return `<div class="lore ${tour?'tour':'n'+n}${L.bg!=='plain'?' art':''}" data-noswipe="1"><span class="lcor tl">${LCOR}</span><span class="lcor tr">${LCOR}</span><span class="lcor bl">${LCOR}</span><span class="lcor br">${LCOR}</span>
