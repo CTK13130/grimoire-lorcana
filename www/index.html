@@ -49,6 +49,26 @@ main{max-width:900px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-i
 .hero{background:var(--pan);border:1px solid var(--line);border-radius:18px;padding:20px;position:relative;overflow:hidden}
 .hero{text-align:center}.hero .kpis{text-align:left}
 .hero::after{content:none;display:none}
+.chd{display:flex;align-items:center;gap:10px;margin:2px 0 10px}
+.chd .dot{flex:none}
+.cht{flex:1;min-width:0}
+.cht h2{font-size:22px;line-height:1.15}
+.chv{font:500 14px 'GLSans',Poppins,sans-serif;margin-top:2px}
+.heart{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:var(--pan2);display:grid;place-items:center;color:var(--mut);transition:transform .15s}
+.heart svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.heart.on{color:#ff5c7a;background:color-mix(in srgb,#ff5c7a 16%,transparent)}
+.heart.on svg{fill:currentColor;animation:hpop .3s ease}
+@keyframes hpop{0%{transform:scale(.6)}60%{transform:scale(1.2)}100%{transform:scale(1)}}
+.heart:active{transform:scale(.9)}
+.cq{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:8px 12px;margin-bottom:6px}
+.cqi{display:flex;flex-direction:column;align-items:center;gap:2px}
+.cqi small{font-size:12px;display:inline-flex;align-items:center;gap:3px}
+.cq .stp button{width:32px;height:32px}
+.cqv{display:flex;flex-direction:column;align-items:flex-end;margin-left:auto}
+.cqv small{font-size:12px}
+.cqv b{font-size:18px;color:var(--gold)}
+.cpos{text-align:center;font-size:12px;margin:2px 0 4px}
+
 .vfin{position:absolute;left:5px;bottom:5px;z-index:3;display:inline-flex;align-items:center;gap:3px;font:700 10px/1 'GLSans',Poppins,sans-serif;padding:3px 6px;border-radius:6px;background:rgba(0,0,0,.72);color:#fff}.vfin.f{background:linear-gradient(90deg,#f2b12d,#8b4fa3,#1d8cc9);color:#fff}.vfin .fic{width:11px;height:11px}
 .vo{position:absolute;top:5px;right:5px;z-index:3;font:700 10px/1 'GLSans',Poppins,sans-serif;letter-spacing:.04em;padding:3px 6px;border-radius:6px;background:rgba(0,0,0,.72);color:#fff;border:1px solid rgba(255,255,255,.35)}
 .tick{position:relative;display:inline-flex;align-items:center;gap:8px;margin-top:10px;padding:6px 14px 6px 6px;border-radius:99px;font-weight:700}
@@ -1210,8 +1230,7 @@ function openCard(id){
   const decks=Object.values(ST.decks);
   const pv=(s,f)=>{const v=p[s]?p[s][f]:null;return v==null||v===''?'':String(v).replace('.',',')};
   const mh=(p.h||[]).slice(-12).reverse();
-  $('#sheet').innerHTML=`<div class="grab"></div><div class="shd"><span class="dot" style="margin-top:10px;background:${dotBg(c)}"></span><h2>${esc(c.name)}${c.ver?`<div class="mut" style="font:500 15px 'GLSans',Poppins,sans-serif;margin-top:4px">${esc(c.ver)}</div>`:''}</h2><button class="x" data-a="close" aria-label="Fermer">×</button></div>${NAV.indexOf(id)>=0?`<div class="navc"><button class="x" data-a="prev" aria-label="Carte précédente"${NAV.indexOf(id)?'':' disabled'}>‹</button><span class="mut num">${NAV.indexOf(id)+1} / ${NAV.length} · glisse pour changer</span><button class="x" data-a="next" aria-label="Carte suivante"${NAV.indexOf(id)<NAV.length-1?'':' disabled'}>›</button></div>`:''}
-  <div class="sec" style="margin-top:6px;margin-bottom:14px"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><h2>Dans ma collection</h2><button class="btn sm${(ST.wish||{})[id]?' pri':''}" data-a="wish" data-id="${esc(id)}">${(ST.wish||{})[id]?'♥ Souhaitée':'♡ Liste de souhaits'}</button></div><div class="card" style="display:flex;gap:20px;flex-wrap:wrap">${hv(0)?`<div><small class="mut">Normales</small><div class="stp"><button data-a="q" data-id="${esc(id)}" data-f="0" data-d="-1" aria-label="Retirer">−</button><b class="num">${k[0]}</b><button data-a="q" data-id="${esc(id)}" data-f="0" data-d="1" aria-label="Ajouter">+</button></div></div>`:''}${hv(1)?`<div><small class="mut fol">${FOIL} Brillantes</small><div class="stp foil"><button data-a="q" data-id="${esc(id)}" data-f="1" data-d="-1" aria-label="Retirer">−</button><b class="num">${k[1]}</b><button data-a="q" data-id="${esc(id)}" data-f="1" data-d="1" aria-label="Ajouter">+</button></div></div>`:''}${fvOf(c)!=='both'?`<small class="mut" style="flex-basis:100%">Cette carte n'existe qu'en ${fvOf(c)==='foil'?'brillante':'normale'}.</small>`:''}<div><small class="mut">Valeur</small><div class="num" style="font-weight:700;font-size:20px;color:var(--gold)">${E(lineVal(id))}</div></div></div></div>
+  $('#sheet').innerHTML=`<div class="grab"></div><div class="chd"><span class="dot" style="background:${dotBg(c)}"></span><div class="cht"><h2>${esc(c.name)}</h2>${c.ver?`<div class="mut chv">${esc(c.ver)}</div>`:''}</div><button class="heart${(ST.wish||{})[id]?' on':''}" data-a="wish" data-id="${esc(id)}" aria-label="${(ST.wish||{})[id]?'Retirer de la liste de souhaits':'Ajouter à la liste de souhaits'}" aria-pressed="${(ST.wish||{})[id]?'true':'false'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.6C1.5 7.4 3.7 4 7.1 4c2 0 3.6 1.1 4.9 2.9C13.3 5.1 14.9 4 16.9 4c3.4 0 5.6 3.4 4.4 6.9-1.8 5-9.3 9.6-9.3 9.6z"/></svg></button></div><div class="cq">${hv(0)?`<div class="cqi"><small class="mut">Normale</small><div class="stp"><button data-a="q" data-id="${esc(id)}" data-f="0" data-d="-1" aria-label="Retirer une normale">−</button><b class="num">${k[0]}</b><button data-a="q" data-id="${esc(id)}" data-f="0" data-d="1" aria-label="Ajouter une normale">+</button></div></div>`:''}${hv(1)?`<div class="cqi"><small class="mut fol">${FOIL} Brillante</small><div class="stp foil"><button data-a="q" data-id="${esc(id)}" data-f="1" data-d="-1" aria-label="Retirer une brillante">−</button><b class="num">${k[1]}</b><button data-a="q" data-id="${esc(id)}" data-f="1" data-d="1" aria-label="Ajouter une brillante">+</button></div></div>`:''}<div class="cqv"><small class="mut">Valeur</small><b class="num">${E(lineVal(id))}</b></div></div>${NAV.indexOf(id)>=0&&NAV.length>1?`<div class="cpos mut num">${NAV.indexOf(id)+1} / ${NAV.length}</div>`:''}
   <div class="big">${face(c)}${pic(c,'',1)}</div>
   ${(()=>{const v=fvOf(c),cell=(f,lab)=>{const u=unit(id,f);return `<div><small class="mut">${lab}</small><div class="num" style="font:700 22px 'GLSans',Poppins,sans-serif;color:var(--gold)">${u[1]?E(u[0]):'—'}</div><small class="mut">${esc(SRC[u[1]]||'pas de cote')}${u[1]==='cm'?' · moy. 30 j':''}</small></div>`};
     return `<div class="card" style="display:flex;gap:10px;justify-content:space-around;text-align:center;margin-bottom:10px">${v==='both'?(only===1?'':cell(0,only===0?'Cote · version normale':'Cote normale'))+(only===0?'':cell(1,only===1?'Cote · version foil':'Cote brillante')):cell(v==='foil'?1:0,v==='foil'?'Cote · existe uniquement en brillante':'Cote · existe uniquement en normale')}</div>${(()=>{if(v==='both')return '';const o=v==='foil'?c.cm30:c.cm30f,m=unit(id,v==='foil'?1:0)[0];return o!=null&&Math.abs(o-m)>0.01?`<p class="mut" style="font-size:12.5px;margin:-4px 0 10px;text-align:center">Cardmarket affiche aussi ${E(o)} sur sa ligne « ${v==='foil'?'normale':'brillante'} » pour cette carte. L'appli utilise la cote ${v==='foil'?'brillante':'normale'}.</p>`:''})()}`})()}
@@ -1243,7 +1262,7 @@ function stepCard(dir){
 }
 {let x0=null,y0=null,t0=0;const sh=document.getElementById('sheet');
  sh.addEventListener('touchstart',e=>{if(!sheetId||e.target.closest('input,textarea,select'))return x0=null;const t=e.touches[0];x0=t.clientX;y0=t.clientY;t0=Date.now()},{passive:true});
- sh.addEventListener('touchend',e=>{if(x0==null)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5&&Date.now()-t0<700)stepCard(dx<0?1:-1)},{passive:true});}
+ sh.addEventListener('touchend',e=>{if(x0==null)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;if(dy>90&&Math.abs(dy)>Math.abs(dx)*1.5&&sh.scrollTop<=0&&Date.now()-t0<800){closeSheet();return}if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5&&Date.now()-t0<700)stepCard(dx<0?1:-1)},{passive:true});}
 function closeSheet(){sheetId=null;$('#ov').classList.remove('on');$('#sheet').classList.remove('on')}
 function sheetModal(html){sheetId=null;$('#sheet').innerHTML=`<div class="grab"></div>`+html;$('#ov').classList.add('on');$('#sheet').classList.add('on')}
 
