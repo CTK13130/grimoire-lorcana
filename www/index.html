@@ -76,7 +76,7 @@ main{max-width:900px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-i
 .chd .dot{flex:none}
 .cht{flex:1;min-width:0;text-align:center}
 .cink{flex:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center;position:relative}.cink .cii{width:38px;height:38px;object-fit:contain}.cink.two .cii{width:28px;height:28px;position:absolute}.cink.two .cii:first-child{left:0;top:0}.cink.two .cii:last-child{right:0;bottom:0}
-.cht h2{font-size:22px;line-height:1.15}
+.cht h2{font-size:22px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:clip;text-wrap:nowrap}
 .chv{font:500 14px 'GLSans',Poppins,sans-serif;margin-top:2px}
 .heart{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:var(--pan2);display:grid;place-items:center;color:var(--mut);transition:transform .15s}
 .heart svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
@@ -1268,6 +1268,7 @@ const SETTOT={};
 function cardNo(c){if(!/^\d+$/.test(c.set||''))return c.num+'/'+(c.set||'').replace(/^S/,'');
   if(SETTOT[c.set]==null)SETTOT[c.set]=CARDS.filter(x=>x.set===c.set&&/^\d+$/.test(x.num||'')&&!/^(enchanted|epic|iconic|special)$/.test(x.rar)).reduce((m,x)=>Math.max(m,+x.num),0)||'?';
   return c.num+'/'+SETTOT[c.set]}
+function fitTitle(){const h=document.querySelector('#sheet .cht h2');if(!h)return;let fs=22;h.style.fontSize=fs+'px';while(h.scrollWidth>h.clientWidth+1&&fs>11){fs-=0.5;h.style.fontSize=fs+'px'}}
 function openCard(id){
   sheetId=id;const c=BY[id]||{id,name:id,ver:''},only=c.dual&&SHV!=null?SHV:null,hv=f=>hasV(c,f)&&(only==null||only===f),k=cnt(id),p=ST.prices[id]||{},h=HIST[id]||[];
   const enName=(c.en||(c.name+(c.ver?' '+c.ver:''))).replace(/\s+-\s+/g,' '),nm=encodeURIComponent(enName),frName=encodeURIComponent(c.name+(c.ver?' '+c.ver:''));
@@ -1291,6 +1292,7 @@ function openCard(id){
   <div class="links">${c.cm?`<a class="lfr" href="${esc(cmUrl+'&sellerCountry=12')}" target="_blank" rel="noopener">🇫🇷 Moins cher en français · vendeurs français</a>`:''}<a href="${esc(cmUrl)}" target="_blank" rel="noopener">Toutes les offres sur Cardmarket</a></div></div></div>
 `;
   $('#ov').classList.add('on');$('#sheet').classList.add('on');
+  fitTitle();try{document.fonts.ready.then(fitTitle)}catch(e){}
 }
 let NAV=[],SHV=null;
 function navList(){
