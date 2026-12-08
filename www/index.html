@@ -49,6 +49,7 @@ main{max-width:900px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-i
 .hero{background:var(--pan);border:1px solid var(--line);border-radius:18px;padding:20px;position:relative;overflow:hidden}
 .hero{text-align:center}.hero .kpis{text-align:left}
 .hero::after{content:none;display:none}
+.rfr{position:absolute;top:10px;right:10px;z-index:5;width:38px;height:38px;border-radius:50%;border:0;background:color-mix(in srgb,var(--pan2) 85%,transparent);color:var(--gold);display:grid;place-items:center;backdrop-filter:blur(4px)}.rfr svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.rfr.on svg{animation:rspin 1s linear infinite}@keyframes rspin{to{transform:rotate(360deg)}}
 .wavg{display:block;font-size:11px;opacity:.75}.wfr{display:inline-block;margin-top:6px;font-size:13px;color:var(--gold);text-decoration:none;padding:5px 10px;border:1px solid var(--line);border-radius:99px}
 .mlist{display:flex;flex-direction:column;gap:8px}
 .mi{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;align-items:start;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:10px}
@@ -908,7 +909,7 @@ function vHome(){
   const mrow=x=>{const c=BY[x.id];return `<div class="it"><span class="dot" style="background:${dotBg(c||{})}"></span><div><button class="nm" data-a="card" data-id="${esc(x.id)}">${esc(c?full(c):x.id)}</button><div class="sub">×${owned(x.id)} · ${esc(x.id)}</div></div><b class="num ${x.d>0?'up':'dn'}">${x.d>0?'+':''}${E(x.d)}</b></div>`};
   const sets=SETS.map(s=>{const all=CARDS.filter(c=>c.set===s.code),own=all.filter(c=>owned(c.id)).length;return {s,all:all.length,own}}).filter(x=>x.all);
   const src=online===true||PRICES?'Cotes Cardmarket (moyenne 30 jours)':online===false?'Cotes en ligne indisponibles ici : prix manuels et forfaits utilisés':'Cotes du dernier relevé';
-  return `<section class="hero">${(()=>{return carHTML()})()}<small class="mut">Valeur estimée de la collection</small><div class="big num">${E(t.v)}</div>
+  return `<section class="hero"><button class="rfr${RFR?' on':''}" data-a="refresh" aria-label="Rafraîchir les cotes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 21v-5h-5"/></svg></button>${(()=>{return carHTML()})()}<small class="mut">Valeur estimée de la collection</small><div class="big num">${E(t.v)}</div>
   ${mv.length?`<div class="tick ${day>0?'up':day<0?'dn':'eq'}"><span class="tarr" aria-hidden="true">${day>0?'<svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>':day<0?'<svg viewBox="0 0 24 24"><path d="M3 7l6 6 4-4 8 8"/><path d="M15 17h6v-6"/></svg>':'<svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg>'}</span><b class="num">${day>0?'+':''}${E(day)}</b><small>${day>0?'en hausse':day<0?'en baisse':'stable'} depuis le ${esc(mv[0].since.split('-').reverse().join('/'))}</small></div>`:''}
   <div class="kpis"><div class="kpi"><b class="num">${t.n.toLocaleString('fr-FR')}</b><small>cartes</small></div><div class="kpi"><b class="num">${t.u.toLocaleString('fr-FR')}</b><small>uniques</small></div><div class="kpi"><b class="num">${Object.keys(ST.decks).length}</b><small>decks</small></div></div></section>`+`<div class="sec">${vChapters(true)}</div>`;
 }
@@ -1231,12 +1232,7 @@ function vCfg(){
   <label class="btn pri" for="csvf">Choisir collection.csv</label><input id="csvf" type="file" accept=".csv,text/csv,text/plain" hidden>
   <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:15px"><input type="checkbox" id="repl" checked style="width:20px;height:20px"> Remplacer la collection actuelle</label>
   <details style="margin-top:8px"><summary class="mut">Ou coller le contenu du CSV</summary><textarea class="in" id="csvt" style="margin-top:8px"></textarea><button class="btn" style="margin-top:8px" data-a="csvpaste">Importer le texte</button></details></div></div>
-  <div class="sec"><h2>Base de cartes et cotes</h2><div class="card"><p style="margin:0 0 6px">${CARDS.filter(c=>c.fr).length.toLocaleString('fr-FR')} cartes en français intégrées · ${CARDS.filter(c=>c.txtfr).length.toLocaleString('fr-FR')} avec effet en français · ${CARDS.filter(c=>c.usd!=null).length.toLocaleString('fr-FR')} avec cote TCGplayer${CARDS.filter(c=>c.stub).length?' · '+CARDS.filter(c=>c.stub).length+' fiches partielles':''}</p>
-  <p class="mut" style="margin:0 0 10px;font-size:14px">Noms, versions, classes, coûts et légalité Core sont intégrés. LorcanaJSON (lorcanajson.org) ajoute les effets en français, les derniers sets et les bannissements : l'appli le relit tous les 3 jours. L'API Lorcast fournit les cotes TCGplayer en dollars, une fois par jour. L'appli la relit à chaque ouverture si le dernier relevé a plus de 20 h.${online===false?' <b class="dn">Depuis cette page, les téléchargements automatiques sont bloqués.</b> Télécharge le fichier français sur lorcanajson.org (Téléchargements → Français → allCards.json, la version non zippée) puis importe-le ici. Pour les cotes, utilise la version installable.':''}</p>
-  <div class="btns"><button class="btn pri" data-a="sync">Mettre à jour maintenant</button><label class="btn" for="ljf">Importer allCards.json (fr)</label><input id="ljf" type="file" accept=".json,application/json" hidden><label class="btn" for="jsonf">Importer des JSON Lorcast</label><input id="jsonf" type="file" accept=".json,application/json" multiple hidden></div></div></div>
-  <div class="sec"><h2>Calcul de la valeur</h2><div class="card mut" style="font-size:15px">La valeur de chaque carte est la moyenne des ventes Cardmarket sur 30 jours (normale ou brillante). Une carte sans cote Cardmarket n'est pas comptée.</div></div>
-  <div class="sec"><h2>Format Core</h2><div class="card mut" style="font-size:15px">Core actuel : sets 9 à 14 (rotation du 17 juillet 2026, données LorcanaJSON du 5 décembre 2026). Une carte réimprimée dans un de ces sets reste jouable. Les bannissements s'appliquent dès que la base LorcanaJSON est chargée.</div></div>
-  <div class="sec"><h2>Mises à jour</h2><div class="card"><p style="margin:0 0 4px">Version du ${esc(fmtVer(curVer()))}${window.__otaApplied?' · installée instantanément':''}</p><p class="mut" style="font-size:14px;margin:0 0 10px">Quand une modification est envoyée sur GitHub, l'appli la télécharge toute seule en quelques minutes et te propose de redémarrer. Pas besoin de réinstaller l'APK (sauf pour les nouvelles images et cotes intégrées).</p><div class="btns">${otaReady?'<button class="btn pri" data-a="otago">Redémarrer sur la nouvelle version</button>':''}<button class="btn" data-a="otacheck">Vérifier maintenant</button>${window.__otaApplied?'<button class="btn" data-a="otareset">Revenir à la version de l\'APK</button>':''}</div></div></div>
+  <div class="sec"><h2>Mises à jour</h2><div class="card"><p style="margin:0 0 4px">Version du ${esc(fmtVer(curVer()))}${window.__otaApplied?' · installée instantanément':''}</p><p class="mut" style="font-size:14px;margin:0 0 10px">Quand une modification est envoyée sur GitHub, l'appli la télécharge toute seule en quelques minutes et te propose de redémarrer. Les cartes et les cotes se mettent aussi à jour toutes seules : pas besoin de réinstaller l'APK.</p><div class="btns">${otaReady?'<button class="btn pri" data-a="otago">Redémarrer sur la nouvelle version</button>':''}<button class="btn" data-a="otacheck">Vérifier maintenant</button>${window.__otaApplied?'<button class="btn" data-a="otareset">Revenir à la version de l\'APK</button>':''}</div></div></div>
   <div class="sec"><h2>Sauvegarde</h2><div class="card"><p class="mut" style="margin:0 0 8px;font-size:14px">${cloud==='ok'?'Synchronisé avec ton compte Claude : tes données suivent sur téléphone et ordinateur.':'Données gardées sur cet appareil. Copie une sauvegarde de temps en temps.'}</p><div class="btns"><button class="btn" data-a="backup">Copier la sauvegarde</button></div>
   <details style="margin-top:8px"><summary class="mut">Restaurer une sauvegarde</summary><textarea class="in" id="rest" style="margin-top:8px"></textarea><button class="btn" style="margin-top:8px" data-a="restore">Restaurer</button></details></div></div>`;
 }
@@ -1386,6 +1382,7 @@ document.addEventListener('click',e=>{
   else if(a==='sback'){SFres=false;window.scrollTo(0,0);render()}
   else if(a==='smore'){SFlim+=180;render()}
   else if(a==='more'){F[b.dataset.c].lim+=150;render()}
+  else if(a==='refresh'){if(RFR)return;RFR=true;render();Promise.resolve(daily(true)).then(()=>remoteData(true)).catch(()=>{}).finally(()=>{RFR=false;moversCache=null;render()})}
   else if(a==='sync'){daily(true)}
   else if(a==='newdeck'){newDeck();ST.decks[deckId].fmt=CO.fmt==='inf'?'inf':'core';save('decks');DV.coach=false;DV.tab='add';window.scrollTo(0,0);render()}
   else if(a==='opendeck'){deckId=id;DV.tab='deck';window.scrollTo(0,0);render()}
@@ -1439,7 +1436,7 @@ const BUILD_TIME='__BUILD_TIME__',OTA_REPO='CTK13130/grimoire-lorcana';
 const buildTime=()=>/^\d{4}-/.test(BUILD_TIME)?Date.parse(BUILD_TIME):0;
 const curVer=()=>window.__otaDate||buildTime();
 let otaReady=false;
-let DBUILT='';
+let DBUILT='',RFR=false;
 async function remoteData(force){
   if(!force&&Date.now()-(ST.cfg.lastRD||0)<6*3600e3)return;
   try{const b=`https://raw.githubusercontent.com/${OTA_REPO}/data/`;
