@@ -638,6 +638,7 @@ input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--gold
 .chapl{content-visibility:auto;contain-intrinsic-size:auto 340px}
 .mi,.wi,.it.crow{content-visibility:auto;contain-intrinsic-size:auto 110px}
 .pf .prb i,.qst.foil{animation:none}
+html.scr .chapgen *,html.scr .chapgen,html.scr #sky .tw,html.scr .gico::after{animation-play-state:paused!important}
 </style>
 <div class="ov" id="ov" data-a="close"></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true"></section>
@@ -1118,7 +1119,7 @@ function carSet(i){const el=document.querySelector('.car');if(!el||!CAR.ids.leng
   const id=CAR.ids[CAR.i],c=BY[id],u=unit(id,0)[0];el.querySelector('.cnm').textContent=c?full(c):id;el.querySelector('.cpx').textContent=u?E(u):'';
   el.querySelectorAll('.cdots i').forEach((d,k)=>d.classList.toggle('on',k===CAR.i))}
 function carStart(){clearInterval(CAR.tm);if(!document.querySelector('.car')||CAR.ids.length<2)return;carSet(CAR.i);
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;CAR.tm=setInterval(()=>{if(document.hidden||sheetId)return;carSet(CAR.i+1)},3500)}
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;CAR.tm=setInterval(()=>{if(document.hidden||sheetId||document.documentElement.classList.contains('scr'))return;carSet(CAR.i+1)},3500)}
 {let x0=null,y0=null,t0=0,mode=null,sy0=0;
  document.addEventListener('touchstart',e=>{const t=e.touches[0];x0=t.clientX;y0=t.clientY;t0=Date.now();sy0=window.scrollY;
    mode=e.target.closest('.car')?'car':(sheetId||document.getElementById('sheet').classList.contains('on')||e.target.closest('[data-noswipe],input,textarea,select,.rg,.hexes,.chips,.irow,.tabs,.seg2,.grid .stp'))?null:'nav';
@@ -1168,7 +1169,7 @@ function vChapters(home){
   const lj=CARDS.some(c=>c.lj),by={};for(const c of CARDS){if(!c.name||c.stub)continue;if(lj&&!c.lj&&!/^\d+$/.test(c.set))continue;const k=chap(c);(by[k]=by[k]||[]).push(c)}
   const t=totals();
   const rows=Object.keys(by).sort(chapOrder).map(code=>{const l=by[code],own=l.filter(c=>owned(c.id)).length,val=l.reduce((a,c)=>a+lineVal(c.id),0);const cover=l.slice().sort((a,b)=>unit(b.id,0)[0]-unit(a.id,0)[0]||(b.rar==='enchanted')-(a.rar==='enchanted'))[0];
-    const lg=CLOGO[code],ik=[...new Set(l.flatMap(c=>c.inks||[]))].slice(0,2).map(i=>(INKS[i]||[0,'#3a3150'])[1]);return `<button class="chap chapl" data-a="chap" data-s="${esc(code)}" aria-label="${esc(setName(code))}">${lg?`<img class="chapimg" src="${lg}" alt="">`:`<span class="chapgen${CHBG[code]?' chapc2':''}" style="--a:${ik[0]||'#3a3150'};--b:${ik[1]||ik[0]||'#1c1826'};${chBg(code)}">${pic(cover,'chapbg')}${CMARK[code]?mk(code):chapName(code)}</span>`}<span class="chapt"><small class="mut">${/^\d+$/.test(code)?'Chapitre '+esc(code):/^Q/.test(code)?'Quête '+esc(code.slice(1)):'Hors chapitre · '+esc(code)}</small>${progRows(l)}${val?`<small class="mut num cval">${E(val)}</small>`:''}</span></button>`}).join('');
+    const lg=CLOGO[code],ik=[...new Set(l.flatMap(c=>c.inks||[]))].slice(0,2).map(i=>(INKS[i]||[0,'#3a3150'])[1]);return `<button class="chap chapl" data-a="chap" data-s="${esc(code)}" aria-label="${esc(setName(code))}">${lg?`<img class="chapimg" decoding="async" src="${lg}" alt="">`:`<span class="chapgen${CHBG[code]?' chapc2':''}" style="--a:${ik[0]||'#3a3150'};--b:${ik[1]||ik[0]||'#1c1826'};${chBg(code)}">${pic(cover,'chapbg')}${CMARK[code]?mk(code):chapName(code)}</span>`}<span class="chapt"><small class="mut">${/^\d+$/.test(code)?'Chapitre '+esc(code):/^Q/.test(code)?'Quête '+esc(code.slice(1)):'Hors chapitre · '+esc(code)}</small>${progRows(l)}${val?`<small class="mut num cval">${E(val)}</small>`:''}</span></button>`}).join('');
   return (home?'':`<h2 class="ptitle">Collection</h2><p class="mut pdesc" style="font-size:14px">${t.n.toLocaleString('fr-FR')} cartes · ${t.u.toLocaleString('fr-FR')} uniques · ${E(t.v)}</p>`)+`
   ${home?'':`<input class="in" type="search" placeholder="Chercher une carte dans tous les chapitres…" value="${esc(F.coll.q)}" data-f="coll" data-k="q" aria-label="Rechercher" style="margin-bottom:12px">`}
   <div class="chaps">${rows}</div>`;
@@ -1192,7 +1193,7 @@ function chapBack(){F.coll.set='';F.coll.q='';F.coll.rars=[];F.coll.inks=[];cons
 function vColl(){
   if(!F.coll.set&&!F.coll.q.trim())return vChapters();
   const l=filtered('coll'),f=F.coll;
-  return `<div style="display:flex;align-items:center;gap:10px"><h2 style="font-size:20px;flex:1;text-align:center">${f.set?esc(setName(f.set)):'Recherche'}</h2></div>${f.set?(()=>{const l=chapList(),i=l.indexOf(f.set);return `<p class="mut chint">‹ glisse pour changer de chapitre › · tire vers le bas pour revenir</p>`})():''}${f.set&&CLOGO[f.set]?`<img class="chapban" src="${CLOGO[f.set]}" alt="">`:f.set&&CMARK[f.set]?(()=>{const l=CARDS.filter(c=>chap(c)===f.set&&c.name),cv=l.slice().sort((a,b)=>(b.rar==='enchanted')-(a.rar==='enchanted'))[0],ik=[...new Set(l.flatMap(c=>c.inks||[]))].slice(0,2).map(i=>(INKS[i]||[0,'#3a3150'])[1]);return `<div class="chapgen chapban${CHBG[f.set]?' chapc2':''}" style="--a:${ik[0]||'#3a3150'};--b:${ik[1]||ik[0]||'#1c1826'};${chBg(f.set)}">${cv?pic(cv,'chapbg'):''}${mk(f.set)}</div>`})():''}${f.set?chapTools(f):filtersUI('coll')}
+  return `<div style="display:flex;align-items:center;gap:10px"><h2 style="font-size:20px;flex:1;text-align:center">${f.set?esc(setName(f.set)):'Recherche'}</h2></div>${f.set?(()=>{const l=chapList(),i=l.indexOf(f.set);return `<p class="mut chint">‹ glisse pour changer de chapitre › · tire vers le bas pour revenir</p>`})():''}${f.set&&CLOGO[f.set]?`<img class="chapban" decoding="async" src="${CLOGO[f.set]}" alt="">`:f.set&&CMARK[f.set]?(()=>{const l=CARDS.filter(c=>chap(c)===f.set&&c.name),cv=l.slice().sort((a,b)=>(b.rar==='enchanted')-(a.rar==='enchanted'))[0],ik=[...new Set(l.flatMap(c=>c.inks||[]))].slice(0,2).map(i=>(INKS[i]||[0,'#3a3150'])[1]);return `<div class="chapgen chapban${CHBG[f.set]?' chapc2':''}" style="--a:${ik[0]||'#3a3150'};--b:${ik[1]||ik[0]||'#1c1826'};${chBg(f.set)}">${cv?pic(cv,'chapbg'):''}${mk(f.set)}</div>`})():''}${f.set?chapTools(f):filtersUI('coll')}
   ${f.set?'':`<p class="mut" style="font-size:14px;margin:0 0 8px">${l.length.toLocaleString('fr-FR')} cartes</p>`}
   <div class="seg"><button class="btn sm${f.grid?' pri':''}" data-a="view" data-g="1">Grille d'images</button><button class="btn sm${f.grid?'':' pri'}" data-a="view" data-g="0">Liste</button></div>
   ${l.length?(f.grid?`<div class="grid">${l.slice(0,f.lim).map(tiles).join('')}</div>${l.length>f.lim?`<button class="btn" style="width:100%;margin-top:10px" data-a="more" data-c="coll">Afficher plus (${l.length-f.lim})</button>`:''}`:`<div class="list">${l.slice(0,f.lim).map(c=>row(c,'coll')).join('')}${l.length>f.lim?`<button class="more" data-a="more" data-c="coll">Afficher plus (${l.length-f.lim})</button>`:''}</div>`):`<div class="card empty"><p>Aucune carte ne correspond.${CARDS.length?'':' Importe ta collection dans Réglages.'}</p></div>`}`;
@@ -1356,7 +1357,7 @@ const chBg=k=>{const p=CHBG[k];return p?`background:radial-gradient(120% 95% at 
 const CMAR={"1":4.375,"2":2.534,"3":2.129,"4":1.886,"5":1.677,"6":1.447,"7":1.551,"8":1.518,"9":3.436,"10":1.305,"11":3.353,"12":2.022,"13":1.425,"14":1.538};
 function mk(k){const u=CMARK[k],ar=CMAR[k]||3,w=Math.min(84,78*322/600*ar),d=((+k||0)*0.73)%4;
   const sp=[[8,22,0],[90,18,1.3],[16,78,2.1],[84,74,.6],[50,8,2.8],[30,92,1.8],[70,90,3.4]].map(([x,y,t])=>`<i class="spk" style="left:${x}%;top:${y}%;animation-delay:-${(t+d).toFixed(2)}s"></i>`).join('');
-  return `${sp}<span class="mkw" style="width:${w.toFixed(1)}%;aspect-ratio:${ar};animation-delay:-${d.toFixed(2)}s"><img class="chapmark" src="${u}" alt=""><span class="shine" style="-webkit-mask-image:url(${u});mask-image:url(${u});animation-delay:-${(d*1.3).toFixed(2)}s"></span></span>`}
+  return `${sp}<span class="mkw" style="width:${w.toFixed(1)}%;aspect-ratio:${ar};animation-delay:-${d.toFixed(2)}s"><img class="chapmark" decoding="async" src="${u}" alt=""><span class="shine" style="-webkit-mask-image:url(${u});mask-image:url(${u});animation-delay:-${(d*1.3).toFixed(2)}s"></span></span>`}
 let chIO=null;function obsChap(){if(!('IntersectionObserver' in window)){document.querySelectorAll('.chapgen').forEach(e=>e.classList.add('run'));return}
   chIO=chIO||new IntersectionObserver(es=>es.forEach(e=>e.target.classList.toggle('run',e.isIntersecting)),{rootMargin:'60px'});
   document.querySelectorAll('.chapgen').forEach(e=>chIO.observe(e))}
@@ -1838,6 +1839,7 @@ const fmtVer=t=>t?new Date(t).toLocaleString('fr-FR',{day:'numeric',month:'long'
 if(!window.__otaHold)window.__otaStart();
 </script>
 <script>
+{let st0=0;addEventListener('scroll',()=>{const h=document.documentElement;if(!h.classList.contains('scr'))h.classList.add('scr');clearTimeout(st0);st0=setTimeout(()=>h.classList.remove('scr'),220)},{passive:true})}
 /* ciel étoilé (calque fixe dessiné une fois) + étoiles filantes (dessinées seulement quand il y en a) */
 (function(){
   const sky=document.createElement('div');sky.id='sky';sky.setAttribute('aria-hidden','true');
@@ -1876,7 +1878,7 @@ if(!window.__otaHold)window.__otaStart();
       if(dust.length<60&&Math.random()<.5)dust.push({x:m.x-ux*R(0,L*.3),y:m.y-uy*R(0,L*.3),vx:m.vx*.04+R(-12,12),vy:m.vy*.04+R(-6,14),t:0,life:R(.4,.8),r:R(.6,1.6),hue:m.hue})}
     for(let i=dust.length-1;i>=0;i--){const p=dust[i];p.t+=dt;if(p.t>p.life){dust.splice(i,1);continue}p.x+=p.vx*dt;p.y+=p.vy*dt;cx.fillStyle=`rgba(${p.hue},${(1-p.t/p.life)*.8})`;cx.fillRect(p.x,p.y,p.r,p.r)}
     cx.globalCompositeOperation='source-over'}
-  function tick(){clearTimeout(tm);if(!on)return;tm=setTimeout(()=>{if(!document.hidden&&!document.querySelector('.lore,.sheet.on'))shoot(Math.random()<.3);tick()},R(700,2400))}
+  function tick(){clearTimeout(tm);if(!on)return;tm=setTimeout(()=>{if(!document.hidden&&!document.documentElement.classList.contains('scr')&&!document.querySelector('.lore,.sheet.on'))shoot(Math.random()<.3);tick()},R(700,2400))}
   function sync(){const v=dark();sky.style.display=v?'block':'none';if(v&&!on){on=true;paint();par()}else if(!v&&on){on=false}clearTimeout(tm);if(on&&!rm.matches&&anim())tick()}
   window.__sky=()=>{if(on)paint();sync()};
   let rz=0;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(on){paint();par()}},250)});
