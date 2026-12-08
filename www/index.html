@@ -49,6 +49,17 @@ main{max-width:900px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-i
 .hero{background:var(--pan);border:1px solid var(--line);border-radius:18px;padding:20px;position:relative;overflow:hidden}
 .hero{text-align:center}.hero .kpis{text-align:left}
 .hero::after{content:none;display:none}
+.fbar{display:flex;gap:8px;margin:0 0 10px}.fbar .in{flex:1}
+.fbtn{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--pan);font-weight:600;color:var(--ink)}
+.fbtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.fbtn b{background:var(--gold);color:#1b1526;border-radius:99px;font-size:12px;padding:1px 7px}
+.fbtn.on{border-color:var(--gold);color:var(--gold)}
+.fpan{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:6px 12px 10px;margin:0 0 12px}
+.fgr{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.fgr:last-of-type{border-bottom:0}
+.fgl{font-size:13px;color:var(--mut);font-weight:600}
+.fgr .in{min-height:40px}
+
 .rfr{position:absolute;top:10px;right:10px;z-index:5;width:38px;height:38px;border-radius:50%;border:0;background:color-mix(in srgb,var(--pan2) 85%,transparent);color:var(--gold);display:grid;place-items:center;backdrop-filter:blur(4px)}.rfr svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.rfr.on svg{animation:rspin 1s linear infinite}@keyframes rspin{to{transform:rotate(360deg)}}
 .wavg{display:block;font-size:11px;opacity:.75}.wfr{display:inline-block;margin-top:6px;font-size:13px;color:var(--gold);text-decoration:none;padding:5px 10px;border:1px solid var(--line);border-radius:99px}
 .mlist{display:flex;flex-direction:column;gap:8px}
@@ -798,15 +809,19 @@ function filtered(ctx){
 function filtersUI(ctx,extra){
   const f=F[ctx];
   const o=(v,t,cur)=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc(t)}</option>`;
-  return `<div class="flt">
-  <input class="in wide" type="search" placeholder="Nom, classe, effet, 3-207…" value="${esc(f.q)}" data-f="${ctx}" data-k="q" aria-label="Rechercher">
-  <select class="in" data-f="${ctx}" data-k="ink" aria-label="Encre">${o('','Toutes encres',f.ink)}${Object.keys(INKS).map(k=>o(k,INKS[k][0],f.ink)).join('')}</select>
-  <select class="in" data-f="${ctx}" data-k="set" aria-label="Set">${o('','Tous sets',f.set)}${[...new Set(CARDS.filter(c=>c.name&&!c.stub).map(chap))].sort(chapOrder).map(k=>o(k,k+' · '+setName(k),f.set)).join('')}</select>
-  <select class="in" data-f="${ctx}" data-k="rar" aria-label="Rareté">${o('','Raretés',f.rar)}${Object.keys(RAR).map(k=>o(k,RAR[k],f.rar)).join('')}</select>
-  ${extra||''}
-  <select class="in" data-f="${ctx}" data-k="own" aria-label="Possession">${o('','Toutes les cartes',f.own)}${o('1','Possédées',f.own)}${o('0','Manquantes',f.own)}</select>
-  <select class="in" data-f="${ctx}" data-k="sort" aria-label="Tri">${o('set','Tri : set',f.sort)}${o('name','Tri : nom',f.sort)}${o('cost','Tri : coût',f.sort)}${o('val','Tri : valeur',f.sort)}${o('price','Tri : prix unitaire',f.sort)}${ctx==='mkt'?o('up','Tri : plus forte hausse',f.sort)+o('down','Tri : plus forte baisse',f.sort):''}</select>
-  </div>`;
+  const n=(f.ink?1:0)+(f.set&&ctx!=='coll'?1:0)+(f.rar?1:0)+(f.own&&!(ctx==='mkt'&&f.own==='1')?1:0);
+  const row=(lab,html)=>`<div class="fgr"><span class="fgl">${lab}</span>${html}</div>`;
+  return `<div class="fbar"><input class="in" type="search" placeholder="Nom, classe, effet, 3-207…" value="${esc(f.q)}" data-f="${ctx}" data-k="q" aria-label="Rechercher">
+  <button class="fbtn${f.open?' on':''}" data-a="fopen" data-c="${ctx}" aria-expanded="${f.open?'true':'false'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filtres${n?` <b>${n}</b>`:''}</button></div>
+  ${f.open?`<div class="fpan">
+  ${row('Encre',`<select class="in" data-f="${ctx}" data-k="ink" aria-label="Encre">${o('','Toutes les encres',f.ink)}${Object.keys(INKS).map(k=>o(k,INKS[k][0],f.ink)).join('')}</select>`)}
+  ${row('Chapitre',`<select class="in" data-f="${ctx}" data-k="set" aria-label="Chapitre">${o('','Tous les chapitres',f.set)}${[...new Set(CARDS.filter(c=>c.name&&!c.stub).map(chap))].sort(chapOrder).map(k=>o(k,setName(k),f.set)).join('')}</select>`)}
+  ${row('Rareté',`<select class="in" data-f="${ctx}" data-k="rar" aria-label="Rareté">${o('','Toutes les raretés',f.rar)}${Object.keys(RAR).map(k=>o(k,RAR[k],f.rar)).join('')}</select>`)}
+  ${extra?row('Autre',extra):''}
+  ${row('Cartes',`<select class="in" data-f="${ctx}" data-k="own" aria-label="Possession">${o('','Toutes les cartes',f.own)}${o('1','Possédées',f.own)}${o('0','Manquantes',f.own)}</select>`)}
+  ${row('Trier par',`<select class="in" data-f="${ctx}" data-k="sort" aria-label="Tri">${o('set','Numéro',f.sort)}${o('name','Nom',f.sort)}${o('cost','Coût',f.sort)}${o('val','Valeur',f.sort)}${o('price','Prix unitaire',f.sort)}${ctx==='mkt'?o('up','Plus forte hausse',f.sort)+o('down','Plus forte baisse',f.sort):''}</select>`)}
+  ${n?`<button class="lnk ctr" data-a="freset" data-c="${ctx}">Effacer les filtres</button>`:''}
+  </div>`:''}`;
 }
 const setName=code=>(/^S\d+$/.test(code)?'Cartes spéciales · '+(SETFR[code.slice(1)]||'Chapitre '+code.slice(1)):'')||SETFR[code]||((SETS.find(x=>x.code===code)||{}).name)||'Set '+code;
 
@@ -1219,8 +1234,7 @@ function vMktColl(){
     return `<div class="mi"><button class="tile mth" data-a="card" data-id="${esc(c.id)}" aria-label="${esc(full(c))}">${face(c)}${pic(c)}</button>
     <div class="mb"><button class="nm" data-a="card" data-id="${esc(c.id)}">${esc(full(c))}</button><div class="sub">${esc(cardNo(c))} · ${esc(setName(c.set))}</div>
     ${showN?line('Normale','',c.cm30,d.n,d.pn,k[0]):''}${showF?line(FOIL+' Brillante','fol',c.cm30f,d.f,d.pf,k[1]):''}</div></div>`}).join('');
-  return `<p class="mut pdesc" style="font-size:14px">Cotes Cardmarket (moyenne 30 jours) des cartes que tu possèdes, avec leur variation depuis le relevé précédent.</p>
-  <div class="mtot ${tot>0.005?'up':tot<-0.005?'dn':'eq'}"><small>Variation de ces cartes${since?' depuis le '+esc(since.split('-').reverse().join('/')):''}</small><b class="num">${tot>0.005?'▲ +':tot<-0.005?'▼ −':'= '}${E(Math.abs(tot))}</b></div>
+  return `<div class="mtot ${tot>0.005?'up':tot<-0.005?'dn':'eq'}"><small>${since?'Depuis le '+esc(since.split('-').reverse().join('/')):'Variation'}</small><b class="num">${tot>0.005?'▲ +':tot<-0.005?'▼ −':'= '}${E(Math.abs(tot))}</b></div>
   ${filtersUI('mkt')}
   <div class="mlist">${rows||`<div class="card empty"><p>Aucune carte</p></div>`}</div>
   ${l.length>f.lim?`<button class="btn" style="width:100%;margin-top:8px" data-a="more" data-c="mkt">Afficher plus (${l.length-f.lim})</button>`:''}`;
@@ -1382,6 +1396,8 @@ document.addEventListener('click',e=>{
   else if(a==='sback'){SFres=false;window.scrollTo(0,0);render()}
   else if(a==='smore'){SFlim+=180;render()}
   else if(a==='more'){F[b.dataset.c].lim+=150;render()}
+  else if(a==='fopen'){const f=F[b.dataset.c];f.open=!f.open;render()}
+  else if(a==='freset'){const f=F[b.dataset.c];f.ink='';if(b.dataset.c!=='coll')f.set='';f.rar='';f.own=b.dataset.c==='mkt'?'1':'';render()}
   else if(a==='refresh'){if(RFR)return;RFR=true;render();Promise.resolve(daily(true)).then(()=>remoteData(true)).catch(()=>{}).finally(()=>{RFR=false;moversCache=null;render()})}
   else if(a==='sync'){daily(true)}
   else if(a==='newdeck'){newDeck();ST.decks[deckId].fmt=CO.fmt==='inf'?'inf':'core';save('decks');DV.coach=false;DV.tab='add';window.scrollTo(0,0);render()}
