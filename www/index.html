@@ -49,6 +49,8 @@ main{max-width:900px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-i
 .hero{background:var(--pan);border:1px solid var(--line);border-radius:18px;padding:20px;position:relative;overflow:hidden}
 .hero{text-align:center}.hero .kpis{text-align:left}
 .hero::after{content:none;display:none}
+#main [data-a="more"],#main [data-a="dmore"],#main [data-a="smore"]{font-size:0!important;border:0!important;background:none!important;min-height:44px!important;display:grid!important;place-items:center}
+#main [data-a="more"]::after,#main [data-a="dmore"]::after,#main [data-a="smore"]::after{content:"";width:22px;height:22px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--gold);animation:rspin .8s linear infinite}
 .dch{margin:14px 0 8px;font-size:16px}.tile.inq{outline:2px solid var(--gold);outline-offset:2px}.pm.dpm{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:6px}.pm.dpm button{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--pan2);font-weight:700;font-size:18px}.pm.dpm button:disabled{opacity:.35}.pm.dpm b{min-width:18px;text-align:center}.dcap{justify-content:center;font-size:11px;gap:4px}
 .fbar{display:flex;gap:8px;margin:0 0 10px}.fbar .in{flex:1}
 .fbtn{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--pan);font-weight:600;color:var(--ink)}
@@ -1332,6 +1334,10 @@ function sheetModal(html){sheetId=null;$('#sheet').innerHTML=`<div class="grab">
 /* ---------- rendu ---------- */
 function top(){const t=$('#st');const s=status||(cloud==='ok'?'Synchronisé':online===true?'Cotes à jour':online===false?'Hors ligne':'Local');t.textContent=s;t.className='pill'+(cloud==='ok'||online===true?' ok':'')}
 function setSt(s){status=s;top()}
+let MOREIO=null;
+function obsMore(){if(!('IntersectionObserver' in window))return;if(MOREIO)MOREIO.disconnect();
+  MOREIO=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){MOREIO.unobserve(e.target);setTimeout(()=>{if(document.body.contains(e.target))e.target.click()},60)}},{rootMargin:'700px 0px'});
+  document.querySelectorAll('#main [data-a="more"],#main [data-a="dmore"],#main [data-a="smore"]').forEach(b=>MOREIO.observe(b))}
 function render(){
   top();
   const m=$('#main'),y=window.scrollY,ae=document.activeElement,aid=ae&&ae.dataset&&ae.dataset.k?ae.dataset.f+':'+ae.dataset.k:null,sel=ae&&ae.selectionStart;
@@ -1341,6 +1347,7 @@ function render(){
   window.scrollTo(0,y);
   if(sheetId)openCard(sheetId);
   try{obsChap()}catch(e){}
+  try{obsMore()}catch(e){}
   try{carStart()}catch(e){}
 }
 function go(v){view=v;try{history.replaceState(null,'','#'+v)}catch(e){location.hash=v}window.scrollTo(0,0);render()}
