@@ -1,0 +1,24 @@
+name: analyse
+on: workflow_dispatch
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          python3 - <<'PY'
+          import json,urllib.request,collections,sys
+          sys.path.insert(0,'.github/scripts')
+          from coach_mech import mech_tags
+          en=json.loads(urllib.request.urlopen(urllib.request.Request("https://lorcanajson.org/files/current/en/allCards.json",headers={"User-Agent":"GrimoireLorcana-build/1.0"}),timeout=120).read())
+          cs=en["cards"];cnt=collections.Counter();ex=collections.defaultdict(list)
+          print("SAMPLE", repr(cs[100].get("fullText"))[:300])
+          for c in cs:
+              tg=mech_tags(c.get("fullText"),c.get("type"),c.get("subtypes"),c.get("cost"))
+              for t in tg:
+                  cnt[t]+=1
+                  if len(ex[t])<5: ex[t].append((c.get("fullName") or c.get("name"))+" :: "+str(c.get("fullText") or "").replace("\n"," ")[:140])
+          for t,n in sorted(cnt.items()):
+              print(f"== {t} {n}")
+              for e in ex[t]: print("   ",e)
+          PY
