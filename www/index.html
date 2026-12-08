@@ -930,12 +930,12 @@ function chapTools(f){
     ${R.length||I.length?`<button class="lnk ctr" data-a="cfclear">Effacer les filtres</button>`:''}
   </div>`}
 function chapList(){const lj=CARDS.some(c=>c.lj),k=new Set();for(const c of CARDS){if(!c.name||c.stub)continue;if(lj&&!c.lj&&!/^\d+$/.test(c.set))continue;k.add(chap(c))}return [...k].sort(chapOrder)}
-function chapStep(d){const l=chapList(),i=l.indexOf(F.coll.set);if(i<0)return false;const j=i+d;if(j<0||j>=l.length)return false;F.coll.set=l[j];F.coll.q='';window.scrollTo(0,0);render();return true}
+function chapStep(d){const l=chapList(),i=l.indexOf(F.coll.set);if(i<0||l.length<2)return false;const j=(i+d+l.length)%l.length;F.coll.set=l[j];F.coll.q='';window.scrollTo(0,0);render();return true}
 function chapBack(){F.coll.set='';F.coll.q='';F.coll.rars=[];F.coll.inks=[];const fr=F.coll.from;F.coll.from='';window.scrollTo(0,0);if(fr==='home')go('home');else render()}
 function vColl(){
   if(!F.coll.set&&!F.coll.q.trim())return vChapters();
   const l=filtered('coll'),f=F.coll;
-  return `<div style="display:flex;align-items:center;gap:10px"><h2 style="font-size:20px;flex:1;text-align:center">${f.set?esc(setName(f.set)):'Recherche'}</h2></div>${f.set?(()=>{const l=chapList(),i=l.indexOf(f.set);return `<p class="mut chint">${i>0?'‹ ':''}glisse pour changer de chapitre${i<l.length-1?' ›':''} · tire vers le bas pour revenir</p>`})():''}${f.set&&CLOGO[f.set]?`<img class="chapban" src="${CLOGO[f.set]}" alt="">`:f.set&&CMARK[f.set]?(()=>{const l=CARDS.filter(c=>chap(c)===f.set&&c.name),cv=l.slice().sort((a,b)=>(b.rar==='enchanted')-(a.rar==='enchanted'))[0],ik=[...new Set(l.flatMap(c=>c.inks||[]))].slice(0,2).map(i=>(INKS[i]||[0,'#3a3150'])[1]);return `<div class="chapgen chapban${CHBG[f.set]?' chapc2':''}" style="--a:${ik[0]||'#3a3150'};--b:${ik[1]||ik[0]||'#1c1826'};${chBg(f.set)}">${cv?pic(cv,'chapbg'):''}${mk(f.set)}</div>`})():''}${f.set?chapTools(f):filtersUI('coll')}
+  return `<div style="display:flex;align-items:center;gap:10px"><h2 style="font-size:20px;flex:1;text-align:center">${f.set?esc(setName(f.set)):'Recherche'}</h2></div>${f.set?(()=>{const l=chapList(),i=l.indexOf(f.set);return `<p class="mut chint">‹ glisse pour changer de chapitre › · tire vers le bas pour revenir</p>`})():''}${f.set&&CLOGO[f.set]?`<img class="chapban" src="${CLOGO[f.set]}" alt="">`:f.set&&CMARK[f.set]?(()=>{const l=CARDS.filter(c=>chap(c)===f.set&&c.name),cv=l.slice().sort((a,b)=>(b.rar==='enchanted')-(a.rar==='enchanted'))[0],ik=[...new Set(l.flatMap(c=>c.inks||[]))].slice(0,2).map(i=>(INKS[i]||[0,'#3a3150'])[1]);return `<div class="chapgen chapban${CHBG[f.set]?' chapc2':''}" style="--a:${ik[0]||'#3a3150'};--b:${ik[1]||ik[0]||'#1c1826'};${chBg(f.set)}">${cv?pic(cv,'chapbg'):''}${mk(f.set)}</div>`})():''}${f.set?chapTools(f):filtersUI('coll')}
   ${f.set?'':`<p class="mut" style="font-size:14px;margin:0 0 8px">${l.length.toLocaleString('fr-FR')} cartes</p>`}
   <div class="seg"><button class="btn sm${f.grid?' pri':''}" data-a="view" data-g="1">Grille d'images</button><button class="btn sm${f.grid?'':' pri'}" data-a="view" data-g="0">Liste</button></div>
   ${l.length?(f.grid?`<div class="grid">${l.slice(0,f.lim).map(tiles).join('')}</div>${l.length>f.lim?`<button class="btn" style="width:100%;margin-top:10px" data-a="more" data-c="coll">Afficher plus (${l.length-f.lim})</button>`:''}`:`<div class="list">${l.slice(0,f.lim).map(c=>row(c,'coll')).join('')}${l.length>f.lim?`<button class="more" data-a="more" data-c="coll">Afficher plus (${l.length-f.lim})</button>`:''}</div>`):`<div class="card empty"><p>Aucune carte ne correspond.${CARDS.length?'':' Importe ta collection dans Réglages.'}</p></div>`}`;
@@ -1268,7 +1268,7 @@ function navList(){
   return [];
 }
 function stepCard(dir){
-  const i=NAV.indexOf(sheetId);if(i<0)return;const j=i+dir;if(j<0||j>=NAV.length)return;
+  const i=NAV.indexOf(sheetId);if(i<0||NAV.length<2)return;const j=(i+dir+NAV.length)%NAV.length;
   const sh=$('#sheet');SHV=null;openCard(NAV[j]);sh.scrollTop=0;
   sh.classList.remove('sl','sr');void sh.offsetWidth;sh.classList.add(dir>0?'sl':'sr');
 }

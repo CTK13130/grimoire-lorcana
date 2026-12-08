@@ -215,7 +215,12 @@ jobs:
                               o[k3] = bf[k3]
                   else:
                       o["lang"] = "en"
-                  o["setCode"] = grp
+                  sib_ch = next((str(x.get("setCode")) for x in en.get("cards", []) if str(x.get("promoGrouping") or "") == grp
+                                 and str(x.get("setCode") or "").isdigit() and nn(x.get("name")) == nn(nm)), None)
+                  any_ch = next((str(x.get("setCode")) for x in en.get("cards", []) if str(x.get("promoGrouping") or "") == grp
+                                 and str(x.get("setCode") or "").isdigit()), None)
+                  ch0 = sib_ch or (str(b.get("setCode")) if str(b.get("setCode") or "").isdigit() else None) or any_ch or grp
+                  o["setCode"] = ch0
                   o["promoGrouping"] = grp
                   o["number"] = n2
                   o["rarity"] = "Special"
