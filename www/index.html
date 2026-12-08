@@ -49,6 +49,15 @@ main{max-width:900px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-i
 .hero{background:var(--pan);border:1px solid var(--line);border-radius:18px;padding:20px;position:relative;overflow:hidden}
 .hero{text-align:center}.hero .kpis{text-align:left}
 .hero::after{content:none;display:none}
+.tick{position:relative;display:inline-flex;align-items:center;gap:8px;margin-top:10px;padding:6px 14px 6px 6px;border-radius:99px;font-weight:700}
+.tick.up{background:color-mix(in srgb,var(--up) 16%,transparent);color:var(--up)}
+.tick.dn{background:color-mix(in srgb,var(--dn) 16%,transparent);color:var(--dn)}
+.tick.eq{background:var(--pan2);color:var(--mut)}
+.tick .tarr{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:currentColor}
+.tick .tarr svg{width:18px;height:18px;fill:none;stroke:var(--pan);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.tick b{font-size:18px}
+.tick small{font-weight:500;font-size:13px;opacity:.85}
+
 .big{font:700 clamp(38px,11vw,60px)/1 'GLTitle',Cinzel,Georgia,serif;color:var(--gold);position:relative}
 .fan{display:flex;justify-content:center;gap:0;margin:4px 0 18px;position:relative;z-index:1}.fan .tile{width:96px;margin:0 -10px;box-shadow:0 8px 20px rgba(0,0,0,.4)}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px;position:relative}
@@ -839,7 +848,7 @@ function vHome(){
   const sets=SETS.map(s=>{const all=CARDS.filter(c=>c.set===s.code),own=all.filter(c=>owned(c.id)).length;return {s,all:all.length,own}}).filter(x=>x.all);
   const src=online===true||PRICES?'Cotes Cardmarket (moyenne 30 jours)':online===false?'Cotes en ligne indisponibles ici : prix manuels et forfaits utilisés':'Cotes du dernier relevé';
   return `<section class="hero">${(()=>{return carHTML()})()}<small class="mut">Valeur estimée de la collection</small><div class="big num">${E(t.v)}</div>
-  ${mv.length?`<div class="num ${day>=0?'up':'dn'}" style="position:relative;margin-top:6px;font-weight:600">${day>=0?'+':''}${E(day)} depuis le relevé du ${esc(mv[0].since)}</div>`:''}
+  ${mv.length?`<div class="tick ${day>0?'up':day<0?'dn':'eq'}"><span class="tarr" aria-hidden="true">${day>0?'<svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>':day<0?'<svg viewBox="0 0 24 24"><path d="M3 7l6 6 4-4 8 8"/><path d="M15 17h6v-6"/></svg>':'<svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg>'}</span><b class="num">${day>0?'+':''}${E(day)}</b><small>${day>0?'en hausse':day<0?'en baisse':'stable'} depuis le ${esc(mv[0].since.split('-').reverse().join('/'))}</small></div>`:''}
   <div class="kpis"><div class="kpi"><b class="num">${t.n.toLocaleString('fr-FR')}</b><small>cartes</small></div><div class="kpi"><b class="num">${t.u.toLocaleString('fr-FR')}</b><small>uniques</small></div><div class="kpi"><b class="num">${Object.keys(ST.decks).length}</b><small>decks</small></div></div></section>`+`<div class="sec">${vChapters(true)}</div>`;
 }
 let LOCAL=new Set();
@@ -1136,7 +1145,7 @@ function vWish(){
 function vMktColl(){
   const l=filtered('mkt'),f=F.mkt;
   const rows=l.slice(0,f.lim).map(c=>{const u=unit(c.id,0),uf=unit(c.id,1),h=HIST[c.id]||[],a=h.length>1?h[h.length-2][1]:null,b=h.length?h[h.length-1][1]:null,d=a!=null&&b!=null?b-a:null;
-    return `<tr><td><button class="nm" style="white-space:normal" data-a="card" data-id="${esc(c.id)}">${esc(full(c))}</button><div class="sub">${esc(c.set+'-'+c.num)} · ×${owned(c.id)}</div></td><td class="num">${c.cm30!=null?E(c.cm30):'—'}</td><td class="num">${c.cm30f!=null?E(c.cm30f):'—'}</td><td class="num ${d>0?'up':d<0?'dn':''}">${d?(d>0?'+':'')+E(d):'—'}</td></tr>`}).join('');
+    return `<tr><td><button class="nm" style="white-space:normal" data-a="card" data-id="${esc(c.id)}">${esc(full(c))}</button><div class="sub">${esc(c.set+'-'+c.num)} · ×${owned(c.id)}</div></td><td class="num">${c.cm30!=null?E(c.cm30):'—'}</td><td class="num">${c.cm30f!=null?E(c.cm30f):'—'}</td><td class="num ${d>0?'up':d<0?'dn':''}">${d?(d>0?'▲ +':'▼ ')+E(d):'—'}</td></tr>`}).join('');
   return `<p class="mut pdesc" style="font-size:14px">Les cotes Cardmarket (moyenne 30 jours) des cartes que tu possèdes, et leur variation depuis le dernier relevé.</p>
   ${filtersUI('mkt')}
   <div class="list scroll"><table class="mkt"><thead><tr><th>Carte</th><th>Normale</th><th>Brillante</th><th>Variation</th></tr></thead><tbody>${rows||`<tr><td colspan="4" class="mut">Aucune carte</td></tr>`}</tbody></table></div>
