@@ -1230,6 +1230,10 @@ function fxHTML(txt,c){
     return `<p class="fxp">${fxInline(l)}</p>`});
   const col=(c&&inkOf(c).map(i=>(INKS[i]||[0,'var(--gold)'])[1]))||[];
   return `<div class="fxbox" style="--k1:${col[0]||'var(--gold)'};--k2:${col[1]||col[0]||'var(--gold)'}">${out.join('<i class="fxsep"></i>')}</div>`}
+const SETTOT={};
+function cardNo(c){if(!/^\d+$/.test(c.set||''))return c.num+'/'+(c.set||'').replace(/^S/,'');
+  if(SETTOT[c.set]==null)SETTOT[c.set]=CARDS.filter(x=>x.set===c.set&&/^\d+$/.test(x.num||'')&&!/^(enchanted|epic|iconic|special)$/.test(x.rar)).reduce((m,x)=>Math.max(m,+x.num),0)||'?';
+  return c.num+'/'+SETTOT[c.set]}
 function openCard(id){
   sheetId=id;const c=BY[id]||{id,name:id,ver:''},only=c.dual&&SHV!=null?SHV:null,hv=f=>hasV(c,f)&&(only==null||only===f),k=cnt(id),p=ST.prices[id]||{},h=HIST[id]||[];
   const enName=(c.en||(c.name+(c.ver?' '+c.ver:''))).replace(/\s+-\s+/g,' '),nm=encodeURIComponent(enName),frName=encodeURIComponent(c.name+(c.ver?' '+c.ver:''));
@@ -1243,7 +1247,7 @@ function openCard(id){
   ${(()=>{const v=fvOf(c),cell=(f,lab)=>{const u=unit(id,f);return `<div><small class="mut">${lab}</small><div class="num" style="font:700 22px 'GLSans',Poppins,sans-serif;color:var(--gold)">${u[1]?E(u[0]):'—'}</div><small class="mut">${esc(SRC[u[1]]||'pas de cote')}${u[1]==='cm'?' · moy. 30 j':''}</small></div>`};
     return `<div class="card" style="display:flex;gap:10px;justify-content:space-around;text-align:center;margin-bottom:10px">${v==='both'?(only===1?'':cell(0,only===0?'Cote · version normale':'Cote normale'))+(only===0?'':cell(1,only===1?'Cote · version foil':'Cote brillante')):cell(v==='foil'?1:0,v==='foil'?'Cote · existe uniquement en brillante':'Cote · existe uniquement en normale')}</div>${(()=>{if(v==='both')return '';const o=v==='foil'?c.cm30:c.cm30f,m=unit(id,v==='foil'?1:0)[0];return o!=null&&Math.abs(o-m)>0.01?`<p class="mut" style="font-size:12.5px;margin:-4px 0 10px;text-align:center">Cardmarket affiche aussi ${E(o)} sur sa ligne « ${v==='foil'?'normale':'brillante'} » pour cette carte. L'appli utilise la cote ${v==='foil'?'brillante':'normale'}.</p>`:''})()}`})()}
   <div class="meta"><div><b>${c.cost??'—'}</b>coût</div><div><b>${c.iw?'Oui':'Non'}</b>encrable</div><div><b>${c.str??'—'}/${c.wil??'—'}</b>for/vol</div><div><b>${c.lore??'—'}</b>lore</div></div>
-  <div class="mut cmeta cm3"><div class="cm3a">${esc(setName(c.set))} <span class="num">· ${esc(c.set+'-'+c.num)}</span></div><div>${inkOf(c).map(i=>iIcon(i)+esc((INKS[i]||[i])[0])).join(' / ')||'—'} · ${rIcon(c.rar)}${esc(RAR[c.rar]||c.rar||'—')}</div>${c.type||c.cls?`<div>${esc([c.type,c.cls].filter(Boolean).join(' · '))}</div>`:''}</div>
+  <div class="mut cmeta cm3"><div class="cm3a">${esc(setName(c.set))} <span class="num">· ${esc(cardNo(c))}</span></div><div>${inkOf(c).map(i=>iIcon(i)+esc((INKS[i]||[i])[0])).join(' / ')||'—'} · ${rIcon(c.rar)}${esc(RAR[c.rar]||c.rar||'—')}</div>${c.type||c.cls?`<div>${esc([c.type,c.cls].filter(Boolean).join(' · '))}</div>`:''}</div>
   ${c.txtfr?fxHTML(c.txtfr,c):c.txt?`<p class="mut" style="font-size:13px;margin:0 0 4px">Effet en anglais (importe la base LorcanaJSON pour le français)</p>${fxHTML(c.txt,c)}`:c.stub?'<p class="mut" style="font-size:14px">Fiche partielle : charge la base de cartes pour voir l\'effet, le coût et la cote.</p>':''}
   <div class="sec"><h2>Cote Cardmarket</h2><div class="card"><div class="pg"><span></span><span class="h">Normale</span><span class="h">Brillante</span>
   <span>Moyenne 30 jours</span><span class="num" style="text-align:right">${c.cm30!=null?E(c.cm30):'—'}</span><span class="num" style="text-align:right">${c.cm30f!=null?E(c.cm30f):'—'}</span>
