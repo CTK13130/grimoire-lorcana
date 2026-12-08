@@ -959,6 +959,11 @@ function synPool(inks,o){const m={};for(const c of CARDS){if(!legalFor(c,o.fmt))
   const k=full(c).toLowerCase(),p=m[k];if(!p||(!p.tg&&c.tg)||(o.own&&dOwned(c.id,c)>dOwned(p.id,p))||(/^\d+$/.test(c.set)&&!/^\d+$/.test(p.set)&&!(!c.tg&&p.tg)))m[k]=c}
   return Object.values(m).map(c=>({c,cap:o.own?Math.min(4,dOwned(c.id,c)):4})).filter(x=>x.cap>0)}
 const GENERIC=new Set(['Hero','Ally','Villain','Action','Damage','Banish','Inkwell']);
+let MSTAT=null;
+function metaStats(fmt){const ds=(ST.meta||[]).filter(m=>(m.fmt==='inf')===(fmt==='inf'));const f={},co={};
+  for(const m of ds){const ns=[...new Set(Object.keys(m.cards).map(id=>BY[id]&&full(BY[id])).filter(Boolean))];for(const a of ns){f[a]=(f[a]||0)+1;for(const b of ns)if(a<b){const k=a+'|'+b;co[k]=(co[k]||0)+1}}}
+  return {n:ds.length,f,co}}
+const coOf=(M,a,b)=>M.co[a<b?a+'|'+b:b+'|'+a]||0;
 function synBuild(inks,o){
   const pool=synPool(inks,o);if(pool.length<18)return [];
   for(const x of pool)x.b=cscore(x.c,o.style)+roleB(x.c,o.style);
@@ -972,6 +977,9 @@ function assemble(pool,th,pay,prov,inks,o){
   for(const x of pool){let s=x.b;if(th){if(hasT(x.c,'w:'+th))s+=2.6+Math.min(np,14)*.12;if(hasT(x.c,'p:'+th))s+=.9+Math.min(nw,8)*.3}
     if(CO.jit)s+=(Math.random()-.5)*CO.jit*2;
     if(hasT(x.c,'shift')&&names[x.c.name]>1)s+=1.2;else if(names[x.c.name]>1&&pool.some(y=>y!==x&&y.c.name===x.c.name&&hasT(y.c,'shift')))s+=.6;x.s=s}
+  const M=MSTAT;if(M&&M.n){for(const x of pool){const fn=full(x.c);x.s+=5*((M.f[fn]||0)/M.n)}
+    const core=pool.slice().sort((a,b)=>b.s-a.s).slice(0,8).map(x=>full(x.c));
+    for(const x of pool){const fn=full(x.c);let c=0;for(const k of core)if(k!==fn)c+=coOf(M,fn,k);x.s+=1.5*c/(M.n*core.length)}}
   const P=pool.slice().sort((a,b)=>b.s-a.s),tgt=CURVE[o.style].slice(),deck=new Map();let n=0;
   const add=(x,q)=>{q=Math.min(q,x.cap-(deck.get(x)||0),60-n);if(q<=0)return 0;deck.set(x,(deck.get(x)||0)+q);n+=q;return q};
   for(let b=1;b<=7;b++){let need=tgt[b];for(const x of P){if(need<=1)break;if(Math.min(7,Math.max(1,x.c.cost??1))!==b)continue;need-=add(x,4)}}
@@ -1204,7 +1212,8 @@ function metaBuild(){
   return {src:'meta',inks,cards,metaN:grp.length,core:rows.filter(r=>r.inc>=0.8).slice(0,8).map(r=>r.fn),subs,filled};
 }
 function coachBuild(){
-  let res=metaBuild();
+  MSTAT=metaStats(CO.fmt);
+  let res=CO.useMeta==='copy'?metaBuild():null;
   if(!res){const o={fmt:CO.fmt,style:CO.style,own:CO.own},ink=Object.keys(INKS);let pairs=[];
     if(CO.i1&&CO.i2&&CO.i1!==CO.i2)pairs=[[CO.i1,CO.i2]];else{const f=CO.i1||CO.i2;for(let i=0;i<6;i++)for(let j=i+1;j<6;j++)if(!f||ink[i]===f||ink[j]===f)pairs.push([ink[i],ink[j]])}
     let all=[];for(const p of pairs)all=all.concat(synBuild(p,o));
@@ -1216,7 +1225,7 @@ function showCoach(){const res=CO.res;
   if(!res)return sheetModal(`<div class="shd"><h2>Pas assez de cartes</h2><button class="x" data-a="close" aria-label="Fermer">×</button></div><p class="mut">Impossible de réunir 60 cartes avec ces critères${CO.own?' dans ta collection':''}. Essaie d'autres encres, ou « Toutes les cartes ».</p>`);
   const d={cards:res.cards,fmt:CO.fmt},s=deckStats(d),mx=Math.max(1,...s.curve);
   if(!res)return;
-  const syn=res.theme!==undefined?`<b>Thème : ${esc(themeName(res.theme))}</b>${res.theme?` · ${res.nPay} cartes qui en profitent, ${res.nProv} qui l'alimentent`:''}.<br>${Object.entries(res.roles||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${v} ${RNAME[k]}`).join(' · ')}${res.keys&&res.keys.length?`<br><b>Cartes clés :</b> ${esc(res.keys.join(', '))}.`:''}`:'';
+  const syn=res.theme!==undefined?`${MSTAT&&MSTAT.n?`<span class="tag good">Renforcé par ${MSTAT.n} deck${MSTAT.n>1?'s':''} méta</span><br>`:''}<b>Thème : ${esc(themeName(res.theme))}</b>${res.theme?` · ${res.nPay} cartes qui en profitent, ${res.nProv} qui l'alimentent`:''}.<br>${Object.entries(res.roles||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${v} ${RNAME[k]}`).join(' · ')}${res.keys&&res.keys.length?`<br><b>Cartes clés :</b> ${esc(res.keys.join(', '))}.`:''}`:'';
   const alts=(CO.alts||[]).length>1&&res.src!=='meta'?`<div class="chips" style="margin:8px 0 0">${CO.alts.map((r,i)=>`<button class="chip${i===CO.ai?' on':''}" data-a="coalt" data-i="${i}">${inkDots(r.inks)} ${esc(themeName(r.theme))}</button>`).join('')}</div>`:'';
   const why=res.src==='meta'?`Construit à partir de <b>${res.metaN} deck${res.metaN>1?'s':''} méta</b> de ta bibliothèque.${res.core.length?`<br><b>Cœur du deck</b> (dans 80 % des listes ou plus) : ${esc(res.core.join(', '))}.`:''}${res.filled?`<br><b>${res.filled} cartes ajoutées automatiquement</b> pour compléter à 60 (pas assez de cartes communes aux decks méta).`:''}${res.subs.length?`<br><b>Remplacements avec tes cartes :</b> ${res.subs.map(x=>esc(x[2]+'× '+x[0]+' → '+x[1])).join(' ; ')}.`:''}`:(syn||`<b>Mode automatique</b> : il se base sur les stats et les effets des cartes.${res.keys?`<br><b>Cartes clés :</b> ${esc(res.keys.join(', '))}.`:''}`);
   const ids=s.ids.slice().sort((a,b)=>(BY[a].cost??0)-(BY[b].cost??0));
@@ -1237,9 +1246,9 @@ function vCoach(){
   ${ms.length?`<div class="list">${ms.slice().reverse().map(m=>{const n=Object.values(m.cards).reduce((a,b)=>a+b,0);return `<div class="it" style="grid-template-columns:auto minmax(0,1fr) auto"><span class="dinks">${inkDots(deckInks(m.cards))}</span><div><b class="nm" style="display:block">${esc(m.name)}</b><div class="sub">${m.fmt==='inf'?'Infinity':'Core'} · ${n} cartes · ${esc(m.date||'')}</div></div><button class="x" data-a="metadel" data-id="${esc(m.id)}" aria-label="Supprimer">×</button></div>`}).join('')}</div>`:''}</div>
   <div class="card" style="margin-top:12px"><h3 class="gh" style="margin-top:0">2 · Générer un deck</h3>
   <div class="flt" style="margin:0"><select class="in" data-co="fmt" aria-label="Format">${o('core','Core',CO.fmt)}${o('inf','Infinity',CO.fmt)}</select><select class="in" data-co="i1" aria-label="Encre 1">${ik(CO.i1)}</select><select class="in" data-co="i2" aria-label="Encre 2">${ik(CO.i2)}</select>
-  <select class="in" data-co="style" aria-label="Style">${o('mid','Équilibré',CO.style)}${o('aggro','Agressif',CO.style)}${o('control','Contrôle',CO.style)}</select><select class="in" data-co="own" aria-label="Cartes" style="grid-column:span 2">${o('','Toutes les cartes',CO.own)}${o('1','Remplacer par mes cartes',CO.own)}</select></div>
+  <select class="in" data-co="style" aria-label="Style">${o('mid','Équilibré',CO.style)}${o('aggro','Agressif',CO.style)}${o('control','Contrôle',CO.style)}</select><select class="in" data-co="own" aria-label="Cartes" style="grid-column:span 2">${o('','Toutes les cartes',CO.own)}${o('1','Remplacer par mes cartes',CO.own)}</select>${ms.length?`<select class="in wide" data-co="useMeta" aria-label="Decks méta">${o('','Decks méta : renforcer les synergies',CO.useMeta||'')}${o('copy','Decks méta : reprendre le plus joué',CO.useMeta||'')}</select>`:''}</div>
   <button class="btn pri" style="margin-top:10px;width:100%" data-a="coachgo">Générer le deck</button>
-  <p class="mut" style="font-size:13px;margin:8px 0 0">${ms.length?'Le coach utilise les decks méta du format et des encres choisis, sinon il passe en mode automatique.':'Sans deck méta, le coach passe en mode automatique (moins fiable).'}</p></div>`;
+  <p class="mut" style="font-size:13px;margin:8px 0 0">${ms.length?'Les decks méta collés servent à repérer les cartes qui marchent ensemble : le coach les favorise dans ses propositions.':'Ajoute quelques decks méta pour que le coach repère les cartes qui marchent ensemble en tournoi.'}</p></div>`;
 }
 
 const SF0=()=>({q:'',own:'',wish:false,inkMode:'',inks:[],iw:false,types:[],cls:[],rar:[],kw:[],sets:[],costMin:'',costMax:'',loreMin:'',loreMax:'',strMin:'',strMax:'',wilMin:'',wilMax:'',mvMin:'',mvMax:'',legal:[]});
