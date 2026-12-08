@@ -869,6 +869,7 @@ function carStart(){clearInterval(CAR.tm);if(!document.querySelector('.car')||CA
    const ok=Math.abs(dx)>(m==='car'?40:80)&&Math.abs(dx)>Math.abs(dy)*1.8&&Date.now()-t0<800;
    if(m==='car'){if(ok)carSet(CAR.i+(dx<0?1:-1));carStart();return}
    if(!ok)return;const V=['home','search','decks','mkt','cfg'];
+   if(view==='coll'&&(F.coll.set||F.coll.q.trim())){if(dx>0){const m2=document.getElementById('main');chapBack();m2.classList.remove('swl','swr');void m2.offsetWidth;m2.classList.add('swr')}return}
    if(view==='coll'||deckId||DV.coach||SFres)return;const k=V.indexOf(view);if(k<0)return;const n=k+(dx<0?1:-1);if(n<0||n>=V.length)return;
    const m2=document.getElementById('main');m2.classList.remove('swl','swr');go(V[n]);void m2.offsetWidth;m2.classList.add(dx<0?'swl':'swr')},{passive:true});}
 document.addEventListener('click',e=>{const d=e.target.closest('.cdots i');if(d){carSet(+d.dataset.cd);carStart()}});
@@ -924,10 +925,11 @@ function chapTools(f){
     <div class="irow">${ik.map(k=>`<button class="ib ink${I.includes(k)?' on':''}" data-a="cf" data-k="inks" data-v="${k}" aria-pressed="${I.includes(k)}" aria-label="${esc(INKS[k][0])}">${iIcon(k,'')}</button>`).join('')}</div>
     ${R.length||I.length?`<button class="lnk ctr" data-a="cfclear">Effacer les filtres</button>`:''}
   </div>`}
+function chapBack(){F.coll.set='';F.coll.q='';F.coll.rars=[];F.coll.inks=[];const fr=F.coll.from;F.coll.from='';window.scrollTo(0,0);if(fr==='home')go('home');else render()}
 function vColl(){
   if(!F.coll.set&&!F.coll.q.trim())return vChapters();
   const l=filtered('coll'),f=F.coll;
-  return `<div style="display:flex;align-items:center;gap:10px"><button class="btn sm" data-a="chapback">← Chapitres</button><h2 style="font-size:20px;flex:1">${f.set?esc(setName(f.set)):'Recherche'}</h2></div>${f.set&&CLOGO[f.set]?`<img class="chapban" src="${CLOGO[f.set]}" alt="">`:f.set&&CMARK[f.set]?(()=>{const l=CARDS.filter(c=>chap(c)===f.set&&c.name),cv=l.slice().sort((a,b)=>(b.rar==='enchanted')-(a.rar==='enchanted'))[0],ik=[...new Set(l.flatMap(c=>c.inks||[]))].slice(0,2).map(i=>(INKS[i]||[0,'#3a3150'])[1]);return `<div class="chapgen chapban${CHBG[f.set]?' chapc2':''}" style="--a:${ik[0]||'#3a3150'};--b:${ik[1]||ik[0]||'#1c1826'};${chBg(f.set)}">${cv?pic(cv,'chapbg'):''}${mk(f.set)}</div>`})():''}${f.set?chapTools(f):filtersUI('coll')}
+  return `<div style="display:flex;align-items:center;gap:10px"><h2 style="font-size:20px;flex:1;text-align:center">${f.set?esc(setName(f.set)):'Recherche'}</h2></div>${f.set&&CLOGO[f.set]?`<img class="chapban" src="${CLOGO[f.set]}" alt="">`:f.set&&CMARK[f.set]?(()=>{const l=CARDS.filter(c=>chap(c)===f.set&&c.name),cv=l.slice().sort((a,b)=>(b.rar==='enchanted')-(a.rar==='enchanted'))[0],ik=[...new Set(l.flatMap(c=>c.inks||[]))].slice(0,2).map(i=>(INKS[i]||[0,'#3a3150'])[1]);return `<div class="chapgen chapban${CHBG[f.set]?' chapc2':''}" style="--a:${ik[0]||'#3a3150'};--b:${ik[1]||ik[0]||'#1c1826'};${chBg(f.set)}">${cv?pic(cv,'chapbg'):''}${mk(f.set)}</div>`})():''}${f.set?chapTools(f):filtersUI('coll')}
   ${f.set?'':`<p class="mut" style="font-size:14px;margin:0 0 8px">${l.length.toLocaleString('fr-FR')} cartes</p>`}
   <div class="seg"><button class="btn sm${f.grid?' pri':''}" data-a="view" data-g="1">Grille d'images</button><button class="btn sm${f.grid?'':' pri'}" data-a="view" data-g="0">Liste</button></div>
   ${l.length?(f.grid?`<div class="grid">${l.slice(0,f.lim).map(tiles).join('')}</div>${l.length>f.lim?`<button class="btn" style="width:100%;margin-top:10px" data-a="more" data-c="coll">Afficher plus (${l.length-f.lim})</button>`:''}`:`<div class="list">${l.slice(0,f.lim).map(c=>row(c,'coll')).join('')}${l.length>f.lim?`<button class="more" data-a="more" data-c="coll">Afficher plus (${l.length-f.lim})</button>`:''}</div>`):`<div class="card empty"><p>Aucune carte ne correspond.${CARDS.length?'':' Importe ta collection dans Réglages.'}</p></div>`}`;
@@ -1306,7 +1308,7 @@ document.addEventListener('click',e=>{
   else if(a==='cfclear'){F.coll.rars=[];F.coll.inks=[];render()}
   else if(a==='dfmt'){const d=ST.decks[deckId];if(d){d.fmt=b.dataset.v==='inf'?'inf':'core';d.upd=Date.now();save('decks');render()}}
   else if(a==='chap'){F.coll.from=view;F.coll.set=b.dataset.s;F.coll.q='';F.coll.own='';F.coll.sort='set';F.coll.lim=240;F.coll.grid=1;if(view!=='coll'){view='coll'}window.scrollTo(0,0);render()}
-  else if(a==='chapback'){F.coll.set='';F.coll.q='';F.coll.rars=[];F.coll.inks=[];const fr=F.coll.from;F.coll.from='';window.scrollTo(0,0);if(fr==='home')go('home');else render()}
+  else if(a==='chapback')chapBack();
   else if(a==='coachgo')coachBuild();
   else if(a==='coachsave'){const r=CO.res;if(!r)return;const id=newDeck('Coach '+r.inks.map(i=>(INKS[i]||[i])[0]).join('/')+' '+(CO.fmt==='inf'?'Infinity':'Core'),{...r.cards});ST.decks[id].fmt=CO.fmt;save('decks');closeSheet();DV.coach=false;DV.tab='deck';view='decks';render();toast('Deck créé')}
   else if(a==='askclaude'){const t=claudePrompt();sheetModal(`<div class="shd"><h2>Demander à Claude</h2><button class="x" data-a="close" aria-label="Fermer">×</button></div><p class="mut" style="font-size:15px">1. Copie la demande. 2. Ouvre Claude et colle-la : il cherchera la méta actuelle. 3. Copie la liste qu'il te donne, puis reviens ici : Decks → Importer une liste.</p><div class="btns" style="margin:10px 0"><button class="btn pri" data-a="cpprompt">Copier la demande</button><a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">Ouvrir Claude</a></div><textarea class="in" id="cprompt" style="min-height:220px" readonly>${esc(t)}</textarea>`)}
