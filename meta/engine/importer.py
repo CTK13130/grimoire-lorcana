@@ -18,11 +18,10 @@ Aucun nom de joueur n'est écrit dans meta/db/.
 import datetime
 import hashlib
 import json
-import os
 import re
 
 from . import matches as M
-from .cards import inks_of
+from .cards import DeckError, inks_of
 from .dedup import best_match, deck_fingerprint, functional_fingerprint, norm_title
 from .pseudo import get_key, pseudonym
 from .sources import require_allowed
@@ -57,6 +56,17 @@ def _record(r):
     if not (isinstance(r, list) and len(r) in (2, 3) and all(isinstance(x, int) and x >= 0 for x in r)):
         raise ImportError_(f"bilan invalide {r}")
     return {"w": r[0], "l": r[1], "d": r[2] if len(r) == 3 else 0}
+
+
+def positive_int(v):
+    """Entier strictement positif (les booléens, flottants et textes sont refusés)."""
+    return isinstance(v, int) and not isinstance(v, bool) and v > 0
+
+
+def _qty(v, where):
+    if not positive_int(v):
+        raise ImportError_(f"{where} : quantité invalide {v!r} (entier strictement positif attendu)")
+    return v
 
 
 def validate(doc):
@@ -106,20 +116,28 @@ def merge_match_into(dup, outcome, winner, games, sources, conflicts, origin):
     """Réunit un match entrant avec un match identique existant. Retourne le motif de conflit ou None."""
     dup["sources"].extend(s for s in sources if s not in dup["sources"])
     if (dup["outcome"], dup["winner"]) == (outcome, winner):
-        if dup.get("games") is None and games:
-            dup["games"] = games
-        return None
+        if games is None or dup.get("games") == games:
+            return None
+        if dup.get("games") is None:
+            dup["games"] = games          # score absent complété par un score connu
+            return None
+        conflicts.append({"field": "match.games", "match": dup["id"], "origin": origin,
+                          "kept": dup["games"], "incoming": games})   # score existant conservé
+        return "conflict"
     if dup["outcome"] == "unknown":
         dup.update(outcome=outcome, winner=winner, games=games)
         return None
     if outcome == "unknown":
         return None
     conflicts.append({"field": "match.result", "match": dup["id"], "origin": origin,
-                      "kept": [dup["outcome"], dup["winner"]], "incoming": [outcome, winner]})
+                      "kept": {"outcome": dup["outcome"], "winner": dup["winner"], "games": dup.get("games")},
+                      "incoming": {"outcome": outcome, "winner": winner, "games": games}})
     return "conflict"
 
 
-def run_import(store, index, doc, *, file_name="import.json", anonymous=False, now=None):
+def run_import(store, index, doc, *, file_name=None, anonymous=False, now=None):
+    """file_name n'est jamais enregistré (il peut contenir un nom de joueur ou de boutique) :
+    l'import est tracé par son identifiant (run_id) et l'empreinte SHA-256 de son contenu."""
     errs = validate(doc)
     if errs:
         raise ImportError_("; ".join(errs))
@@ -128,14 +146,15 @@ def run_import(store, index, doc, *, file_name="import.json", anonymous=False, n
         raise ImportError_("source_ref (adresse de la page d'origine) obligatoire pour cette source")
     canon = json.dumps(doc, ensure_ascii=False, sort_keys=True)
     run_id = "r_" + _h(canon, n=12)
+    input_sha256 = hashlib.sha256(canon.encode()).hexdigest()   # traçabilité sans nom de fichier
     if store.get("import_runs", run_id):
         return {"run_id": run_id, "status": "already_imported", "warnings": [], "counts": {}}
     key = None if anonymous else get_key()
     with store.transaction():
-        return _run(store, index, doc, src, run_id, key, file_name, now or datetime.date.today().isoformat())
+        return _run(store, index, doc, src, run_id, input_sha256, key, now or datetime.date.today().isoformat())
 
 
-def _run(store, index, doc, src, run_id, key, file_name, now):
+def _run(store, index, doc, src, run_id, input_sha256, key, now):
     collected = _date(doc["collected_at"], "collected_at")
     tdoc = doc["tournament"]
     tdate = _date(tdoc["date"], "tournament.date")
@@ -201,15 +220,23 @@ def _run(store, index, doc, src, run_id, key, file_name, now):
         deck_id, unresolved, complete = None, [], None
         if ed.get("deck"):
             if isinstance(ed["deck"], str):
-                cards, unresolved, ignored = index.parse_deck(ed["deck"])
+                try:
+                    cards, unresolved, ignored = index.parse_deck(ed["deck"])
+                except DeckError as err:
+                    raise ImportError_(f"entrée {i} : {err}")
                 if ignored:
                     warnings.append(f"entrée {i} : {len(ignored)} ligne(s) ignorée(s) (titres, texte)")
             else:
                 cards = []
-                for c in ed["deck"]:
+                if not isinstance(ed["deck"], list):
+                    raise ImportError_(f"entrée {i} : deck doit être un texte ou une liste")
+                for j, c in enumerate(ed["deck"]):
+                    if not isinstance(c, dict):
+                        raise ImportError_(f"entrée {i}, carte {j} : objet attendu")
+                    q = _qty(c.get("qty"), f"entrée {i}, carte {j}")
                     cid, origin, why = index.resolve(c.get("name"), c.get("card_id"))
                     if cid:
-                        cards.append({"card_id": cid, "qty": int(c["qty"]), "id_origin": origin})
+                        cards.append({"card_id": cid, "qty": q, "id_origin": origin})
                     else:
                         unresolved.append({"line": f"{c.get('qty')} {c.get('name') or c.get('card_id')}", "qty": c.get("qty"), "reason": why})
             if cards:
@@ -281,6 +308,8 @@ def _run(store, index, doc, src, run_id, key, file_name, now):
             raise ImportError_("les matchs ont besoin des joueurs : import anonyme impossible")
         if a == b:
             raise ImportError_(f"match {i} : un joueur ne peut pas s'affronter lui-même")
+        if not positive_int(md.get("round")):
+            raise ImportError_(f"match {i} : numéro de ronde invalide {md.get('round')!r} (entier strictement positif attendu)")
         phase = md.get("phase") or "swiss"
         if phase not in M.PHASES:
             raise ImportError_(f"match {i} : phase invalide « {phase} » ({', '.join(sorted(M.PHASES))})")
@@ -299,7 +328,7 @@ def _run(store, index, doc, src, run_id, key, file_name, now):
                               "history": [], "sources": [prov]})
         counts["matches_new"] += 1
 
-    store.put("import_runs", {"id": run_id, "file": os.path.basename(file_name), "source_id": src["id"],
+    store.put("import_runs", {"id": run_id, "input_sha256": input_sha256, "source_id": src["id"],
                               "at": now, "tournament_id": t["id"], "counts": counts,
                               "conflicts": conflicts, "warnings": warnings,
                               "review_id": review["id"] if review else None})

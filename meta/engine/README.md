@@ -52,7 +52,7 @@ meta-stats.json       statistiques générées, entièrement reconstructibles (�
 | `unresolved` | `id`, `line`, `qty`, `reason`, `tournament_id`, `entry_id`, `source_id`, `import_run`, `status` |
 | `reviews` | rapprochements incertains ou ambigus : `tournament_id`, `level` (uncertain/ambiguous), `candidates[]` {id, level, score, reasons}, `status`, `decision`, `target`, `decided_by`, `decided_at`, `note`, `conflicts` |
 | `merges` | journal des fusions : `target`, `merged`, `level`, `score`, `reasons`, `to_confirm`, `conflicts[]`, `at`, `by` |
-| `import_runs` | journal des imports : fichier, source, date, compteurs, conflits, avertissements |
+| `import_runs` | journal des imports : `input_sha256` (empreinte du contenu, pas de nom de fichier), source, date, compteurs, conflits, avertissements |
 
 ## Format d'import (`lme-import/1`)
 
@@ -72,6 +72,13 @@ meta-stats.json       statistiques générées, entièrement reconstructibles (�
 ```
 
 `deck` accepte aussi une liste `[{"name": "…", "card_id": "12-79", "qty": 4}]`.
+
+Contrôles stricts (l'import entier est refusé, sans aucune trace, si l'un échoue) :
+- **quantités** : entier strictement positif (`0`, négatif, texte, décimal, booléen refusés),
+  dans les listes structurées comme dans le texte (`0 Nom`, `-1 Nom`, `Nom x0`) ;
+  une puce de liste (`- 4 Nom`, `* 2x Nom`) n'est pas un signe moins ;
+- **numéro de ronde** : obligatoire, entier strictement positif ;
+- **phase** : `swiss` ou `top` ; un joueur ne peut pas s'affronter lui-même.
 Les noms français et anglais sont reconnus ; les noms anglais passent par les identifiants
 Cardmarket / TCGplayer (fichier LorcanaJSON anglais, option `--en`).
 
@@ -131,12 +138,25 @@ En entrée : `result` (win/loss/draw/unknown/bye, du point de vue de A), `reason
 (played/abandon/forfeit, appliqué au perdant) et `phase` (`swiss` par défaut, ou `top`).
 Identité d'un match : tournoi + phase + ronde + paire de participations ; un match de Top Cut
 n'est jamais confondu avec un match suisse de même numéro de ronde. Les deux joueurs sont rangés dans un ordre
-canonique ; un même match vu par les deux joueurs n'est stocké qu'une fois. Un résultat
-« inconnu » est complété par un import ultérieur ; un résultat contradictoire est journalisé.
+canonique ; un même match vu par les deux joueurs n'est stocké qu'une fois. Quand deux enregistrements décrivent le même match :
+
+| Situation | Traitement |
+|---|---|
+| même résultat, mêmes manches (ou manches absentes d'un côté) | réunis ; un score absent est complété par le score connu |
+| même résultat, manches différentes | conflit `match.games` journalisé (`kept` / `incoming`) ; le score existant est conservé |
+| résultat existant inconnu | complété par le résultat entrant |
+| résultats généraux contradictoires | conflit `match.result` journalisé avec issue, vainqueur et manches des deux côtés ; l'existant est conservé |
+
+Les sources des deux enregistrements sont toujours cumulées.
 
 ## Pseudonymisation
 
 `player_id = "p_" + HMAC-SHA256(META_PSEUDO_KEY, nom normalisé)[:16]`.
+
+Le nom du fichier importé n'est jamais enregistré (il peut contenir un nom de joueur ou de
+boutique) : `import_runs` garde l'identifiant de l'import et `input_sha256`, l'empreinte du
+contenu. Les tests vérifient qu'aucun nom de joueur n'apparaît dans les enregistrements,
+les journaux (`import_runs`, `merges`, `reviews`, conflits) ni dans les messages d'erreur.
 La clé est un secret (variable d'environnement, secret GitHub en CI). Elle doit rester
 identique dans le temps. Sans clé, l'import est refusé ; `--anonymous` importe sans joueurs
 (et donc sans matchs). Aucun pays, club ou autre donnée sur le joueur n'est stocké.

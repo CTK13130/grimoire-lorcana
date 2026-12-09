@@ -80,11 +80,23 @@ LINE_RE = [
 ID_RE = re.compile(r"\(\s*([A-Za-z]*\d*[A-Za-z]*-?\d+)\s*\)\s*$")
 
 
+class DeckError(ValueError):
+    pass
+
+
+NEG_RE = re.compile(r"^-\d|\s[xX×]\s*-\s*\d+$")
+BULLET_RE = re.compile(r"^[-*•]\s+(?=\d)")   # puce de liste « - 4 Nom » (pas un signe moins)
+
+
 def parse_line(line):
-    """Retourne (qté, nom, id_source) ou None si la ligne n'est pas une ligne de carte."""
+    """Retourne (qté, nom, id_source) ou None si la ligne n'est pas une ligne de carte.
+    Lève DeckError si la quantité est nulle ou négative."""
     line = line.strip()
     if not line or line.startswith(("#", "//")):
         return None
+    line = BULLET_RE.sub("", line)
+    if NEG_RE.search(line):
+        raise DeckError(f"quantité négative dans la ligne « {line} »")
     for i, rx in enumerate(LINE_RE):
         m = rx.match(line)
         if m:
@@ -94,6 +106,8 @@ def parse_line(line):
             if mi:
                 sid = mi.group(1)
                 nm = nm[:mi.start()].strip()
+            if int(q) <= 0:
+                raise DeckError(f"quantité nulle dans la ligne « {line} »")
             return int(q), nm, sid
     return None
 
