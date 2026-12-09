@@ -428,17 +428,26 @@ jobs:
               def _n(x):
                   return _re2.sub(r"[^a-z0-9]", "", _ud.normalize("NFD", str(x or "").lower()).encode("ascii", "ignore").decode())
               ids_ok = {key(c) for c in cards}
+              # pont source -> carte finale par identifiants Cardmarket / TCGplayer (les numéros des promos se chevauchent)
+              XID = {}
               NIDX = {}
-              for src_ in (en.get("cards", []), fr.get("cards", [])):
-                  for c in src_:
-                      if c.get("setCode") is None or c.get("number") is None:
-                          continue
-                      k_ = key(c)
-                      if k_ not in ids_ok:
-                          continue
-                      for nm_ in {c.get("fullName"), (c.get("name") or "") + " " + (c.get("version") or "")}:
-                          if nm_:
-                              NIDX.setdefault(_n(nm_), set()).add(k_)
+              for c in cards:
+                  k_ = key(c)
+                  ex_ = c.get("externalLinks") or {}
+                  for f_ in ("cardmarketId", "tcgPlayerId"):
+                      if ex_.get(f_):
+                          XID[(f_, ex_[f_])] = k_
+                  nm_ = (c.get("name") or "") + " " + (c.get("version") or "")
+                  if nm_.strip():
+                      NIDX.setdefault(_n(nm_), set()).add(k_)
+              for c in en.get("cards", []) + fr.get("cards", []):
+                  ex_ = c.get("externalLinks") or {}
+                  k_ = XID.get(("cardmarketId", ex_.get("cardmarketId"))) or XID.get(("tcgPlayerId", ex_.get("tcgPlayerId")))
+                  if not k_:
+                      continue
+                  for nm_ in {c.get("fullName"), (c.get("name") or "") + " " + (c.get("version") or "")}:
+                      if nm_:
+                          NIDX.setdefault(_n(nm_), set()).add(k_)
               def _pick(ks):
                   ks = sorted(ks, key=lambda k: (not k.split("-")[0].isdigit(), -int(k.split("-")[0]) if k.split("-")[0].isdigit() else 0, k))
                   return ks[0] if ks else None
@@ -466,6 +475,10 @@ jobs:
               with open(OUT + "/data/meta.json", "w", encoding="utf-8") as f:
                   json.dump({"archetypes": ARCH, "decks": MD}, f, ensure_ascii=False, separators=(",", ":"))
               print(len(MD), "decks de référence ;", len(miss_), "lignes non reconnues :", miss_[:20])
+              CK = {key(c): c for c in cards}
+              for d_ in MD:
+                  ik_ = sorted({x for k_ in d_["cards"] for x in ([CK[k_].get("color")] if isinstance(CK[k_].get("color"), str) else (CK[k_].get("color") or [])) if x})
+                  print("  ", d_["arch"], sum(d_["cards"].values()), "cartes,", "/".join(str(x) for x in ik_))
           except Exception as e:
               print("Bibliothèque méta impossible :", e)
 
