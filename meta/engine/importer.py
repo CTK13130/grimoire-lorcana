@@ -1,12 +1,16 @@
 """Import normalisé d'un tournoi (format d'entrée « lme-import/1 », décrit dans README.md).
 
-Étapes, dans une seule transaction (rien n'est écrit si une erreur survient) :
+Étapes :
  1. validation du fichier ;
  2. contrôle des conditions d'utilisation de la source (refus si non « allowed ») ;
- 3. rapprochement avec les tournois existants (certain / probable / incertain) ;
+ 3. rapprochement avec les tournois existants (certain / probable / incertain / ambigu) ;
  4. participations : pseudonymisation, lecture des decklists, cartes non reconnues signalées ;
- 5. matchs : normalisation des résultats, dédoublonnage ;
+ 5. matchs : normalisation des résultats, dédoublonnage (tournoi + phase + ronde + joueurs) ;
  6. journal de l'import.
+
+Transaction : tout le travail se fait dans store.transaction(). Si une erreur survient à
+n'importe quelle étape, le Store en mémoire est restauré à l'identique ; rien n'est écrit sur
+disque tant que l'appelant n'a pas appelé store.save().
 
 Un même fichier importé deux fois est détecté (empreinte du contenu) et ignoré.
 Aucun nom de joueur n'est écrit dans meta/db/.
@@ -75,6 +79,46 @@ def validate(doc):
     return errs
 
 
+def active(recs):
+    return [r for r in recs if r.get("status", "active") == "active"]
+
+
+def find_match(store, tournament_id, phase, rnd, ea, eb, exclude=None):
+    """Match actif identique : même tournoi, même phase, même ronde, mêmes participations."""
+    for m in active(store.all("matches")):
+        if (m["id"] != exclude and m["tournament_id"] == tournament_id and m.get("phase") == phase
+                and m.get("round") == rnd and m["entry_a"] == ea and m["entry_b"] == eb):
+            return m
+    return None
+
+
+def canonical_pair(ea, eb, winner, games):
+    """Range les deux participations dans l'ordre des identifiants (inverse winner et manches si besoin)."""
+    if eb is not None and eb < ea:
+        ea, eb = eb, ea
+        winner = {"a": "b", "b": "a"}.get(winner, winner)
+        if games:
+            games = {"a": games["b"], "b": games["a"], "draws": games["draws"]}
+    return ea, eb, winner, games
+
+
+def merge_match_into(dup, outcome, winner, games, sources, conflicts, origin):
+    """Réunit un match entrant avec un match identique existant. Retourne le motif de conflit ou None."""
+    dup["sources"].extend(s for s in sources if s not in dup["sources"])
+    if (dup["outcome"], dup["winner"]) == (outcome, winner):
+        if dup.get("games") is None and games:
+            dup["games"] = games
+        return None
+    if dup["outcome"] == "unknown":
+        dup.update(outcome=outcome, winner=winner, games=games)
+        return None
+    if outcome == "unknown":
+        return None
+    conflicts.append({"field": "match.result", "match": dup["id"], "origin": origin,
+                      "kept": [dup["outcome"], dup["winner"]], "incoming": [outcome, winner]})
+    return "conflict"
+
+
 def run_import(store, index, doc, *, file_name="import.json", anonymous=False, now=None):
     errs = validate(doc)
     if errs:
@@ -82,20 +126,22 @@ def run_import(store, index, doc, *, file_name="import.json", anonymous=False, n
     src = require_allowed(store, doc["source_id"])
     if src["kind"] != "manual" and not doc.get("source_ref"):
         raise ImportError_("source_ref (adresse de la page d'origine) obligatoire pour cette source")
+    canon = json.dumps(doc, ensure_ascii=False, sort_keys=True)
+    run_id = "r_" + _h(canon, n=12)
+    if store.get("import_runs", run_id):
+        return {"run_id": run_id, "status": "already_imported", "warnings": [], "counts": {}}
+    key = None if anonymous else get_key()
+    with store.transaction():
+        return _run(store, index, doc, src, run_id, key, file_name, now or datetime.date.today().isoformat())
+
+
+def _run(store, index, doc, src, run_id, key, file_name, now):
     collected = _date(doc["collected_at"], "collected_at")
     tdoc = doc["tournament"]
     tdate = _date(tdoc["date"], "tournament.date")
     warnings = []
     if collected < tdate:
         warnings.append("date de collecte antérieure à la date du tournoi")
-
-    canon = json.dumps(doc, ensure_ascii=False, sort_keys=True)
-    run_id = "r_" + _h(canon, n=12)
-    if store.get("import_runs", run_id):
-        return {"run_id": run_id, "status": "already_imported", "warnings": [], "counts": {}}
-
-    key = None if anonymous else get_key()
-    now = now or datetime.date.today().isoformat()
     prov = {"source_id": src["id"], "source_ref": doc.get("source_ref"), "collected_at": collected, "import_run": run_id}
     counts = {k: 0 for k in ("tournaments_new", "tournaments_merged", "entries_new", "entries_merged",
                              "decklists_new", "matches_new", "matches_duplicate", "unresolved")}
@@ -111,9 +157,9 @@ def run_import(store, index, doc, *, file_name="import.json", anonymous=False, n
     }
     found = best_match(new_t, store.all("tournaments"))
     review = None
-    if found and found[0] in ("certain", "probable"):
-        level, score, why, target = found
-        t = target
+    if found and found["level"] in ("certain", "probable"):
+        t = found["target"]
+        best = found["candidates"][0]
         for k in ("country", "organizer", "players"):
             if t.get(k) is None and new_t.get(k) is not None:
                 t[k] = new_t[k]
@@ -124,27 +170,27 @@ def run_import(store, index, doc, *, file_name="import.json", anonymous=False, n
         t["external_ids"].update(ext)
         t["sources"].append(prov)
         store.put("merges", {"id": "g_" + _h(run_id, t["id"]), "import_run": run_id, "target": t["id"],
-                             "level": level, "score": score, "reasons": why,
-                             "to_confirm": level == "probable", "at": now})
+                             "merged": None, "level": found["level"], "score": best["score"],
+                             "reasons": best["reasons"], "to_confirm": found["level"] == "probable",
+                             "conflicts": [], "at": now})
         counts["tournaments_merged"] += 1
     else:
         tid = "t_" + _h(src["id"], doc.get("source_event_id") or "", new_t["name_norm"], tdate, tdoc["format"], n=12)
         if store.get("tournaments", tid):
             tid = "t_" + _h(tid, run_id, n=12)
-        t = dict(new_t, id=tid, status="active", sources=[prov])
-        if found:  # incertain : pas de fusion, validation manuelle obligatoire
-            level, score, why, cand = found
+        t = dict(new_t, id=tid, status="active", merged_into=None, sources=[prov])
+        if found:  # incertain ou ambigu : pas de fusion, validation manuelle obligatoire
             t["status"] = "pending_review"
-            review = {"id": "v_" + _h(tid, cand["id"], n=12), "tournament_id": tid, "candidate_id": cand["id"],
-                      "level": level, "score": score, "reasons": why, "status": "pending",
-                      "created_at": now, "decided_at": None, "decision": None, "decided_by": None, "note": None}
+            review = {"id": "v_" + _h(tid, run_id, n=12), "tournament_id": tid, "level": found["level"],
+                      "candidates": found["candidates"], "status": "pending", "created_at": now,
+                      "decided_at": None, "decision": None, "target": None, "decided_by": None, "note": None}
             store.put("reviews", review)
         store.put("tournaments", t)
         counts["tournaments_new"] += 1
 
     # ---- 4. participations -------------------------------------------------------------
     by_player = {}       # nom dans le fichier -> entry_id (en mémoire seulement)
-    existing = {e["player_id"]: e for e in store.all("entries") if e["tournament_id"] == t["id"] and e.get("player_id")}
+    existing = {e["player_id"]: e for e in active(store.all("entries")) if e["tournament_id"] == t["id"] and e.get("player_id")}
 
     def entry_for(i, ed):
         pid = pseudonym(ed.get("player"), key) if (key and ed.get("player")) else None
@@ -152,7 +198,7 @@ def run_import(store, index, doc, *, file_name="import.json", anonymous=False, n
         rank = ed.get("rank")
         if rank is not None and not (isinstance(rank, int) and rank > 0):
             raise ImportError_(f"entrée {i} : rang invalide {rank}")
-        deck_id, unresolved, complete, deck_info = None, [], None, None
+        deck_id, unresolved, complete = None, [], None
         if ed.get("deck"):
             if isinstance(ed["deck"], str):
                 cards, unresolved, ignored = index.parse_deck(ed["deck"])
@@ -177,7 +223,6 @@ def run_import(store, index, doc, *, file_name="import.json", anonymous=False, n
                                             "cards": cards, "total": total, "inks": inks, "first_import_run": run_id})
                     counts["decklists_new"] += 1
                 complete = not unresolved and total >= 60
-                deck_info = (total, inks)
             else:
                 complete = False
         e = None
@@ -186,12 +231,14 @@ def run_import(store, index, doc, *, file_name="import.json", anonymous=False, n
             for k, v in (("rank", rank), ("record", rec), ("decklist_id", deck_id)):
                 if e.get(k) is None and v is not None:
                     e[k] = v
+                    if k == "decklist_id":
+                        e["deck_complete"] = complete
                 elif v is not None and e.get(k) != v:
                     conflicts.append({"field": f"entry.{k}", "entry": e["id"], "kept": e.get(k), "incoming": v})
             e["sources"].append(prov)
             counts["entries_merged"] += 1
         elif not pid and deck_id:
-            for o in store.all("entries"):
+            for o in active(store.all("entries")):
                 if o["tournament_id"] == t["id"] and not o.get("player_id") and o.get("rank") == rank and o.get("decklist_id") == deck_id:
                     e = o
                     o["sources"].append(prov)
@@ -200,7 +247,7 @@ def run_import(store, index, doc, *, file_name="import.json", anonymous=False, n
         if e is None:
             e = {"id": "e_" + _h(run_id, i), "tournament_id": t["id"], "player_id": pid, "rank": rank,
                  "record": rec, "decklist_id": deck_id, "deck_complete": complete,
-                 "archetype_id": None, "sources": [prov]}
+                 "archetype_id": None, "status": "active", "merged_into": None, "history": [], "sources": [prov]}
             store.put("entries", e)
             counts["entries_new"] += 1
             if pid:
@@ -217,46 +264,39 @@ def run_import(store, index, doc, *, file_name="import.json", anonymous=False, n
     for i, ed in enumerate(doc.get("entries", [])):
         entry_for(i, ed)
 
-    if t.get("players") and len([e for e in store.all("entries") if e["tournament_id"] == t["id"]]) > t["players"]:
+    if t.get("players") and len([e for e in active(store.all("entries")) if e["tournament_id"] == t["id"]]) > t["players"]:
         warnings.append("plus de participations que de joueurs annoncés")
 
     # ---- 5. matchs ------------------------------------------------------------------------
     def eid(name, i):
         if name in by_player:
             return by_player[name]
-        if not name:
-            return None
-        return entry_for(f"m{i}", {"player": name}).get("id")
+        return entry_for(f"m{i}", {"player": name})["id"]
 
     for i, md in enumerate(doc.get("matches", [])):
         a, b = md.get("a"), md.get("b")
         if not a:
             raise ImportError_(f"match {i} : joueur A manquant")
-        if anonymous:
+        if key is None:
             raise ImportError_("les matchs ont besoin des joueurs : import anonyme impossible")
+        if a == b:
+            raise ImportError_(f"match {i} : un joueur ne peut pas s'affronter lui-même")
+        phase = md.get("phase") or "swiss"
+        if phase not in M.PHASES:
+            raise ImportError_(f"match {i} : phase invalide « {phase} » ({', '.join(sorted(M.PHASES))})")
         outcome, winner = M.normalize(md.get("result"), md.get("reason"), has_b=bool(b))
         games = M.validate_games(md.get("games"), winner, outcome)
-        ea, eb = eid(a, i), eid(b, i)
-        if eb is not None and eb < ea:  # ordre canonique : identifiants triés
-            ea, eb = eb, ea
-            winner = {"a": "b", "b": "a"}.get(winner, winner)
-            if games:
-                games = {"a": games["b"], "b": games["a"], "draws": games["draws"]}
+        ea, eb, winner, games = canonical_pair(eid(a, i), eid(b, i) if b else None, winner, games)
         rnd = md.get("round")
-        dup = next((m for m in store.all("matches") if m["tournament_id"] == t["id"] and m.get("round") == rnd
-                    and m["entry_a"] == ea and m["entry_b"] == eb), None)
+        dup = find_match(store, t["id"], phase, rnd, ea, eb)
         if dup:
             counts["matches_duplicate"] += 1
-            if (dup["outcome"], dup["winner"]) != (outcome, winner):
-                if dup["outcome"] == "unknown":
-                    dup.update(outcome=outcome, winner=winner, games=games)
-                else:
-                    conflicts.append({"field": "match.result", "match": dup["id"], "kept": [dup["outcome"], dup["winner"]], "incoming": [outcome, winner]})
-            dup["sources"].append(prov)
+            merge_match_into(dup, outcome, winner, games, [prov], conflicts, f"import {run_id}")
             continue
         store.put("matches", {"id": "m_" + _h(run_id, i), "tournament_id": t["id"], "round": rnd,
-                              "phase": md.get("phase") or "swiss", "entry_a": ea, "entry_b": eb,
-                              "outcome": outcome, "winner": winner, "games": games, "sources": [prov]})
+                              "phase": phase, "entry_a": ea, "entry_b": eb, "outcome": outcome,
+                              "winner": winner, "games": games, "status": "active", "merged_into": None,
+                              "history": [], "sources": [prov]})
         counts["matches_new"] += 1
 
     store.put("import_runs", {"id": run_id, "file": os.path.basename(file_name), "source_id": src["id"],

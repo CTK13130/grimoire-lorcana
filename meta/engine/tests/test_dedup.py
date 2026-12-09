@@ -74,9 +74,9 @@ class FusionTests(TmpMixin, unittest.TestCase):
         merged = ts[rep["tournament_id"]]
         self.assertEqual(merged["status"], "merged")
         target = ts[merged["merged_into"]]
-        es = [e for e in self.store.all("entries") if e["tournament_id"] == target["id"]]
+        es = [e for e in self.store.all("entries") if e["tournament_id"] == target["id"] and e["status"] == "active"]
         self.assertEqual(len(es), 4)  # Alice, Bob, Chloé réunis + Dan
-        self.assertFalse([e for e in self.store.all("entries") if e["tournament_id"] == merged["id"]])
+        self.assertFalse([e for e in self.store.all("entries") if e["tournament_id"] == merged["id"] and e["status"] == "active"])
         ids = {e["id"] for e in self.store.all("entries")}
         for m in self.store.all("matches"):
             self.assertIn(m["entry_a"], ids)

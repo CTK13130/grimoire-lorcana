@@ -10,18 +10,36 @@ on:
 jobs:
   tests:
     runs-on: ubuntu-latest
+    env:
+      META_CARDS: /tmp/cards.json
+      META_REQUIRE_REAL: "1"     # les tests sur la vraie base échouent au lieu d'être ignorés
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Base de cartes (lecture seule, branche data)
-        run: curl -sfL "https://raw.githubusercontent.com/${{ github.repository }}/data/cards.json" -o /tmp/cards.json || echo "base indisponible"
-      - name: Tests automatisés
+
+      - name: Télécharger la vraie base de cartes (lecture seule, branche data)
         run: |
-          [ -s /tmp/cards.json ] && export META_CARDS=/tmp/cards.json
-          python -m unittest discover -s meta/engine/tests -t . -v
-      - name: Intégrité de meta/db
+          set -euo pipefail
+          curl -fsSL --retry 3 --retry-delay 5 \
+            "https://raw.githubusercontent.com/${{ github.repository }}/data/cards.json" -o "$META_CARDS"
+          python - <<'PY'
+          import json, os
+          d = json.load(open(os.environ["META_CARDS"], encoding="utf-8"))
+          n = len(d["cards"])
+          assert n > 1000, f"base de cartes incomplète : {n} cartes"
+          print(f"base de cartes : {n} cartes")
+          PY
+
+      - name: Tests automatisés (avec la vraie base, aucun test ignoré autorisé)
         run: |
-          [ -s /tmp/cards.json ] || exit 0
-          python -m meta.engine.cli --db meta/db check --cards /tmp/cards.json
+          set -euo pipefail
+          python -m unittest discover -s meta/engine/tests -t . -v 2>&1 | tee /tmp/tests.log
+          if grep -Eq "skipped=|\.\.\. skipped" /tmp/tests.log; then
+            echo "::error::des tests ont été ignorés : la validation n'est pas complète"
+            exit 1
+          fi
+
+      - name: Contrôle d'intégrité de meta/db
+        run: python -m meta.engine.cli --db meta/db check --cards "$META_CARDS"

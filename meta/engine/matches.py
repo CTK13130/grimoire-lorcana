@@ -19,11 +19,15 @@ Format d'entrée (point de vue du joueur A) :
    "reason": "played|abandon|forfeit" (facultatif), "games": [2, 1, 0] (facultatif, A-B-nuls)}
   « reason » s'applique au perdant : result=loss + reason=abandon => A a abandonné.
 
+Identité d'un match : tournoi + phase (swiss | top) + ronde + paire de participations.
+Deux matchs de phases différentes ne sont jamais fusionnés, même ronde et mêmes joueurs.
+
 Pour les analyses (étape 2) : seuls les matchs « played » comptent dans les taux de victoire
 et les matchups ; abandons, forfaits, exemptions et inconnus sont comptés à part.
 """
 
 RESULTS = {"win", "loss", "draw", "unknown", "bye"}
+PHASES = {"swiss", "top"}   # rondes suisses / phase finale (Top Cut)
 REASONS = {"played", "abandon", "forfeit"}
 OUTCOMES = {"played", "concession", "forfeit", "bye", "unknown"}
 

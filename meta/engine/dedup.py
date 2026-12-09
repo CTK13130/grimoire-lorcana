@@ -14,6 +14,8 @@ Tournois — trois niveaux de correspondance entre un tournoi importé et un tou
             ou même organisateur le même jour
             -> aucune fusion : le tournoi est mis « en attente » et une demande de validation
                manuelle est créée (meta/db/reviews.jsonl)
+  ambigu    plusieurs candidats plausibles impossibles à départager (voir best_match)
+            -> aucune fusion, validation manuelle avec la liste des candidats
 
 Un indice contradictoire fort (formats différents, nombres de joueurs très différents,
 dates à plus de 3 jours) exclut toute correspondance.
@@ -105,22 +107,58 @@ def match_level(new, old):
     return None, sim, reasons
 
 
-ORDER = {"certain": 0, "probable": 1, "uncertain": 2}
+AMBIGUITY_MARGIN = 0.05   # écart de score en dessous duquel deux candidats sont jugés indiscernables
 
 
 def best_match(new, candidates):
-    """Meilleure correspondance parmi les tournois existants (hors tournois fusionnés)."""
-    best = None
+    """Rapprochement d'un tournoi importé avec les tournois existants (hors tournois fusionnés).
+
+    Retourne None (aucun candidat) ou un dict :
+      {"level": "certain" | "probable" | "uncertain" | "ambiguous",
+       "target": tournoi retenu (certain / probable) ou None,
+       "candidates": [{"id", "level", "score", "reasons"}, ...] triés du plus au moins proche}
+
+    Aucun candidat n'est choisi arbitrairement :
+      - deux candidats « certains », ou un « certain » sans identifiant d'événement commun
+        concurrencé par un « probable » de score quasi égal            -> ambiguous
+      - deux candidats « probables » ou plus                           -> ambiguous
+      - un « probable » et un « incertain » de score quasi égal        -> ambiguous
+      - seulement des « incertains »                                   -> uncertain
+    « ambiguous » et « uncertain » exigent une validation manuelle.
+    """
+    found = []
     for old in candidates:
         if old.get("status") == "merged":
             continue
         lvl, score, why = match_level(new, old)
-        if not lvl:
-            continue
-        k = (ORDER[lvl], -score, old["id"])
-        if best is None or k < best[0]:
-            best = (k, lvl, score, why, old)
-    return None if best is None else best[1:]
+        if lvl:
+            found.append({"id": old["id"], "level": lvl, "score": score, "reasons": why, "_t": old})
+    if not found:
+        return None
+    rank = {"certain": 0, "probable": 1, "uncertain": 2}
+    found.sort(key=lambda f: (rank[f["level"]], -f["score"], f["id"]))
+    pub = [{k: v for k, v in f.items() if k != "_t"} for f in found]
+    certs = [f for f in found if f["level"] == "certain"]
+    probs = [f for f in found if f["level"] == "probable"]
+    uncs = [f for f in found if f["level"] == "uncertain"]
+
+    def res(level, target=None):
+        return {"level": level, "target": target["_t"] if target else None, "candidates": pub}
+
+    if len(certs) > 1:
+        return res("ambiguous")
+    if certs:
+        c = certs[0]
+        by_event_id = c["reasons"][0].startswith("même identifiant")
+        rivals = [p for p in probs if p["score"] >= c["score"] - AMBIGUITY_MARGIN]
+        return res("ambiguous") if rivals and not by_event_id else res("certain", c)
+    if len(probs) > 1:
+        return res("ambiguous")
+    if probs:
+        p = probs[0]
+        rivals = [u for u in uncs if u["score"] >= p["score"] - AMBIGUITY_MARGIN]
+        return res("ambiguous") if rivals else res("probable", p)
+    return res("uncertain")
 
 
 def deck_fingerprint(cards):

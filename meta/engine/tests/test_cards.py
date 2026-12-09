@@ -114,11 +114,15 @@ class BaseNonModifieeTests(unittest.TestCase):
         self.assertEqual(h, h_())
 
 
-@unittest.skipUnless(os.environ.get("META_CARDS"), "META_CARDS non défini (chemin de data/cards.json)")
 class BaseReelleTests(unittest.TestCase):
-    """Contrôles sur la vraie base de cartes (en CI : cards.json de la branche data)."""
+    """Contrôles sur la vraie base de cartes (en CI : cards.json de la branche data).
+    Ignoré en local sans META_CARDS ; en CI, META_REQUIRE_REAL=1 transforme l'absence en échec."""
 
     def test_base_reelle(self):
+        if not os.environ.get("META_CARDS") or not os.path.exists(os.environ["META_CARDS"]):
+            if os.environ.get("META_REQUIRE_REAL") == "1":
+                self.fail("META_REQUIRE_REAL=1 mais la vraie base de cartes est absente (META_CARDS)")
+            self.skipTest("META_CARDS non défini (chemin de data/cards.json)")
         ix = CardIndex.load(os.environ["META_CARDS"])  # lève une erreur si un identifiant est en double
         self.assertGreater(len(ix.by_id), 1000)
         self.assertTrue(all(ix.ckey_of(c) for c in ix.by_id))

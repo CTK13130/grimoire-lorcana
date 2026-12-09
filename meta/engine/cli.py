@@ -2,7 +2,7 @@
 
   python3 -m meta.engine.cli import FICHIER.json --cards www/data/cards.json [--en en.json] [--dry-run] [--anonymous]
   python3 -m meta.engine.cli reviews
-  python3 -m meta.engine.cli decide REVIEW_ID merge|distinct --by NOM [--note TEXTE]
+  python3 -m meta.engine.cli decide REVIEW_ID merge|distinct --by NOM [--target TOURNOI] [--note TEXTE]
   python3 -m meta.engine.cli check --cards www/data/cards.json
 
 Options communes : --db meta/db (dossier des données brutes)
@@ -42,6 +42,27 @@ def check(store, index):
         for p in t["sources"]:
             if p["source_id"] not in T["sources"]:
                 errs.append(f"{t['id']} : source inconnue {p['source_id']}")
+        if t.get("status") == "merged" and t.get("merged_into") not in T["tournaments"]:
+            errs.append(f"{t['id']} : fusionné dans un tournoi inconnu")
+    for name in ("entries", "matches"):
+        for r in store.all(name):
+            if r.get("status", "active") == "merged" and r.get("merged_into") not in T[name]:
+                errs.append(f"{r['id']} : fusionné dans un enregistrement inconnu")
+            if r.get("status", "active") == "active":
+                t = T["tournaments"].get(r["tournament_id"])
+                if t and t.get("status") == "merged":
+                    errs.append(f"{r['id']} : actif mais rattaché au tournoi fusionné {t['id']}")
+    seen = {}
+    for m in store.all("matches"):
+        if m.get("status", "active") != "active":
+            continue
+        k = (m["tournament_id"], m.get("phase"), m.get("round"), m["entry_a"], m.get("entry_b"))
+        if k in seen:
+            errs.append(f"{m['id']} : doublon actif de {seen[k]}")
+        seen[k] = m["id"]
+    for r in store.all("reviews"):
+        if r["tournament_id"] not in T["tournaments"]:
+            errs.append(f"{r['id']} : tournoi inconnu")
     return errs
 
 
@@ -60,6 +81,7 @@ def main(argv=None):
     pd.add_argument("review_id")
     pd.add_argument("decision", choices=["merge", "distinct"])
     pd.add_argument("--by", required=True)
+    pd.add_argument("--target")
     pd.add_argument("--note")
     pc = sub.add_parser("check")
     pc.add_argument("--cards", required=True)
@@ -77,7 +99,7 @@ def main(argv=None):
         elif a.cmd == "reviews":
             print(json.dumps(pending(store), ensure_ascii=False, indent=2))
         elif a.cmd == "decide":
-            print(json.dumps(decide(store, a.review_id, a.decision, by=a.by, note=a.note), ensure_ascii=False, indent=2))
+            print(json.dumps(decide(store, a.review_id, a.decision, by=a.by, target=a.target, note=a.note), ensure_ascii=False, indent=2))
             store.save()
         elif a.cmd == "check":
             errs = check(store, CardIndex.load(a.cards))
