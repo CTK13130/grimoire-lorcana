@@ -769,10 +769,38 @@ const LS={get(k){try{return JSON.parse(localStorage.getItem('grim:'+k))}catch(e)
 const idb={d:null,mem:{},
   open(){return new Promise(r=>{try{const q=indexedDB.open('grimoire',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>{this.d=q.result;r()};q.onerror=()=>r()}catch(e){r()}})},
   get(k){return new Promise(r=>{if(!this.d)return r(this.mem[k]);try{const q=this.d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(undefined)}catch(e){r(undefined)}})},
-  set(k,v){this.mem[k]=v;return new Promise(r=>{if(!this.d)return r();try{const t=this.d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=r;t.onerror=r}catch(e){r()}})}};
+  set(k,v){this.mem[k]=v;return new Promise(r=>{if(!this.d)return r();try{const t=this.d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=r;t.onerror=r}catch(e){r()}})},
+  put(k,v){return new Promise(r=>{if(!this.d)return r(false);try{const t=this.d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>r(true);t.onerror=t.onabort=()=>r(false)}catch(e){r(false)}})}};
 let DB=null,UID=null;const tm={},ch={};
+/* ---------- enregistrement sûr ----------
+   Données principales dans la base interne du téléphone (IndexedDB, pas de limite de 5 Mo),
+   copie de secours dans localStorage quand il y a la place. Chaque copie est datée : au démarrage on garde la plus récente.
+   Si aucune des deux n'a pu enregistrer, un message prévient tout de suite. */
+const SAVEPEND=new Set(),SAVEINFO={ok:0,fail:0,lsFull:false};
+function saveFail(k){SAVEINFO.fail=Date.now();const n={coll:'ta collection',decks:'tes decks',prices:'tes cotes',wish:'ta liste de souhaits',meta:'tes decks méta',cfg:'tes réglages'}[k]||'tes données';
+  if(Date.now()-(saveFail.t||0)<20000)return;saveFail.t=Date.now();
+  const t=$('#toast');t.textContent='⚠ Impossible d\'enregistrer '+n+'. Fais une sauvegarde dans Réglages puis redémarre l\'appli.';t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),9000)}
+function persistLocal(k,t){
+  t=t||Date.now();const v=ST[k];let lsOk=false;
+  try{localStorage.setItem('grim:'+k,JSON.stringify(v));localStorage.setItem('grim:ts:'+k,String(t));lsOk=true}
+  catch(e){SAVEINFO.lsFull=true;try{localStorage.removeItem('grim:'+k);localStorage.removeItem('grim:ts:'+k)}catch(_){}}
+  if(!idb.d){SAVEPEND.add(k);if(!lsOk)saveFail(k);return Promise.resolve(lsOk)}
+  return idb.put('st:'+k,{v,t}).then(ok=>{if(ok)SAVEINFO.ok=Date.now();else if(!lsOk)saveFail(k);return ok||lsOk})}
+async function loadLocal(){
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
+  if(!idb.d)return;
+  for(const k of KEYS){
+    if(SAVEPEND.has(k))continue;
+    let lt=0;try{lt=+localStorage.getItem('grim:ts:'+k)||0}catch(e){}
+    const r=await idb.get('st:'+k);
+    if(r&&r.v!=null&&(r.t||0)>=lt){ST[k]=k==='cfg'?{...DEF,...r.v}:r.v}
+    else if(LS.get(k)!=null){await idb.put('st:'+k,{v:ST[k],t:lt||Date.now()})}
+  }
+  for(const k of [...SAVEPEND]){SAVEPEND.delete(k);persistLocal(k)}
+  ST.cfg.order=['cm'];ST.cfg.ff={};moversCache=null;
+}
 function save(k){
-  LS.set(k,ST[k]);moversCache=null;if(k==='wish'){clearTimeout(save.sw);save.sw=setTimeout(()=>{try{syncWish()}catch(e){}},400)}
+  persistLocal(k);moversCache=null;if(k==='wish'){clearTimeout(save.sw);save.sw=setTimeout(()=>{try{syncWish()}catch(e){}},400)}
   if(!DB)return;
   clearTimeout(tm[k]);
   tm[k]=setTimeout(()=>{ch[k]=(ch[k]||Promise.resolve()).then(()=>DB.doc('data/users/'+UID+'/'+k).set({v:ST[k],t:Date.now()})).then(()=>{if(cloud!=='ok'){cloud='ok';top()}}).catch(e=>{cloud='err';top();if(e&&e.code==='quota_exceeded')toast('Espace de synchro plein : fais une sauvegarde dans Réglages.')})},900);
@@ -787,7 +815,7 @@ async function cloudInit(){
     for(const k of KEYS){
       const s=await DB.doc('data/users/'+UID+'/'+k).get();
       const d=s.exists?s.data():null;
-      if(d&&d.v){ST[k]=k==='cfg'?{...DEF,...d.v}:structuredClone(d.v);LS.set(k,ST[k])}
+      if(d&&d.v){ST[k]=k==='cfg'?{...DEF,...d.v}:structuredClone(d.v);persistLocal(k,d.t||Date.now())}
       else if(Object.keys(ST[k]||{}).length&&k!=='cfg')save(k);
     }
     cloud='ok';moversCache=null;render();
@@ -1592,7 +1620,7 @@ function vCfg(){
   <div class="sec"><h2>Apparence</h2><label class="tgl"><span>Ciel étoilé animé</span><input type="checkbox" data-sky="1"${cf.sky!==false?' checked':''}><i></i></label></div>
   <div class="sec"><h2>Notifications</h2><label class="tgl"><span>Alerte quand une carte souhaitée atteint mon prix</span><input type="checkbox" data-notif="1"${cf.notif?' checked':''}><i></i></label><p class="mut" style="font-size:13px;text-align:center;margin:-2px 8px 0">Vérifié plusieurs fois par jour, même appli fermée, pour les cartes où tu as indiqué « Mon prix ».</p></div>
   <div class="sec"><h2>Mises à jour</h2><div class="card"><p style="margin:0 0 4px">Version du ${esc(fmtVer(curVer()))}${window.__otaApplied?' · installée instantanément':''}</p><p class="mut" style="font-size:14px;margin:0 0 10px">Quand une modification est envoyée sur GitHub, l'appli la télécharge toute seule en quelques minutes et te propose de redémarrer. Les cartes et les cotes se mettent aussi à jour toutes seules : pas besoin de réinstaller l'APK.</p><div class="btns">${otaReady?'<button class="btn pri" data-a="otago">Redémarrer sur la nouvelle version</button>':''}<button class="btn" data-a="otacheck">Vérifier maintenant</button>${window.__otaApplied?'<button class="btn" data-a="otareset">Revenir à la version de l\'APK</button>':''}</div></div></div>
-  <div class="sec"><h2>Sauvegarde</h2><div class="card"><p class="mut" style="margin:0 0 8px;font-size:14px">${cloud==='ok'?'Synchronisé avec ton compte Claude : tes données suivent sur téléphone et ordinateur.':'Données gardées sur cet appareil. Copie une sauvegarde de temps en temps.'}</p><div class="btns"><button class="btn" data-a="backup">Copier la sauvegarde</button></div>
+  <div class="sec"><h2>Sauvegarde</h2><div class="card"><p class="mut" style="margin:0 0 8px;font-size:14px">${cloud==='ok'?'Synchronisé avec ton compte Claude : tes données suivent sur téléphone et ordinateur.':'Données gardées sur cet appareil. Copie une sauvegarde de temps en temps.'}</p><p class="mut" style="margin:0 0 8px;font-size:13px">${SAVEINFO.fail&&SAVEINFO.fail>SAVEINFO.ok?'⚠ Le dernier enregistrement a échoué : copie une sauvegarde puis redémarre l\'appli.':idb.d?'✓ Enregistré dans la mémoire interne du téléphone'+(SAVEINFO.ok?' · dernier enregistrement à '+new Date(SAVEINFO.ok).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):''):'⚠ Mémoire interne indisponible : données gardées seulement dans la mémoire de secours.'}</p><div class="btns"><button class="btn" data-a="backup">Copier la sauvegarde</button></div>
   <details style="margin-top:8px"><summary class="mut">Restaurer une sauvegarde</summary><textarea class="in" id="rest" style="margin-top:8px"></textarea><button class="btn" style="margin-top:8px" data-a="restore">Restaurer</button></details></div></div>`;
 }
 
@@ -2105,6 +2133,7 @@ const fmtVer=t=>t?new Date(t).toLocaleString('fr-FR',{day:'numeric',month:'long'
     const sc=[...new Set(CARDS.map(c=>c.set))];SETS=sc.map(c=>({code:c,name:SETFR[c]||(/^\d+$/.test(c)?'Set '+c:'Promo '+c)}))}catch(e){}
   render();
   await idb.open();
+  await loadLocal();
   const [c,s,hi,eo]=await Promise.all([idb.get('cards'),idb.get('sets'),idb.get('hist'),idb.get('eo')]);
   if(eo&&typeof eo==='object')EO=eo;
   try{const sf2=await idb.get('subfr');if(sf2&&typeof sf2==='object')SUBFR={...sf2,...SUBFR}}catch(e){}
