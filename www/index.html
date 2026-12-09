@@ -1041,7 +1041,7 @@ const setName=code=>(/^S\d+$/.test(code)?'Cartes spéciales · '+(SETFR[code.sli
 /* ---------- coach ---------- */
 const KW=[[/pioch|draw/i,1.6,'pioche'],[/bannis|banish/i,2,'retrait'],[/évasi|evasive/i,1,'évasif'],[/garde du corps|bodyguard/i,.7,'garde du corps'],[/résistance|resist/i,.6,'résistance'],[/insaisissable|ward/i,.6,'insaisissable'],[/chanteur|singer/i,.5,'chanteur'],[/main de son propriétaire|return .{0,40} hand/i,1.2,'renvoi en main'],[/gagnez? \d+ (point|lore)|gain \d+ lore/i,1,'gain de lore'],[/dommage|damage/i,.6,'dommages'],[/soign|heal|retirez .{0,20}dommage/i,.4,'soin']];
 const CURVE={aggro:[0,8,16,14,10,6,4,2],mid:[0,6,12,12,12,8,6,4],control:[0,4,10,12,12,10,7,5]};
-const CO={fmt:'core',i1:'',i2:'',style:'mid',own:'',res:null};
+const CO={fmt:'core',i1:'',i2:'',style:'mid',own:'',res:null};Object.defineProperty(CO,'own',{get:()=>'',set:()=>{}});
 function cscore(c,st){
   const t=(c.txtfr||'')+' '+(c.txt||''),cost=c.cost??3;let s=0;
   if(/Personnage|Character/.test(c.type||''))s+=(c.lore||0)*1.6+((c.str||0)+(c.wil||0))/Math.max(1,cost)*1.2;else s+=1.4;
@@ -1184,7 +1184,7 @@ function coachUI(){
   const o=(v,t,cur)=>`<option value="${v}"${v===cur?' selected':''}>${t}</option>`,ik=cur=>o('','Auto',cur)+Object.keys(INKS).map(k=>o(k,INKS[k][0],cur)).join('');
   return `<div class="card" style="margin-top:12px"><h3 style="font-size:18px">Coach de decks</h3><p class="mut" style="font-size:14px;margin:4px 0 10px">Construit un deck à partir des effets, coûts et synergies des cartes, ou prépare la demande pour Claude (méta actuelle).</p>
   <div class="flt" style="margin:0"><select class="in" data-co="fmt" aria-label="Format">${o('core','Core',CO.fmt)}${o('inf','Infinity',CO.fmt)}</select><select class="in" data-co="i1" aria-label="Encre 1">${ik(CO.i1)}</select><select class="in" data-co="i2" aria-label="Encre 2">${ik(CO.i2)}</select>
-  <select class="in" data-co="style" aria-label="Style">${o('mid','Équilibré',CO.style)}${o('aggro','Agressif',CO.style)}${o('control','Contrôle',CO.style)}</select><select class="in" data-co="own" aria-label="Cartes" style="grid-column:span 2">${o('','Toutes les cartes',CO.own)}${o('1','Seulement mes cartes',CO.own)}</select></div>
+  <select class="in" data-co="style" aria-label="Style">${o('mid','Équilibré',CO.style)}${o('aggro','Agressif',CO.style)}${o('control','Contrôle',CO.style)}</select></div>
   <div class="btns" style="margin-top:10px"><button class="btn pri" data-a="coachgo">Générer le deck</button><button class="btn" data-a="askclaude">Demander à Claude</button></div></div>`;
 }
 /* ---------- vues ---------- */
@@ -1429,7 +1429,6 @@ function vCoach(){
   <div class="coinks">${Object.keys(INKS).map(k=>`<button class="hex${sel.includes(k)?' on':''}" data-a="coink" data-v="${k}" style="--c:${INKS[k][1]}" aria-label="${INKS[k][0]}">${iIcon(k,'hi')}</button>`).join('')}</div>
   <p class="mut" style="font-size:13px;text-align:center;margin:2px 0 10px">${sel.length?sel.map(i=>INKS[i][0]).join(' + ')+(sel.length<2?' + le coach choisit':''):'Aucune encre : le coach choisit'}</p>
   ${seg('style',[['aggro','Agressif'],['mid','Midrange'],['control','Contrôle']])}
-  ${seg('own',[['','Toutes les cartes'],['1','Avec mes cartes']])}
   ${ms.length?`<select class="in" style="width:100%" data-co="useMeta" aria-label="Decks méta">${o('','Decks méta : renforcer les synergies',CO.useMeta||'')}${o('copy','Decks méta : reprendre le plus joué',CO.useMeta||'')}</select>`:''}
   <button class="btn pri" style="margin-top:10px;width:100%" data-a="coachgo">Générer le deck</button>
   <p class="mut" style="font-size:13px;margin:8px 0 0">${ms.length?'Les decks méta collés servent à repérer les cartes qui marchent ensemble : le coach les favorise dans ses propositions.':'Ajoute quelques decks méta pour que le coach repère les cartes qui marchent ensemble en tournoi.'}</p></div>`;
