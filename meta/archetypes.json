@@ -1,0 +1,26 @@
+{
+ "emerald-songs": {
+  "name": "Ambre / Émeraude · Chansons de Max Dingo",
+  "engine": "Des chanteurs pas chers (Ursula Mélomane 4, Angel Mélomane 3) chantent gratuitement les chansons de dommages : « Malin, méchant, vilain » blesse tout le plateau adverse, puis « Je dessèche une fleur » et Don Carnage achèvent les personnages blessés. Max Dingo Star du karaoké défausse une chanson pour piocher 2 cartes, et Max Dingo En tête du hit-parade rejoue gratuitement une chanson de la défausse à chaque quête : les chansons servent deux fois."
+ },
+ "emerald-ruby-songs": {
+  "name": "Émeraude / Rubis · Chansons et Powerline",
+  "engine": "Même moteur de chansons que la version Ambre : Max Dingo Star du karaoké défausse une chanson pour piocher, Max Dingo En tête du hit-parade la rejoue gratuitement depuis la défausse, et les chanteurs vident le plateau adverse avec « Malin, méchant, vilain » puis « Je dessèche une fleur », pendant que Don Carnage et Prince Philippe finissent le travail."
+ },
+ "emerald-items": {
+  "name": "Émeraude / Améthyste · Objets et pioche",
+  "engine": "Des objets bon marché comme le Manuel des Castors Juniors (2 ⬡) se sacrifient pour piocher 2 cartes : le deck trouve vite ses chansons de balayage (« Malin, méchant, vilain » blesse tout le plateau adverse, « Je dessèche une fleur » achève les personnages blessés) et ses gros finisseurs (Don Carnage, Prince Philippe)."
+ },
+ "stitch-songs": {
+  "name": "Ambre / Acier · Stitch, grand plateau et chansons",
+  "engine": "Beaucoup de personnages à 1-2 coûts qui chantent comme des cartes plus chères (Miguel, Angel, Ursula Mélomane) : « Foudroyant d'un éclair » (4 dommages) se joue gratuitement dès les premiers tours. « Plus ardent que le feu des volcans » inflige autant de dommages que tu as de personnages et Stitch Snowboardeur pioche si tu as 2 autres personnages : plus le plateau est large, plus le deck est fort."
+ },
+ "pocahontas": {
+  "name": "Ambre / Améthyste · Pocahontas",
+  "engine": "Raiponce Artiste extravertie pioche une carte à chaque quête si tu révèles un personnage du même nom qu'un autre en jeu : avec 3 versions de Pocahontas en 4 exemplaires, la pioche est quasi garantie. Grand-mère Feuillage réduit le coût du personnage suivant, Nani va chercher les petits personnages et l'Alter de Pocahontas enchaîne les versions."
+ },
+ "detectives": {
+  "name": "Ambre / Saphir · Détectives",
+  "engine": "Tout tourne autour de la classe Détective : Judy Hopps Indices cachés pioche des Détectives à chaque quête, Judy Détective en charge donne Agilité et Résistance +2 à tous les Détectives, Nick Wilde gagne Soutien avec un autre Détective et Elisa Maza fait défausser l'adversaire. Plusieurs Judy bannissent une grosse menace si tu as déjà joué un autre personnage ce tour-ci : le deck veut deux personnages par tour."
+ }
+}

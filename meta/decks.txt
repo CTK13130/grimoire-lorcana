@@ -1,0 +1,261 @@
+# Decks de tournoi de référence pour le coach.
+# Format : '### <archétype>' puis une carte par ligne : '4 Nom - Version (chapitre-numéro)' ou '4 (chapitre-numéro)'.
+
+### emerald-songs
+4 Akood et Emuti
+1 Alan-a-Dale - Loyal Bard
+4 Angel - Siren Singer
+2 Chernabog - Unnatural Force
+4 Circle of Life
+3 Don Karnage - Debonair Pirate
+2 Lenny - Toy Binoculars
+4 Malicious, Mean, and Scary
+3 Max Goof - Chart Topper
+4 Max Goof - Karaoke Star
+2 Max Goof - Rebellious Teen
+4 Meilin Lee - Losing Control
+4 Milo Thatch - Getting His Hands Dirty
+4 Prince Phillip - Vanquisher of Foes
+4 Strike a Good Match
+3 To Wither a Flower
+4 Tod - Clever Fox
+4 Ursula - Vanessa
+
+### emerald-songs
+4 Akood et Emuti
+2 Aladdin - Doing His Part
+4 Angel - Siren Singer
+2 Ariel - Ethereal Voice
+4 Circle of Life
+3 Don Karnage - Debonair Pirate
+2 Don Karnage - Khan's Courier
+2 Lenny - Toy Binoculars
+4 Malicious, Mean, and Scary
+3 Max Goof - Chart Topper
+3 Max Goof - Karaoke Star
+4 Meilin Lee - Losing Control
+4 Milo Thatch - Getting His Hands Dirty
+4 Prince Phillip - Vanquisher of Foes
+4 Strike a Good Match
+3 To Wither a Flower
+4 Tod - Clever Fox
+4 Ursula - Vanessa
+
+### emerald-songs
+4 Akood et Emuti
+1 Aladdin - Doing His Part
+1 Ancestral Guitar
+4 Angel - Siren Singer
+2 Aurora - Delightful Musician
+2 Chernabog - Unnatural Force
+4 Circle of Life
+1 Don Karnage - Debonair Pirate
+2 Lenny - Toy Binoculars
+4 Malicious, Mean, and Scary
+2 Max Goof - Chart Topper
+4 Max Goof - Karaoke Star
+2 Max Goof - Rebellious Teen
+3 Meilin Lee - Losing Control
+4 Milo Thatch - Getting His Hands Dirty
+4 Prince Phillip - Vanquisher of Foes
+1 Stitch - Carefree Surfer
+4 Strike a Good Match
+3 To Wither a Flower
+4 Tod - Clever Fox
+4 Ursula - Vanessa
+
+### emerald-items
+2 Above the Crowd
+4 Aladdin & Genie - Mischievous Pals
+3 Aladdin - Doing His Part
+3 Don Karnage - Debonair Pirate
+4 Don Karnage - Khan's Courier
+3 Elsa - Exploring the Unknown
+3 Everyone Knows Juanita
+4 Hades - Looking for a Deal
+4 Junior Woodchuck Guidebook
+4 Malicious, Mean, and Scary
+4 Milo Thatch - Getting His Hands Dirty
+2 Morph - Little Imitator
+4 Prince Phillip - Vanquisher of Foes
+4 Retro Evolution Device
+3 Strike a Good Match
+2 Taran - Magically Armed
+3 To Wither a Flower
+4 Tod - Clever Fox
+
+### emerald-items
+4 Aladdin & Genie - Mischievous Pals
+4 Aladdin - Doing His Part
+3 Don Karnage - Debonair Pirate
+4 Don Karnage - Khan's Courier
+2 Everyone Knows Juanita
+4 Hades - Looking for a Deal
+4 Junior Woodchuck Guidebook
+4 Malicious, Mean, and Scary
+3 Max Goof - Karaoke Star
+2 Max Goof - Rebellious Teen
+4 Milo Thatch - Getting His Hands Dirty
+3 Mother Knows Best
+4 Prince Phillip - Vanquisher of Foes
+4 Retro Evolution Device
+3 Strike a Good Match
+2 Taran - Magically Armed
+3 To Wither a Flower
+4 Tod - Clever Fox
+
+### stitch-songs
+4 Akood et Emuti
+2 Angel - Experiment 624
+4 Angel - Siren Singer
+4 Ariel - Ethereal Voice
+2 Ariel - Sonic Warrior
+3 Aurora - Delightful Musician
+3 Dale - Ready for His Shot
+1 Gazelle - Pop Diva
+4 He Hurled His Thunderbolt
+2 Keep the Ancient Ways
+4 Lilo & Stitch - Fun-Loving Friends
+1 Look at This Family
+4 Meilin Lee - Losing Control
+2 Pleakley - Arctic Naturalist
+4 Stitch - Carefree Snowboarder
+4 Stitch - Protector of Frogs
+4 Strength of a Raging Fire
+4 Ursula - Vanessa
+1 Wildcat - Unconventional Mechanic
+2 World's Greatest Criminal Mind
+1 You Broke My Smolder
+
+### emerald-items
+3 (9-40)
+4 (14-75)
+4 (14-90)
+4 (14-70)
+4 (14-88)
+4 (14-89)
+4 (9-77)
+4 (10-66)
+4 (10-97)
+4 (10-60)
+4 (14-55)
+3 (13-80)
+3 (14-60)
+3 (13-101)
+4 (11-97)
+4 (11-94)
+
+### stitch-songs
+4 Miguel Rivera - Street Musician (14-21)
+4 Stitch - Carefree Snowboarder (11-7)
+4 Stitch - Protector of Frogs (13-180)
+4 Angel - Siren Singer (11-25)
+4 Ursula - Vanessa (4-25)
+4 Angel - Experiment 624 (11-191)
+4 Strength of a Raging Fire (9-201)
+4 He Hurled His Thunderbolt (10-197)
+4 Akood et Emuti (11-29)
+3 World's Greatest Criminal Mind (9-30)
+4 Meilin Lee - Losing Control (13-16)
+3 Aurora - Delightful Musician (14-19)
+2 Gazelle - Pop Diva (14-4)
+4 Ariel - Ethereal Voice (10-17)
+2 I Find 'Em, I Flatten 'Em (4-196)
+3 Dale - Ready for His Shot (12-22)
+3 Lilo & Stitch - Fun-Loving Friends (13-31)
+
+### pocahontas
+4 Pocahontas - Guiding the Tribe (13-12)
+4 Pocahontas - Following the Wind (11-42)
+4 Pocahontas - Peacekeeper (11-22)
+4 Rapunzel - Outgoing Artist (14-55)
+3 Mickey Mouse - Best in Town (14-23)
+4 Mike Wazowski - Heroic Climber (13-18)
+4 Dale - Ready for His Shot (12-22)
+4 David - Protective Snowboarder (11-9)
+4 Will o' the Wisp - Forest Spirit (12-47)
+4 Tinker Bell - Curious Fairy (14-45)
+4 Thomas - Wide-Eyed Recruit (11-1)
+4 Aurora - Holding Court (9-6)
+2 Dash Parr - Lava Runner (12-61)
+3 Clawhauser - Safety Officer (14-15)
+4 Nani - Stage Manager (11-20)
+4 Grandmother Willow - Ancient Advisor (11-13)
+
+### stitch-songs
+4 Miguel Rivera - Street Musician (14-21)
+4 Angel - Siren Singer (11-25)
+4 Akood et Emuti (11-29)
+3 Ursula - Vanessa (4-25)
+3 Aurora - Delightful Musician (14-19)
+4 Meilin Lee - Losing Control (13-16)
+4 Strength of a Raging Fire (2-201)
+3 World's Greatest Criminal Mind (2-31)
+3 Angel - Experiment 624 (11-191)
+4 Ariel - Ethereal Voice (10-17)
+4 He Hurled His Thunderbolt (10-197)
+3 Lilo & Stitch - Fun-Loving Friends (13-31)
+4 Stitch - Carefree Snowboarder (11-7)
+4 Stitch - Protector of Frogs (13-180)
+2 This Growing Pressure (12-29)
+2 Be Our Guest (1-25)
+2 Goofy - Knows the Band (14-22)
+3 Gazelle - Pop Diva (14-4)
+
+### emerald-ruby-songs
+4 Max Goof - Karaoke Star (14-89)
+4 Max Goof - Chart Topper (9-77)
+4 Powerline - Taking the Stage (9-109)
+4 Powerline - World's Greatest Rock Star (9-110)
+4 Don Karnage - Khan's Courier (14-70)
+4 Bobby Zimuruski - Spray Cheese Kid (9-78)
+3 To Wither a Flower (13-101)
+4 Education or Elimination (11-97)
+4 Malicious, Mean, and Scary (10-97)
+4 Strike A Good Match (11-94)
+3 Red Moon Ritual (13-134)
+3 Be King Undisputed (4-129)
+4 A Pirate's Life (4-128)
+3 Grab Your Bow (11-131)
+4 Don Karnage - Debonair Pirate (14-88)
+4 Prince Phillip - Vanquisher of Foes (9-73)
+
+### detectives
+3 Darkwing Duck - Drake Mallard (11-145)
+3 Eilonwy - Princess of Llyr (10-7)
+4 Elisa Maza - Hardworking Detective (14-16)
+4 Fangmeyer - Icy Officer (11-10)
+4 Gaston - Superior Archer (13-15)
+3 Higgins - Undercover Officer (10-5)
+4 Judy Hopps - Always Vigilant (14-24)
+3 Judy Hopps - Day Camp Instructor (14-154)
+3 Judy Hopps - Lead Detective (10-150)
+1 Judy Hopps - On the Case (10-137)
+4 Judy Hopps - Uncovering Clues (10-156)
+3 Mickey Mouse - Best in Town (14-23)
+2 Nick Wilde - Providing Backup (14-25)
+4 Nick Wilde - Toy Drive Officer (14-14)
+2 Ohana Means Family (11-32)
+2 Raging Storm (11-28)
+2 Stitch - Carefree Surfer (9-24)
+4 The Horseman Strikes! (10-29)
+3 Gadget Hackwrench - Resourceful Mechanic (12-145)
+2 Ranger Plane (12-167)
+
+### detectives
+4 Besties, Assemble!
+3 Daisy Duck - Ghost Finder
+4 Elisa Maza - Hardworking Detective
+3 Fangmeyer - Icy Officer
+4 Gaston - Superior Archer
+4 Grandmother Willow - Ancient Advisor
+4 Higgins - Undercover Officer
+4 Judy Hopps - Always Vigilant
+4 Judy Hopps - Day Camp Instructor
+4 Judy Hopps - Helpful Officer
+4 Judy Hopps - Lead Detective
+4 Judy Hopps - Uncovering Clues
+3 Mowgli - Man Cub
+4 Nick Wilde - Providing Backup
+4 Nick Wilde - Toy Drive Officer
+3 Scuttle - Birdbrained

@@ -684,6 +684,7 @@ html,body,*{scrollbar-width:none}::-webkit-scrollbar{display:none;width:0;height
 .blks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.blk{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;background:var(--deep);border:1px solid var(--line);border-radius:12px;padding:7px 10px;text-align:left}
 .blk b{font-size:17px;color:var(--gold)}.blk span{font-size:12.5px;line-height:1.2}.blk small{font-size:11px;color:var(--mut)}.blk.ok small{color:var(--up);font-size:14px}.blk.ko{border-color:color-mix(in srgb,var(--dn) 45%,transparent)}.blk.ko b{color:var(--dn)}
 #scan .sgd i{position:relative;border:0!important;--p:0}#scan .sgd i::before{content:"";position:absolute;inset:-4px;border-radius:21px;padding:4px;background:conic-gradient(from -90deg,#f6d98e calc(var(--p)*1%),rgba(255,255,255,.28) 0);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);transition:background .25s;filter:drop-shadow(0 0 8px rgba(246,217,142,.6))}
+.big:has(>img) .face{visibility:hidden}#sheet .big:has(>.face){background:var(--pan2);border-radius:16px}.sheet.sl,.sheet.sr{animation-duration:.16s}
 </style>
 <div class="ov" id="ov" data-a="close"></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true"></section>
@@ -1096,7 +1097,7 @@ function synPool(inks,o){const m={};for(const c of CARDS){if(!legalFor(c,o.fmt))
   return Object.values(m).map(c=>({c,cap:o.own?Math.min(4,dOwned(c.id,c)):4})).filter(x=>x.cap>0)}
 const GENERIC=new Set(['Hero','Ally','Villain','Action','Damage','Banish','Inkwell']);
 let MSTAT=null;
-function metaStats(fmt){const ds=(ST.meta||[]).filter(m=>(m.fmt==='inf')===(fmt==='inf'));const f={},co={};
+function metaStats(fmt){const ds=(ST.meta||[]).filter(m=>(m.fmt==='inf')===(fmt==='inf')).concat(META?META.decks:[]);const f={},co={};
   for(const m of ds){const ns=[...new Set(Object.keys(m.cards).map(id=>BY[id]&&full(BY[id])).filter(Boolean))];for(const a of ns){f[a]=(f[a]||0)+1;for(const b of ns)if(a<b){const k=a+'|'+b;co[k]=(co[k]||0)+1}}}
   return {n:ds.length,f,co}}
 const coOf=(M,a,b)=>M.co[a<b?a+'|'+b:b+'|'+a]||0;
@@ -1381,7 +1382,7 @@ function metaBuild(){
   return {src:'meta',inks,cards,metaN:grp.length,core:rows.filter(r=>r.inc>=0.8).slice(0,8).map(r=>r.fn),subs,filled};
 }
 function coachBuild(){
-  MSTAT=metaStats(CO.fmt);
+  if(!META)metaLib().catch(()=>{});MSTAT=metaStats(CO.fmt);
   let res=CO.useMeta==='copy'?metaBuild():null;
   if(!res){const o={fmt:CO.fmt,style:CO.style,own:CO.own},ink=Object.keys(INKS);let pairs=[];
     if(CO.i1&&CO.i2&&CO.i1!==CO.i2)pairs=[[CO.i1,CO.i2]];else{const f=CO.i1||CO.i2;for(let i=0;i<6;i++)for(let j=i+1;j<6;j++)if(!f||ink[i]===f||ink[j]===f)pairs.push([ink[i],ink[j]])}
@@ -1396,22 +1397,26 @@ function showCoach(){const res=CO.res;
   if(!res)return;
   const syn=res.theme!==undefined?`${MSTAT&&MSTAT.n?`<span class="tag good">Renforcé par ${MSTAT.n} deck${MSTAT.n>1?'s':''} méta</span><br>`:''}<b>Thème : ${esc(themeName(res.theme))}</b>${res.theme?` · ${res.nPay} cartes qui en profitent, ${res.nProv} qui l'alimentent`:''}.<br>${Object.entries(res.roles||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${v} ${RNAME[k]}`).join(' · ')}${res.combos&&res.combos.length?`<br><b>Combos du deck :</b>${res.combos.map(c=>`<br>• ${esc(c.a)} + ${esc(c.b)} <span class="mut">(${esc(c.t==='méta'?'souvent joués ensemble en tournoi':themeName(c.t))})</span>`).join('')}`:res.keys&&res.keys.length?`<br><b>Cartes clés :</b> ${esc(res.keys.join(', '))}.`:''}`:'';
   const alts=(CO.alts||[]).length>1&&res.src!=='meta'?`<div class="chips" style="margin:8px 0 0">${CO.alts.map((r,i)=>`<button class="chip${i===CO.ai?' on':''}" data-a="coalt" data-i="${i}">${inkDots(r.inks)} ${esc(themeName(r.theme))}</button>`).join('')}</div>`:'';
-  const why=res.src==='meta'?`Construit à partir de <b>${res.metaN} deck${res.metaN>1?'s':''} méta</b> de ta bibliothèque.${res.core.length?`<br><b>Cœur du deck</b> (dans 80 % des listes ou plus) : ${esc(res.core.join(', '))}.`:''}${res.filled?`<br><b>${res.filled} cartes ajoutées automatiquement</b> pour compléter à 60 (pas assez de cartes communes aux decks méta).`:''}${res.subs.length?`<br><b>Remplacements avec tes cartes :</b> ${res.subs.map(x=>esc(x[2]+'× '+x[0]+' → '+x[1])).join(' ; ')}.`:''}`:(syn||`<b>Mode automatique</b> : il se base sur les stats et les effets des cartes.${res.keys?`<br><b>Cartes clés :</b> ${esc(res.keys.join(', '))}.`:''}`);
+  const AR=res.src==='ref'?{k:res.arch}:archOf(res.cards),AA=AR&&META&&META.archetypes[AR.k];
+  const refHTML=res.src==='ref'&&AA?`<b>${esc(AA.name)}</b><br><b>Pourquoi ça marche :</b> ${esc(AA.engine)}<div class="chips" style="margin:10px 0 0;flex-wrap:wrap"><button class="chip${res.li==null?' on':''}" data-a="refpick" data-i="">Liste moyenne</button>${archDecks(res.arch).map((d,i)=>`<button class="chip${res.li===i?' on':''}" data-a="refpick" data-i="${i}">Liste ${i+1}</button>`).join('')}</div>`:'';
+  const nearHTML=res.src!=='ref'&&AA?`<div class="tag good" style="margin-top:8px;white-space:normal;display:block;border-radius:10px;padding:6px 10px">Proche de l'archétype <b>${esc(AA.name)}</b> (${Math.round(AR.v*100)} % de cartes en commun) : ${esc(AA.engine)}</div>`:'';
+  const why=res.src==='ref'?refHTML:res.src==='meta'?`Construit à partir de <b>${res.metaN} deck${res.metaN>1?'s':''} méta</b> de ta bibliothèque.${res.core.length?`<br><b>Cœur du deck</b> (dans 80 % des listes ou plus) : ${esc(res.core.join(', '))}.`:''}${res.filled?`<br><b>${res.filled} cartes ajoutées automatiquement</b> pour compléter à 60 (pas assez de cartes communes aux decks méta).`:''}${res.subs.length?`<br><b>Remplacements avec tes cartes :</b> ${res.subs.map(x=>esc(x[2]+'× '+x[0]+' → '+x[1])).join(' ; ')}.`:''}`:(syn||`<b>Mode automatique</b> : il se base sur les stats et les effets des cartes.${res.keys?`<br><b>Cartes clés :</b> ${esc(res.keys.join(', '))}.`:''}`);
   const ids=s.ids.slice().sort((a,b)=>(BY[a].cost??0)-(BY[b].cost??0));
   const B=deckBlocks(res.cards,CO.style),plan={aggro:'Poser des petits personnages dès les premiers tours et quêter vite, en arrêtant tôt de mettre des cartes en encre.',mid:"Développer un plateau solide, échanger efficacement grâce à l'interaction, puis prendre l'avantage avec les combos du deck.",control:"Continuer à mettre de l'encre, contrôler le plateau avec l'interaction, puis gagner avec des menaces difficiles à gérer."}[CO.style]||'';
   sheetModal(`<div class="shd"><h2>${inkDots(res.inks)} ${esc(res.inks.map(i=>(INKS[i]||[i])[0]).join(' / '))} · ${CO.fmt==='inf'?'Infinity':'Core'}</h2><button class="x" data-a="close" aria-label="Fermer">×</button></div>
-  <div class="card" style="font-size:15px;margin:8px 0">${plan?`<b>Plan de jeu :</b> ${esc(plan)}<br>`:''}${why}${alts}</div>
+  <div class="card" style="font-size:15px;margin:8px 0">${plan&&res.src!=='ref'?`<b>Plan de jeu :</b> ${esc(plan)}<br>`:''}${why}${nearHTML}${alts}</div>
   <div class="card" style="margin:8px 0"><h3 class="gh" style="margin:0 0 8px">Bilan du deck</h3>${blocksHTML(B)}</div>
   <div class="curve">${s.curve.map((v,i)=>`<div><b>${v||''}</b><i style="height:${v/mx*90}%"></i><span>${i===9?'9+':i}</span></div>`).join('')}</div>
   <div class="stats" style="margin-top:10px"><div class="kpi"><b class="num">${s.tot}</b><small>cartes</small></div><div class="kpi"><b class="num">${s.tot?Math.round(s.iw/s.tot*100):0}%</b><small>encrables</small></div><div class="kpi"><b class="num ${s.miss?'dn':'up'}">${s.miss}</b><small>à acheter</small></div><div class="kpi"><b class="num">${E(s.missCost)}</b><small>coût Cardmarket</small></div></div>
   <div class="grid sm" style="margin-top:12px">${ids.map(id=>{const c=BY[id],q=res.cards[id],have=dOwned(id,c);return `<div class="cell"><button class="tile" data-a="cpop" data-id="${esc(id)}" aria-label="${esc(full(c))} : voir les effets">${face(c)}${pic(c)}</button><div class="cap"><b>×${q}</b>${have<q?`<b class="dn">manque ${q-have}</b>`:''}</div></div>`}).join('')}</div>
-  <div class="btns" style="margin-top:12px;position:sticky;bottom:0;background:var(--bg);padding:8px 0;z-index:10"><button class="btn pri" data-a="coachsave">Créer ce deck</button><button class="btn" data-a="coregen">Régénérer</button></div>`);
+  <div class="btns" style="margin-top:12px;position:sticky;bottom:0;background:var(--bg);padding:8px 0;z-index:10"><button class="btn pri" data-a="coachsave">Créer ce deck</button>${res.src==='ref'?'':'<button class="btn" data-a="coregen">Régénérer</button>'}</div>`);
 }
 function vCoach(){
   const o=(v,t,cur)=>`<option value="${v}"${v===cur?' selected':''}>${t}</option>`,ik=cur=>o('','Encre : auto',cur)+Object.keys(INKS).map(k=>o(k,INKS[k][0],cur)).join('');
   const ms=ST.meta||[],nc=ms.filter(m=>m.fmt!=='inf').length,ni=ms.length-nc,sel=[CO.i1,CO.i2].filter(Boolean);
   const seg=(k,a)=>`<div class="seg2 wide">${a.map(([v,t])=>`<button class="${(CO[k]||'')===v?'on':''}" data-a="coset" data-k="${k}" data-v="${v}">${t}</button>`).join('')}</div>`;
   return `<div class="dtop"><button class="btn sm" data-a="closecoach" aria-label="Retour">←</button><h2 style="font-size:22px;flex:1">Coach de decks</h2></div>
+  ${META&&Object.keys(META.archetypes).some(k=>archDecks(k).length)?`<div class="card" style="margin-bottom:12px"><h3 class="gh" style="margin-top:0">Decks de référence</h3><p class="mut" style="font-size:13.5px;margin:0 0 10px">Archétypes qui gagnent en tournoi : touche pour voir la liste et pourquoi elle fonctionne.</p><div class="list">${Object.keys(META.archetypes).filter(k=>archDecks(k).length).map(k=>{const ds=archDecks(k);return `<button class="it refa" data-a="refarch" data-k="${esc(k)}" style="grid-template-columns:auto minmax(0,1fr) auto;width:100%;text-align:left"><span class="dinks">${inkDots(deckInks(consensus(ds)))}</span><span><b class="nm" style="display:block;white-space:normal">${esc(META.archetypes[k].name)}</b><span class="sub">${ds.length} liste${ds.length>1?'s':''} de tournoi</span></span><span class="mut">›</span></button>`}).join('')}</div></div>`:''}
   <div class="card"><h3 class="gh" style="margin-top:0">1 · Bibliothèque méta</h3><p class="mut" style="font-size:14px;margin:0 0 10px">Le coach construit à partir de vrais decks de tournoi. Ouvre InkDecks, choisis un deck bien classé, copie sa liste (export texte), puis colle-la ici. Avec 5 à 10 decks par archétype, les propositions deviennent solides.</p>
   <div class="btns"><a class="btn" href="https://inkdecks.com/lorcana-metagame" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">Ouvrir InkDecks</a><button class="btn pri" data-a="metaadd">Coller un deck méta</button></div>
   <p class="mut num" style="font-size:14px;margin:10px 0 6px">Core : ${nc} deck${nc>1?'s':''} · Infinity : ${ni} deck${ni>1?'s':''}</p>
@@ -1674,6 +1679,25 @@ function cardPop(id,list){const c=BY[id];if(!c)return;closePop();const el=docume
   ${list&&list.length>1?'':`<div class="btns" style="justify-content:center;margin-top:10px"><button class="btn" data-a="cpfull" data-id="${esc(id)}">Fiche complète</button></div>`}</div>`;
   document.body.append(el)}
 function closePop(){const e=document.getElementById('cpop');if(e)e.remove()}
+
+/* ---------- bibliothèque de decks de référence (meta/decks.txt, publiée avec les données) ---------- */
+let META=null;
+async function metaLib(){if(META)return META;let j=null;try{j=await idb.get('metalib')}catch(e){}
+  const rf=async u=>{try{const r=await fetch(u,{cache:'no-store'});if(r.ok){const x=await r.json();if(x&&Array.isArray(x.decks)){try{idb.set('metalib',x)}catch(e){}return x}}}catch(e){}return null};
+  if(!j)j=await rf(`https://raw.githubusercontent.com/${OTA_REPO}/data/meta.json?_=${Date.now()}`)||await rf('data/meta.json');
+  else rf(`https://raw.githubusercontent.com/${OTA_REPO}/data/meta.json?_=${Date.now()}`).then(x=>{if(x){META=null;metaLib().then(()=>{if(DV.coach)render()})}});
+  if(!j)return null;j.decks=j.decks.map(d=>({...d,cards:Object.fromEntries(Object.entries(d.cards).filter(([id])=>BY[id]))})).filter(d=>Object.keys(d.cards).length);return META=j}
+function archDecks(k){return META?META.decks.filter(d=>d.arch===k):[]}
+function consensus(ds){const g={},cnt={};for(const d of ds){const seen=new Set();for(const id in d.cards){const c=BY[id];if(!c)continue;const k=ckey(c);(g[k]=g[k]||{id,q:0,n:0});g[k].q+=d.cards[id];if(!seen.has(k)){g[k].n++;seen.add(k)}}}
+  const L=Object.values(g).map(x=>({id:x.id,f:x.n/ds.length,q:Math.max(1,Math.min(4,Math.round(x.q/x.n)))})).sort((a,b)=>b.f-a.f||b.q-a.q);
+  const cards={};let n=0;for(const x of L){if(x.f<.5)break;const q=Math.min(x.q,60-n);if(q<=0)break;cards[x.id]=q;n+=q}
+  for(const x of L){if(n>=60)break;const have=cards[x.id]||0,q=Math.min(4-have,60-n);if(q>0){cards[x.id]=have+q;n+=q}}
+  return cards}
+function archOf(cards){if(!META)return null;const mine=new Set(Object.keys(cards).map(id=>ckey(BY[id])));let best=null,bv=0;
+  for(const k in META.archetypes){const ds=archDecks(k);if(!ds.length)continue;const ref=new Set(Object.keys(consensus(ds)).map(id=>ckey(BY[id])));let h=0;for(const x of ref)if(mine.has(x))h++;const v=h/ref.size;if(v>bv){bv=v;best=k}}
+  return bv>=.3?{k:best,v:bv}:null}
+function showRef(k,i){const A=META&&META.archetypes[k],ds=archDecks(k);if(!A||!ds.length)return;const cards=i==null?consensus(ds):ds[i].cards;
+  CO.res={src:'ref',arch:k,li:i,inks:deckInks(cards),cards,n:ds.length};showCoach()}
 /* ---------- fiche carte ---------- */
 const SYM={E:['↻','Exerter'],I:['⬡','Encre'],L:['◆','Lore'],S:['⚔','Force'],W:['⛨','Volonté'],C:['¤','Coût']};
 const SYMSVG={"E": "<path d=\"M12 4a8 8 0 1 1-7.4 5\" /><path d=\"M4 4v5h5\"/>", "I": "<path d=\"M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z\"/>", "L": "<path d=\"M12 3l6 9-6 9-6-9z\"/>", "S": "<path d=\"M5 19l9-9M14 4h6v6l-8 8-3-3z\"/><path d=\"M4 16l4 4\"/>", "W": "<path d=\"M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z\"/>", "C": "<circle cx=\"12\" cy=\"12\" r=\"7\"/>"};const SYMU={'⟳':'E','⬡':'I','◊':'L','¤':'S','⛉':'W'};
@@ -1702,8 +1726,9 @@ function cardNo(c){if(!/^\d+$/.test(c.set||''))return c.num+'/'+(c.set||'').repl
   if(SETTOT[c.set]==null)SETTOT[c.set]=CARDS.filter(x=>x.set===c.set&&/^\d+$/.test(x.num||'')&&!/^(enchanted|epic|iconic|special)$/.test(x.rar)).reduce((m,x)=>Math.max(m,+x.num),0)||'?';
   return c.num+'/'+SETTOT[c.set]}
 function fitTitle(){const h=document.querySelector('#sheet .cht h2');if(!h)return;let fs=22;h.style.fontSize=fs+'px';while(h.scrollWidth>h.clientWidth+1&&fs>11){fs-=0.5;h.style.fontSize=fs+'px'}}
+function preloadNear(id){try{const k=NAV.indexOf(id);if(k<0)return;for(const d of [1,-1,2]){const c=BY[NAV[(k+d+NAV.length)%NAV.length]];if(!c)continue;for(const u of [srcs(c,1)[0],srcs(c)[0]])if(u){const im=new Image();im.decoding='async';im.src=u}}}catch(e){}}
 function openCard(id){
-  sheetId=id;const c=BY[id]||{id,name:id,ver:''},only=c.dual&&SHV!=null?SHV:null,hv=f=>hasV(c,f)&&(only==null||only===f),two=hv(0)&&hv(1),wh=f=>{const w=(ST.wish||{})[id],on=!!w&&(+(wObj(id).f||0))===f;return two?`<button class="wh${on?' on':''}" data-a="wishv" data-id="${esc(id)}" data-f="${f}" aria-pressed="${on}" aria-label="${on?'Retirer':'Ajouter'} la version ${f?'brillante':'normale'} ${on?'de':'à'} la liste de souhaits"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 20.5s-7.5-4.6-9.3-9.6C1.5 7.4 3.7 4 7.1 4c2 0 3.6 1.1 4.9 2.9C13.3 5.1 14.9 4 16.9 4c3.4 0 5.6 3.4 4.4 6.9-1.8 5-9.3 9.6-9.3 9.6z\"/></svg></button>`:''},k=cnt(id),p=ST.prices[id]||{},h=HIST[id]||[];
+  setTimeout(()=>preloadNear(id),50);sheetId=id;const c=BY[id]||{id,name:id,ver:''},only=c.dual&&SHV!=null?SHV:null,hv=f=>hasV(c,f)&&(only==null||only===f),two=hv(0)&&hv(1),wh=f=>{const w=(ST.wish||{})[id],on=!!w&&(+(wObj(id).f||0))===f;return two?`<button class="wh${on?' on':''}" data-a="wishv" data-id="${esc(id)}" data-f="${f}" aria-pressed="${on}" aria-label="${on?'Retirer':'Ajouter'} la version ${f?'brillante':'normale'} ${on?'de':'à'} la liste de souhaits"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 20.5s-7.5-4.6-9.3-9.6C1.5 7.4 3.7 4 7.1 4c2 0 3.6 1.1 4.9 2.9C13.3 5.1 14.9 4 16.9 4c3.4 0 5.6 3.4 4.4 6.9-1.8 5-9.3 9.6-9.3 9.6z\"/></svg></button>`:''},k=cnt(id),p=ST.prices[id]||{},h=HIST[id]||[];
   const enName=(c.en||(c.name+(c.ver?' '+c.ver:''))).replace(/\s+-\s+/g,' '),nm=encodeURIComponent(enName),frName=encodeURIComponent(c.name+(c.ver?' '+c.ver:''));
   const cmUrl=c.cm?c.cm.replace(/cardmarket\.com\/(?:[a-z]{2}\/)?Lorcana\//,'cardmarket.com/fr/Lorcana/').split('?')[0]+'?language=2':'https://www.cardmarket.com/fr/Lorcana/Products/Search?searchString='+nm;
   const tcgUrl=c.tcgu||'https://www.tcgplayer.com/search/lorcana-tcg/product?productLineName=lorcana-tcg&q='+nm;
@@ -1856,10 +1881,10 @@ document.addEventListener('click',e=>{
   else if(a==='coink'){const v=b.dataset.v,l=[CO.i1,CO.i2].filter(Boolean);const i=l.indexOf(v);if(i>=0)l.splice(i,1);else{l.push(v);if(l.length>2)l.shift()}CO.i1=l[0]||'';CO.i2=l[1]||'';render()}
   else if(a==='coachgo'){CO.jit=0;CO.seen=new Set();coachBuild()}
   else if(a==='coregen'){const al=CO.alts||[];if(CO.res&&CO.res.src!=='meta'&&CO.ai<al.length-1){CO.ai++;CO.res=al[CO.ai];showCoach()}else{CO.jit=Math.min(3,(CO.jit||0)+1.2);coachBuild()}toast('Nouvelle proposition')}
-  else if(a==='coachsave'){const r=CO.res;if(!r)return;const id=newDeck('Coach '+r.inks.map(i=>(INKS[i]||[i])[0]).join('/')+' '+(CO.fmt==='inf'?'Infinity':'Core'),{...r.cards});ST.decks[id].fmt=CO.fmt;save('decks');closeSheet();DV.coach=false;DV.tab='deck';view='decks';render();toast('Deck créé')}
+  else if(a==='coachsave'){const r=CO.res;if(!r)return;const id=newDeck(r.src==='ref'&&META&&META.archetypes[r.arch]?META.archetypes[r.arch].name:'Coach '+r.inks.map(i=>(INKS[i]||[i])[0]).join('/')+' '+(CO.fmt==='inf'?'Infinity':'Core'),{...r.cards});ST.decks[id].fmt=CO.fmt;save('decks');closeSheet();DV.coach=false;DV.tab='deck';view='decks';render();toast('Deck créé')}
   else if(a==='askclaude'){const t=claudePrompt();sheetModal(`<div class="shd"><h2>Demander à Claude</h2><button class="x" data-a="close" aria-label="Fermer">×</button></div><p class="mut" style="font-size:15px">1. Copie la demande. 2. Ouvre Claude et colle-la : il cherchera la méta actuelle. 3. Copie la liste qu'il te donne, puis reviens ici : Decks → Importer une liste.</p><div class="btns" style="margin:10px 0"><button class="btn pri" data-a="cpprompt">Copier la demande</button><a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">Ouvrir Claude</a></div><textarea class="in" id="cprompt" style="min-height:220px" readonly>${esc(t)}</textarea>`)}
   else if(a==='cpprompt'){const t=$('#cprompt');try{navigator.clipboard.writeText(t.value).then(()=>toast('Demande copiée'),()=>{t.select();toast('Sélectionne le texte et copie-le')})}catch(e){t.select();toast('Sélectionne le texte et copie-le')}}
-  else if(a==='opencoach'){DV.coach=true;deckId=null;window.scrollTo(0,0);render()}
+  else if(a==='opencoach'){DV.coach=true;deckId=null;window.scrollTo(0,0);render();if(!META)metaLib().then(m=>{if(m&&DV.coach)render()})}
   else if(a==='closecoach'){DV.coach=false;window.scrollTo(0,0);render()}
   else if(a==='dtab'){DV.tab=b.dataset.v;window.scrollTo(0,0);render()}
   else if(a==='dink'){const v=b.dataset.v,l=DV.inks,i=l.indexOf(v);if(i>=0)l.splice(i,1);else{l.push(v);if(l.length>2)l.shift()}DV.lim=60;render()}
@@ -1898,6 +1923,8 @@ document.addEventListener('click',e=>{
   else if(a==='loren'){loreSt().n=+b.dataset.v;save('cfg');closeSheet();render()}
   else if(a==='lorereset'){const L=loreSt();L.v=[0,0,0,0];if(L.mode==='tour'){loreNewMatch(L)}save('cfg');closeSheet();render();toast(L.mode==='tour'?'Nouveau match : scores, victoires et chrono remis à zéro':'Scores remis à zéro')}
   else if(a==='lmenu')loreMenu();
+  else if(a==='refarch')showRef(b.dataset.k);
+  else if(a==='refpick'){const r=CO.res;if(r&&r.src==='ref')showRef(r.arch,b.dataset.i===''?null:+b.dataset.i)}
   else if(a==='cpop')cardPop(id);
   else if(a==='cpclose')closePop();
   else if(a==='cpick'){closePop();openCard(id)}

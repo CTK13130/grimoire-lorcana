@@ -422,6 +422,53 @@ jobs:
           print(len(alias), "noms anglais reliés à leur nom français")
           print(len(cards), "cartes ->", OUT + "/data/cards.json")
 
+          # Bibliothèque méta du coach : decks de référence (meta/decks.txt) résolus en identifiants de cartes
+          try:
+              import re as _re2, unicodedata as _ud
+              def _n(x):
+                  return _re2.sub(r"[^a-z0-9]", "", _ud.normalize("NFD", str(x or "").lower()).encode("ascii", "ignore").decode())
+              ids_ok = {key(c) for c in cards}
+              NIDX = {}
+              for src_ in (en.get("cards", []), fr.get("cards", [])):
+                  for c in src_:
+                      if c.get("setCode") is None or c.get("number") is None:
+                          continue
+                      k_ = key(c)
+                      if k_ not in ids_ok:
+                          continue
+                      for nm_ in {c.get("fullName"), (c.get("name") or "") + " " + (c.get("version") or "")}:
+                          if nm_:
+                              NIDX.setdefault(_n(nm_), set()).add(k_)
+              def _pick(ks):
+                  ks = sorted(ks, key=lambda k: (not k.split("-")[0].isdigit(), -int(k.split("-")[0]) if k.split("-")[0].isdigit() else 0, k))
+                  return ks[0] if ks else None
+              MD, cur_, miss_ = [], None, []
+              for ln in open("meta/decks.txt", encoding="utf-8"):
+                  ln = ln.strip()
+                  if not ln or ln.startswith("#") and not ln.startswith("###"):
+                      continue
+                  if ln.startswith("###"):
+                      cur_ = {"arch": ln[3:].strip(), "cards": {}}
+                      MD.append(cur_)
+                      continue
+                  m_ = _re2.match(r"(\d+)\s+(.*?)\s*(?:\((\w+)-(\d+)\))?$", ln)
+                  if not m_ or cur_ is None:
+                      continue
+                  q_, nm_, st_, nu_ = int(m_.group(1)), m_.group(2).strip(), m_.group(3), m_.group(4)
+                  k_ = _pick(NIDX.get(_n(nm_), set())) if nm_ else None
+                  if not k_ and st_ and f"{st_}-{nu_}" in ids_ok:
+                      k_ = f"{st_}-{nu_}"
+                  if not k_:
+                      miss_.append(ln)
+                      continue
+                  cur_["cards"][k_] = cur_["cards"].get(k_, 0) + q_
+              ARCH = json.load(open("meta/archetypes.json", encoding="utf-8"))
+              with open(OUT + "/data/meta.json", "w", encoding="utf-8") as f:
+                  json.dump({"archetypes": ARCH, "decks": MD}, f, ensure_ascii=False, separators=(",", ":"))
+              print(len(MD), "decks de référence ;", len(miss_), "lignes non reconnues :", miss_[:20])
+          except Exception as e:
+              print("Bibliothèque méta impossible :", e)
+
           def fetch(job):
               k, url = job
               try:
@@ -491,7 +538,7 @@ jobs:
       - name: Publier les données pour les mises à jour instantanées (branche data)
         continue-on-error: true
         run: |
-          mkdir -p /tmp/pub && cp www/data/cards.json www/data/prices.json www/data/scan.json /tmp/pub/ 2>/dev/null || true
+          mkdir -p /tmp/pub && cp www/data/cards.json www/data/prices.json www/data/scan.json www/data/meta.json /tmp/pub/ 2>/dev/null || true
           cd /tmp/pub
           git init -q -b data
           git config user.name "github-actions"
