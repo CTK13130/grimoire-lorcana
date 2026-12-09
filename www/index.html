@@ -701,6 +701,15 @@ body:has(.sheet.on) #sky .tw{animation-play-state:paused}
 #scan .sbub.zero{opacity:.75}#scan .sbub.zero>svg{position:absolute;inset:0;margin:auto}#scan .sbub.zero>b{background:rgba(255,255,255,.25);color:#fff}
 #scan .sbub.pop{animation:sbpop .35s ease}@keyframes sbpop{40%{transform:translate(-50%,-50%) scale(1.18)}}
 #scan .storch{position:absolute;top:calc(75% + min(70vw,330px)*.35);left:22%;transform:translate(-50%,-50%);width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.55);border:1px solid rgba(232,192,113,.6);color:#f6ecd6;z-index:3;padding:0}#scan .storch[hidden]{display:none}#scan .storch.on{background:#e8c071;color:#0b1326;box-shadow:0 0 18px rgba(232,192,113,.7)}
+/* scan : les 3 boutons du bas identiques et alignés */
+#scan .storch,#scan .sclose,#scan .sbub{box-sizing:border-box;width:60px!important;height:60px!important;padding:0!important;margin:0!important;border-radius:50%!important;border:1.5px solid rgba(232,192,113,.7)!important;background:rgba(0,0,0,.55)!important;box-shadow:0 4px 14px rgba(0,0,0,.45)!important;top:calc(75% + min(70vw,330px)*.35)!important;bottom:auto!important;right:auto!important;transform:translate(-50%,-50%)!important;display:grid;place-items:center;color:#f6ecd6;font-size:26px;line-height:1}
+#scan .storch{left:calc(50% - 96px)!important}#scan .sclose{left:50%!important}#scan .sbub{left:calc(50% + 96px)!important;color:#f1cf7f}
+#scan .storch[hidden]{display:none!important}#scan .sbub{display:none}#scan .sbub.on{display:grid}
+#scan .storch svg,#scan .sbub.zero>svg{width:26px;height:26px}
+#scan .storch.on{background:#e8c071!important;color:#0b1326}
+#scan .sbub.zero{opacity:1}#scan .sbub .tile{inset:4px}
+#scan .sbub>b{top:-4px;right:-4px;min-width:22px;height:22px;font-size:12px}
+#scan .sbub.pop{animation:sbpop2 .35s ease}@keyframes sbpop2{40%{transform:translate(-50%,-50%) scale(1.15)}}
 .scok{display:grid;gap:8px;justify-items:center;text-align:center;margin:0 0 10px;padding:10px;border-radius:14px;border:1px solid color-mix(in srgb,var(--gold) 55%,transparent);background:color-mix(in srgb,var(--gold) 12%,transparent)}.scok span{font-weight:600}.scok div{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 #scan .slist{position:absolute;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 14px);max-height:calc(75% + min(70vw,330px)*.35 - 54px - env(safe-area-inset-top) - 26px);overflow:auto;background:rgba(8,12,26,.95);border:1px solid rgba(232,192,113,.5);border-radius:18px;padding:10px;display:none;z-index:4;color:#f6ecd6}
 #scan.lst .slist{display:block}
@@ -1756,7 +1765,7 @@ function scanMatch(f,db){const out=[];for(let k=0;k<db.n;k++){let hm=0;for(let q
   out.sort((a,b)=>a[0]-b[0]);const seen=new Set(),res=[];for(const [d,k] of out){const id=db.ids[k],c=BY[id];const key=c?full(c):id;if(seen.has(key))continue;seen.add(key);res.push({id,d});if(res.length>=4)break}return res}
 setTimeout(()=>{try{(window.requestIdleCallback||setTimeout)(()=>{scanDB().catch(()=>{})})}catch(e){}},6000);
 async function openScan(){if(SCN)return;const el=document.createElement('div');el.id='scan';
-  el.innerHTML=`<video playsinline muted autoplay></video><div class="sgd"><i style="--p:0"></i></div><button class="x sclose" data-a="scanclose" aria-label="Fermer">×</button><button class="sbub" data-a="scanbub" aria-label="Cartes scannées"></button><button class="storch" data-a="scantorch" aria-label="Lampe" hidden><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z" fill="currentColor"/></svg></button><div class="slist" role="dialog" aria-label="Cartes scannées"></div>`;
+  el.innerHTML=`<video playsinline muted autoplay></video><div class="sgd"><i style="--p:0"></i></div><button class="x sclose" data-a="scanclose" aria-label="Fermer"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button><button class="sbub" data-a="scanbub" aria-label="Cartes scannées"></button><button class="storch" data-a="scantorch" aria-label="Lampe" hidden><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z" fill="currentColor"/></svg></button><div class="slist" role="dialog" aria-label="Cartes scannées"></div>`;
   document.body.append(el);SCN={el,v:el.querySelector('video'),last:null,cf:0,hist:[],pend:null,ign:null};scanUI();ocrLoad().catch(()=>{});
   const db=await scanDB();if(!SCN)return;if(!db){toast('Empreintes des cartes indisponibles pour le moment');return closeScan()}
   try{const C={width:{ideal:1920},height:{ideal:1080}};let st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},...C},audio:false});
