@@ -694,12 +694,15 @@ body:has(.sheet.on) #sky .tw{animation-play-state:paused}
 /* scan : bouton quitter centré entre le cadre et le bas de l'écran */
 #scan .sclose{top:calc(75% + min(70vw,330px)*.35);left:50%;right:auto;transform:translate(-50%,-50%);width:60px;height:60px;border-radius:50%;font-size:28px;display:grid;place-items:center;background:rgba(0,0,0,.55);border:1px solid rgba(232,192,113,.6);z-index:3}
 /* scan : bulle des cartes scannées */
-#scan .sbub{position:absolute;top:calc(env(safe-area-inset-top) + 14px);right:14px;width:62px;height:62px;border-radius:50%;border:2px solid #e8c071;background:rgba(0,0,0,.55);padding:0;display:none;z-index:3;box-shadow:0 4px 16px rgba(0,0,0,.5)}
+#scan .sbub{position:absolute;top:calc(75% + min(70vw,330px)*.35);left:78%;transform:translate(-50%,-50%);width:62px;height:62px;color:#f1cf7f;border-radius:50%;border:2px solid #e8c071;background:rgba(0,0,0,.55);padding:0;display:none;z-index:3;box-shadow:0 4px 16px rgba(0,0,0,.5)}
 #scan .sbub.on{display:block}#scan .sbub .tile{position:absolute;inset:3px;border-radius:50%;overflow:hidden;aspect-ratio:auto;box-shadow:none}
 #scan .sbub .tile img{object-fit:cover;object-position:50% 22%}#scan .sbub .tile .face{font-size:6px}
 #scan .sbub>b{position:absolute;top:-6px;right:-6px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:#e8c071;color:#0b1326;font:700 13px 'GLSans',Poppins,sans-serif;display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.4)}
-#scan .sbub.pop{animation:sbpop .35s ease}@keyframes sbpop{40%{transform:scale(1.18)}}
-#scan .slist{position:absolute;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 86px);max-height:calc(75% - 120px);overflow:auto;background:rgba(8,12,26,.95);border:1px solid rgba(232,192,113,.5);border-radius:18px;padding:10px;display:none;z-index:4;color:#f6ecd6}
+#scan .sbub.zero{opacity:.75}#scan .sbub.zero>svg{position:absolute;inset:0;margin:auto}#scan .sbub.zero>b{background:rgba(255,255,255,.25);color:#fff}
+#scan .sbub.pop{animation:sbpop .35s ease}@keyframes sbpop{40%{transform:translate(-50%,-50%) scale(1.18)}}
+#scan .storch{position:absolute;top:calc(75% + min(70vw,330px)*.35);left:22%;transform:translate(-50%,-50%);width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.55);border:1px solid rgba(232,192,113,.6);color:#f6ecd6;z-index:3;padding:0}#scan .storch[hidden]{display:none}#scan .storch.on{background:#e8c071;color:#0b1326;box-shadow:0 0 18px rgba(232,192,113,.7)}
+.scok{display:grid;gap:8px;justify-items:center;text-align:center;margin:0 0 10px;padding:10px;border-radius:14px;border:1px solid color-mix(in srgb,var(--gold) 55%,transparent);background:color-mix(in srgb,var(--gold) 12%,transparent)}.scok span{font-weight:600}.scok div{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#scan .slist{position:absolute;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 14px);max-height:calc(75% + min(70vw,330px)*.35 - 54px - env(safe-area-inset-top) - 26px);overflow:auto;background:rgba(8,12,26,.95);border:1px solid rgba(232,192,113,.5);border-radius:18px;padding:10px;display:none;z-index:4;color:#f6ecd6}
 #scan.lst .slist{display:block}
 #scan .slh{display:flex;align-items:center;gap:8px;margin-bottom:8px}#scan .slh b{flex:1;font:700 17px 'GLTitle',Cinzel,serif;color:#f1cf7f}
 #scan .sli{display:grid;gap:6px}
@@ -1753,20 +1756,21 @@ function scanMatch(f,db){const out=[];for(let k=0;k<db.n;k++){let hm=0;for(let q
   out.sort((a,b)=>a[0]-b[0]);const seen=new Set(),res=[];for(const [d,k] of out){const id=db.ids[k],c=BY[id];const key=c?full(c):id;if(seen.has(key))continue;seen.add(key);res.push({id,d});if(res.length>=4)break}return res}
 setTimeout(()=>{try{(window.requestIdleCallback||setTimeout)(()=>{scanDB().catch(()=>{})})}catch(e){}},6000);
 async function openScan(){if(SCN)return;const el=document.createElement('div');el.id='scan';
-  el.innerHTML=`<video playsinline muted autoplay></video><div class="sgd"><i style="--p:0"></i></div><button class="x sclose" data-a="scanclose" aria-label="Fermer">×</button><button class="sbub" data-a="scanbub" aria-label="Cartes scannées"></button><div class="slist" role="dialog" aria-label="Cartes scannées"></div>`;
-  document.body.append(el);SCN={el,v:el.querySelector('video'),last:null,cf:0,hist:[]};ocrLoad().catch(()=>{});
+  el.innerHTML=`<video playsinline muted autoplay></video><div class="sgd"><i style="--p:0"></i></div><button class="x sclose" data-a="scanclose" aria-label="Fermer">×</button><button class="sbub" data-a="scanbub" aria-label="Cartes scannées"></button><button class="storch" data-a="scantorch" aria-label="Lampe" hidden><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z" fill="currentColor"/></svg></button><div class="slist" role="dialog" aria-label="Cartes scannées"></div>`;
+  document.body.append(el);SCN={el,v:el.querySelector('video'),last:null,cf:0,hist:[],pend:null,ign:null};scanUI();ocrLoad().catch(()=>{});
   const db=await scanDB();if(!SCN)return;if(!db){toast('Empreintes des cartes indisponibles pour le moment');return closeScan()}
   try{const C={width:{ideal:1920},height:{ideal:1080}};let st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},...C},audio:false});
     try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'&&/back|rear|arri|environment/i.test(d.label));const main=ds.find(d=>/\b0\b/.test(d.label))||ds[0];const cur=st.getVideoTracks()[0].getSettings().deviceId;
       if(main&&main.deviceId&&main.deviceId!==cur){st.getTracks().forEach(t=>t.stop());st=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:main.deviceId},...C},audio:false})}}catch(e){}
-    if(!SCN){st.getTracks().forEach(t=>t.stop());return}SCN.st=st;SCN.v.srcObject=st;await SCN.v.play().catch(()=>{});scanFocus('continuous');ocrLoop();
+    if(!SCN){st.getTracks().forEach(t=>t.stop());return}SCN.st=st;SCN.v.srcObject=st;await SCN.v.play().catch(()=>{});scanFocus('continuous');ocrLoop();setTimeout(scanTorchInit,400);
     SCN.v.addEventListener('click',()=>{scanFocus('single-shot');setTimeout(()=>scanFocus('continuous'),1200)})}
   catch(e){toast("Caméra indisponible : autorise l'accès à la caméra (ou installe la dernière version de l'appli)");return closeScan()}
   SCN.tm=setInterval(()=>{if(!SCN||sheetId||document.hidden||document.getElementById('cpop')||SCN.el.classList.contains('lst'))return;let r=null;for(const z of [1,.9,.82,.74]){const f=scanFrame(z);if(!f)return;const q=scanMatch(f,db);if(q.length&&(!r||q[0].d<r[0].d))r=q}if(!r||!r.length)return;
     const d1=r[0].d,d2=r[1]?r[1].d:.6,ab=Math.max(0,Math.min(1,(.42-d1)/.22)),rel=Math.max(0,Math.min(1,(d2-d1)/.07)),cf=Math.round(100*Math.sqrt(ab*rel));
     SCN.cf=SCN.last===r[0].id?Math.max(cf,Math.round(SCN.cf*.5+cf*.5)):Math.round(cf*.7);SCN.last=r[0].id;const st=SCN.el.querySelector('.sgd i');
     if(st){st.style.setProperty('--p',SCN.cf);st.dataset.d=d1.toFixed(3)+'/'+d2.toFixed(3)}
-    if(SCN.cf>=80){SCN.cf=0;SCN.last=null;try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}const k0=ckey(BY[r[0].id]),vs=CARDS.filter(x=>x.name&&!x.stub&&ckey(x)===k0).map(x=>x.id);if(vs.length>1){SCN.pause=Date.now()+1e9;cardPop(r[0].id,vs)}else{scanAdd(r[0].id);openCard(r[0].id)}}},200)}
+    if(SCN.cf>=80&&SCN.ign&&SCN.ign.id===r[0].id&&Date.now()<SCN.ign.t){SCN.cf=0;return}
+    if(SCN.cf>=80){SCN.cf=0;SCN.last=null;try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}const k0=ckey(BY[r[0].id]),vs=CARDS.filter(x=>x.name&&!x.stub&&ckey(x)===k0).map(x=>x.id);if(vs.length>1){SCN.pause=Date.now()+1e9;cardPop(r[0].id,vs)}else{SCN.pend=r[0].id;openCard(r[0].id)}}},200)}
 
 /* lecture du numéro de collection (ex. « 148/204 · FR · 14 ») par OCR */
 let OCRW=null,OCRP=null;
@@ -1803,9 +1807,13 @@ async function ocrLoop(){try{await ocrLoad()}catch(e){return}
     await new Promise(r=>setTimeout(r,60))}}
 function scanFocus(m){try{const t=SCN&&SCN.st&&SCN.st.getVideoTracks()[0];if(!t)return;const cp=t.getCapabilities?t.getCapabilities():{};const a={};if(cp.focusMode&&cp.focusMode.includes(m))a.focusMode=m;else if(cp.focusMode&&cp.focusMode.includes('continuous'))a.focusMode='continuous';if(cp.pointsOfInterest)a.pointsOfInterest=[{x:.5,y:.45}];if(Object.keys(a).length)t.applyConstraints({advanced:[a]}).catch(()=>{})}catch(e){}}
 /* bulle des cartes scannées : gardée tant que le scan est ouvert, vidée en le quittant */
+/* lampe du téléphone (si l'appareil le permet) */
+function scanTrack(){return SCN&&SCN.st&&SCN.st.getVideoTracks()[0]}
+function scanTorchInit(){try{const t=scanTrack(),b=SCN&&SCN.el.querySelector('.storch');if(!t||!b)return;const cp=t.getCapabilities?t.getCapabilities():{};b.hidden=!cp.torch;if(!cp.torch&&!scanTorchInit.n){scanTorchInit.n=1;setTimeout(scanTorchInit,1200)}}catch(e){}}
+function scanTorch(){const t=scanTrack(),b=SCN&&SCN.el.querySelector('.storch');if(!t||!b)return;const on=!b.classList.contains('on');t.applyConstraints({advanced:[{torch:on}]}).then(()=>b.classList.toggle('on',on)).catch(()=>toast('Lampe indisponible sur ce téléphone'))}
 function scanAdd(id){if(!SCN||!BY[id])return;SCN.hist=[id,...SCN.hist.filter(x=>x!==id)];scanUI();const b=SCN.el.querySelector('.sbub');if(b){b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop')}}
 function scanUI(){if(!SCN)return;const h=SCN.hist,b=SCN.el.querySelector('.sbub'),l=SCN.el.querySelector('.slist');
-  if(b){b.classList.toggle('on',h.length>0);const c=BY[h[0]];b.innerHTML=c?`<span class="tile">${face(c)}${pic(c)}</span><b>${h.length}</b>`:''}
+  if(b){b.classList.add('on');b.classList.toggle('zero',!h.length);const c=BY[h[0]];b.innerHTML=(c?`<span class="tile">${face(c)}${pic(c)}</span>`:`<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 8h6M9 12h6M9 16h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`)+`<b>${h.length}</b>`}
   if(l){const open=SCN.el.classList.contains('lst')&&h.length>0;SCN.el.classList.toggle('lst',open);
     l.innerHTML=open?`<div class="slh"><b>${h.length} carte${h.length>1?'s':''} scannée${h.length>1?'s':''}</b><button class="x" data-a="scanlclose" aria-label="Fermer la liste">×</button></div><div class="sli">${h.map(id=>{const c=BY[id];if(!c)return '';const q=ST.coll[id]||[0,0];
       return `<button class="slc" data-a="scancard" data-id="${esc(id)}"><span class="tile">${face(c)}${pic(c)}</span><span class="slt"><b>${esc(c.name)}</b>${c.ver?`<small>${esc(c.ver)}</small>`:''}<small class="mut">${esc(cardNo(c))}</small><small class="slq">${q[0]?'×'+q[0]:''}${q[0]&&q[1]?' · ':''}${q[1]?'✦'+q[1]:''}${!q[0]&&!q[1]?'pas dans ta collection':''}</small></span></button>`}).join('')}</div><button class="btn" data-a="scanclear" style="margin-top:8px;width:100%">Vider la liste</button>`:''}}
@@ -1910,7 +1918,7 @@ function openCard(id){
   const mh=(p.h||[]).slice(-12).reverse();
   const SH=$('#sheet'),open=SH.classList.contains('on'),oldBig=SH.querySelector('.big[data-cid]'),same=!!oldBig&&oldBig.dataset.cid===String(id),st0=SH.scrollTop;
   if(oldBig)oldBig.remove();
-  SH.innerHTML=`<div class="grab"></div><div class="chd"><span class="cink${inkOf(c).length>1?' two':''}" aria-label="${esc(inkOf(c).map(i=>(INKS[i]||[i])[0]).join(' / '))}">${inkOf(c).map(i=>iIcon(i,'cii')).join('')||`<span class="dot" style="background:${dotBg(c)}"></span>`}</span><div class="cht"><h2>${esc(c.name)}</h2>${c.ver?`<div class="mut chv">${esc(c.ver)}</div>`:''}</div>${two?'<span class="heart ghost" aria-hidden="true"></span>':`<button class="heart${(ST.wish||{})[id]?' on':''}" data-a="wish" data-id="${esc(id)}" data-f="${only==null?'':only}" aria-label="${(ST.wish||{})[id]?'Retirer de la liste de souhaits':'Ajouter à la liste de souhaits'}" aria-pressed="${(ST.wish||{})[id]?'true':'false'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.6C1.5 7.4 3.7 4 7.1 4c2 0 3.6 1.1 4.9 2.9C13.3 5.1 14.9 4 16.9 4c3.4 0 5.6 3.4 4.4 6.9-1.8 5-9.3 9.6-9.3 9.6z"/></svg></button>`}</div><div class="cq">${hv(0)?`<div class="cqi${two?' hl':''}">${two?'<i></i>':''}<small class="mut">Normale</small>${wh(0)}<div class="stp"><button data-a="q" data-id="${esc(id)}" data-f="0" data-d="-1" aria-label="Retirer une normale">−</button><b class="num">${k[0]}</b><button data-a="q" data-id="${esc(id)}" data-f="0" data-d="1" aria-label="Ajouter une normale">+</button></div></div>`:''}${hv(1)?`<div class="cqi${two?' hr':''}"><small class="mut fol">${FOIL} Brillante</small>${two?'<i></i>':''}<div class="stp foil"><button data-a="q" data-id="${esc(id)}" data-f="1" data-d="-1" aria-label="Retirer une brillante">−</button><b class="num">${k[1]}</b><button data-a="q" data-id="${esc(id)}" data-f="1" data-d="1" aria-label="Ajouter une brillante">+</button></div>${wh(1)}</div>`:''}<div class="cqv"><small class="mut">Valeur</small><b class="num">${E(lineVal(id))}</b></div></div>${NAV.indexOf(id)>=0&&NAV.length>1?`<div class="cpos mut num">${NAV.indexOf(id)+1} / ${NAV.length}</div>`:''}
+  SH.innerHTML=`<div class="grab"></div>${SCN&&SCN.pend===id?`<div class="scok"><span>Carte reconnue : c'est la bonne ?</span><div><button class="btn pri" data-a="scanyes" data-id="${esc(id)}">✓ Oui, garder</button><button class="btn" data-a="scanno" data-id="${esc(id)}">✗ Non</button></div></div>`:''}<div class="chd"><span class="cink${inkOf(c).length>1?' two':''}" aria-label="${esc(inkOf(c).map(i=>(INKS[i]||[i])[0]).join(' / '))}">${inkOf(c).map(i=>iIcon(i,'cii')).join('')||`<span class="dot" style="background:${dotBg(c)}"></span>`}</span><div class="cht"><h2>${esc(c.name)}</h2>${c.ver?`<div class="mut chv">${esc(c.ver)}</div>`:''}</div>${two?'<span class="heart ghost" aria-hidden="true"></span>':`<button class="heart${(ST.wish||{})[id]?' on':''}" data-a="wish" data-id="${esc(id)}" data-f="${only==null?'':only}" aria-label="${(ST.wish||{})[id]?'Retirer de la liste de souhaits':'Ajouter à la liste de souhaits'}" aria-pressed="${(ST.wish||{})[id]?'true':'false'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.6C1.5 7.4 3.7 4 7.1 4c2 0 3.6 1.1 4.9 2.9C13.3 5.1 14.9 4 16.9 4c3.4 0 5.6 3.4 4.4 6.9-1.8 5-9.3 9.6-9.3 9.6z"/></svg></button>`}</div><div class="cq">${hv(0)?`<div class="cqi${two?' hl':''}">${two?'<i></i>':''}<small class="mut">Normale</small>${wh(0)}<div class="stp"><button data-a="q" data-id="${esc(id)}" data-f="0" data-d="-1" aria-label="Retirer une normale">−</button><b class="num">${k[0]}</b><button data-a="q" data-id="${esc(id)}" data-f="0" data-d="1" aria-label="Ajouter une normale">+</button></div></div>`:''}${hv(1)?`<div class="cqi${two?' hr':''}"><small class="mut fol">${FOIL} Brillante</small>${two?'<i></i>':''}<div class="stp foil"><button data-a="q" data-id="${esc(id)}" data-f="1" data-d="-1" aria-label="Retirer une brillante">−</button><b class="num">${k[1]}</b><button data-a="q" data-id="${esc(id)}" data-f="1" data-d="1" aria-label="Ajouter une brillante">+</button></div>${wh(1)}</div>`:''}<div class="cqv"><small class="mut">Valeur</small><b class="num">${E(lineVal(id))}</b></div></div>${NAV.indexOf(id)>=0&&NAV.length>1?`<div class="cpos mut num">${NAV.indexOf(id)+1} / ${NAV.length}</div>`:''}
   <div class="big" data-cid="${esc(id)}">${face(c)}${bigPic(c,'bth')}${bigPic(c,'bhi',1)}</div>
   ${(()=>{const v=fvOf(c),cell=(f,lab)=>{const u=unit(id,f);return `<div><small class="mut">${lab}</small><div class="num" style="font:700 22px 'GLSans',Poppins,sans-serif;color:var(--gold)">${u[1]?E(u[0]):'—'}</div><small class="mut">${esc(SRC[u[1]]||'pas de cote')}${u[1]==='cm'?' · moy. 30 j':''}</small></div>`};
     return `<div class="card" style="display:flex;gap:10px;justify-content:space-around;text-align:center;margin-bottom:10px">${v==='both'?(only===1?'':cell(0,only===0?'Cote · version normale':'Cote normale'))+(only===0?'':cell(1,only===1?'Cote · version foil':'Cote brillante')):cell(v==='foil'?1:0,v==='foil'?'Cote · existe uniquement en brillante':'Cote · existe uniquement en normale')}</div>${(()=>{if(v==='both')return '';const o=v==='foil'?c.cm30:c.cm30f,m=unit(id,v==='foil'?1:0)[0];return o!=null&&Math.abs(o-m)>0.01?`<p class="mut" style="font-size:12.5px;margin:-4px 0 10px;text-align:center">Cardmarket affiche aussi ${E(o)} sur sa ligne « ${v==='foil'?'normale':'brillante'} » pour cette carte. L'appli utilise la cote ${v==='foil'?'brillante':'normale'}.</p>`:''})()}`})()}
@@ -1954,7 +1962,7 @@ const BAT={low:false};
 function applyFx(){const low=ST.cfg.lowfx===true||(ST.cfg.lowauto!==false&&BAT.low),h=document.documentElement,was=h.classList.contains('lowfx');h.classList.toggle('lowfx',low);if(was!==low)try{window.__sky&&window.__sky()}catch(e){}}
 try{navigator.getBattery&&navigator.getBattery().then(b=>{const u=()=>{const l=!b.charging&&b.level<=0.2;if(l!==BAT.low){BAT.low=l;applyFx();if(view==='cfg')render()}};b.addEventListener('levelchange',u);b.addEventListener('chargingchange',u);u()}).catch(()=>{})}catch(e){}
 function errList(){try{const l=JSON.parse(localStorage.getItem('grim:errlog')||'[]');return Array.isArray(l)?l:[]}catch(e){return []}}
-function closeSheet(){sheetId=null;$('#ov').classList.remove('on');$('#sheet').classList.remove('on');unlockBg();if(BGDIRTY){BGDIRTY=false;render()}}
+function closeSheet(){sheetId=null;if(SCN)SCN.pend=null;$('#ov').classList.remove('on');$('#sheet').classList.remove('on');unlockBg();if(BGDIRTY){BGDIRTY=false;render()}}
 function sheetModal(html){sheetId=null;$('#sheet').innerHTML=`<div class="grab"></div>`+html;lockBg();$('#ov').classList.add('on');$('#sheet').classList.add('on')}
 
 /* ---------- rendu ---------- */
@@ -2158,14 +2166,17 @@ document.addEventListener('click',e=>{
   else if(a==='refpick'){const r=CO.res;if(r&&r.src==='ref')showRef(r.arch,b.dataset.i===''?null:+b.dataset.i)}
   else if(a==='cpop')cardPop(id);
   else if(a==='cpclose')closePop();
-  else if(a==='cpick'){closePop();if(SCN)scanAdd(id);openCard(id)}
+  else if(a==='cpick'){closePop();if(SCN)SCN.pend=id;openCard(id)}
   else if(a==='cpfull'){closePop();openCard(id)}
   else if(a==='scan')openScan();
   else if(a==='scanclose')closeScan();
-  else if(a==='scanbub'){if(SCN){SCN.el.classList.toggle('lst');scanUI()}}
+  else if(a==='scanbub'){if(SCN){if(!SCN.hist.length){toast('Aucune carte gardée pour l\'instant : valide une carte reconnue avec « Oui, garder »');return}SCN.el.classList.toggle('lst');scanUI()}}
   else if(a==='scanlclose'){if(SCN){SCN.el.classList.remove('lst');scanUI()}}
   else if(a==='scanclear'){if(SCN){SCN.hist=[];SCN.el.classList.remove('lst');scanUI()}}
-  else if(a==='scancard'){if(SCN){NAV=SCN.hist.slice();openCard(id)}}
+  else if(a==='scancard'){if(SCN){SCN.pend=null;NAV=SCN.hist.slice();openCard(id)}}
+  else if(a==='scanyes'){if(SCN){SCN.pend=null;scanAdd(id);SCN.ign={id,t:Date.now()+2500}}closeSheet()}
+  else if(a==='scanno'){if(SCN){SCN.pend=null;SCN.ign={id,t:Date.now()+4000}}closeSheet()}
+  else if(a==='scantorch'){scanTorch()}
   else if(a==='notifon')notifOn(true);
   else if(a==='lgw'){const L=loreSt(),i=L.pend;if(i==null)return;L.w[i]=(L.w[i]||0)+1;L.pend=null;if(L.w[i]>=boNeed(L))loreFinish(L,'Victoire de '+pName(i)+' !');else if(L.ph==='extra')loreResolve(L);else{L.v=[0,0,0,0];if(tLeft(L)<=0&&!L.run)loreTimeUp(L);save('cfg');if(L.ph==='play')toast('Partie suivante')}render()}
   else if(a==='lgcancel'){const L=loreSt();if(L.pend!=null){L.v[L.pend]=19;L.pend=null;if(L.ph==='play'&&!L.run&&tLeft(L)<=0)loreTimeUp(L);save('cfg')}render()}
