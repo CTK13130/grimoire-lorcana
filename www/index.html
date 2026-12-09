@@ -1685,7 +1685,6 @@ function vCfg(){
   <div class="sec"><h2>Apparence</h2><label class="tgl"><span>Ciel étoilé animé</span><input type="checkbox" data-sky="1"${cf.sky!==false?' checked':''}><i></i></label>
   <label class="tgl"><span>Animations réduites</span><input type="checkbox" data-lowfx="1"${cf.lowfx===true?' checked':''}><i></i></label>
   ${cf.lowfx===true?'':`<label class="tgl"><span>Réduire automatiquement quand la batterie est faible (20 % ou moins)</span><input type="checkbox" data-lowauto="1"${cf.lowauto!==false?' checked':''}><i></i></label>`}
-  <label class="tgl"><span>Petite vibration au toucher</span><input type="checkbox" data-haptic="1"${cf.haptic!==false?' checked':''}><i></i></label>
   <p class="mut" style="font-size:13px;text-align:center;margin:-2px 8px 0">${document.documentElement.classList.contains('lowfx')?'Animations réduites en ce moment'+(cf.lowfx===true?'':' (batterie faible)')+' : l\'appli consomme moins.':'Les animations réduites coupent les effets décoratifs (bordures irisées, étoiles, reflets) pour économiser la batterie.'}</p></div>
   <div class="sec"><h2>Notifications</h2><label class="tgl"><span>Alerte quand une carte souhaitée atteint mon prix</span><input type="checkbox" data-notif="1"${cf.notif?' checked':''}><i></i></label><p class="mut" style="font-size:13px;text-align:center;margin:-2px 8px 0">Vérifié plusieurs fois par jour, même appli fermée, pour les cartes où tu as indiqué « Mon prix ».</p></div>
   <div class="sec"><h2>Mises à jour</h2><div class="card"><p style="margin:0 0 4px">Version du ${esc(fmtVer(curVer()))}${window.__otaApplied?' · installée instantanément':''}</p><p class="mut" style="font-size:14px;margin:0 0 10px">Quand une modification est envoyée sur GitHub, l'appli la télécharge toute seule en quelques minutes et te propose de redémarrer. Les cartes et les cotes se mettent aussi à jour toutes seules : pas besoin de réinstaller l'APK.</p><div class="btns">${otaReady?'<button class="btn pri" data-a="otago">Redémarrer sur la nouvelle version</button>':''}<button class="btn" data-a="otacheck">Vérifier maintenant</button>${window.__otaApplied?'<button class="btn" data-a="otareset">Revenir à la version de l\'APK</button>':''}</div></div></div>
@@ -1927,7 +1926,6 @@ function unlockBg(){if(BGLOCK==null)return;const y=BGLOCK;BGLOCK=null;const b=do
 /* ---------- animations réduites + retour au toucher ---------- */
 const BAT={low:false};
 function applyFx(){const low=ST.cfg.lowfx===true||(ST.cfg.lowauto!==false&&BAT.low),h=document.documentElement,was=h.classList.contains('lowfx');h.classList.toggle('lowfx',low);if(was!==low)try{window.__sky&&window.__sky()}catch(e){}}
-function buzz(ms){if(ST.cfg.haptic===false)return;try{navigator.vibrate&&navigator.vibrate(ms||8)}catch(e){}}
 try{navigator.getBattery&&navigator.getBattery().then(b=>{const u=()=>{const l=!b.charging&&b.level<=0.2;if(l!==BAT.low){BAT.low=l;applyFx();if(view==='cfg')render()}};b.addEventListener('levelchange',u);b.addEventListener('chargingchange',u);u()}).catch(()=>{})}catch(e){}
 function errList(){try{const l=JSON.parse(localStorage.getItem('grim:errlog')||'[]');return Array.isArray(l)?l:[]}catch(e){return []}}
 function closeSheet(){sheetId=null;$('#ov').classList.remove('on');$('#sheet').classList.remove('on');unlockBg();if(BGDIRTY){BGDIRTY=false;render()}}
@@ -2068,11 +2066,11 @@ function parseList(t){const cards={},miss=[];for(const ln of t.split(/\r?\n/)){c
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;
   if(a==='go'){closeSheet();deckId=null;DV.coach=false;go(b.dataset.v)}
-  else if(a==='card'){buzz(8);if(!b.closest('#sheet'))NAV=navList();SHV=b.dataset.v!=null?+b.dataset.v:null;openCard(id)}
+  else if(a==='card'){if(!b.closest('#sheet'))NAV=navList();SHV=b.dataset.v!=null?+b.dataset.v:null;openCard(id)}
   else if(a==='prev')stepCard(-1);
   else if(a==='next')stepCard(1);
   else if(a==='close')closeSheet();
-  else if(a==='q'){buzz(6);setQty(id,+b.dataset.f,+b.dataset.d)}
+  else if(a==='q'){setQty(id,+b.dataset.f,+b.dataset.d)}
   else if(a==='view'){F.coll.grid=+b.dataset.g;render()}
   else if(a==='otago'){location.reload()}
   else if(a==='errcopy'){const l=errList();copy('Journal Grimoire Lorcana · version du '+fmtVer(curVer())+' · '+navigator.userAgent+'\n'+l.map(x=>new Date(x.t).toISOString()+' | v'+(x.v?new Date(x.v).toISOString():'apk')+' | '+x.m+(x.x?' ['+x.x+']':'')).join('\n'),'Journal copié')}
@@ -2190,7 +2188,6 @@ document.addEventListener('change',e=>{
   if(t.dataset.sky){ST.cfg.sky=t.checked;save('cfg');window.__sky&&window.__sky();return}
   if(t.dataset.lowfx){ST.cfg.lowfx=t.checked;save('cfg');applyFx();render();return}
   if(t.dataset.lowauto){ST.cfg.lowauto=t.checked;save('cfg');applyFx();render();return}
-  if(t.dataset.haptic){ST.cfg.haptic=t.checked;save('cfg');if(t.checked)buzz(12);return}
   if(t.dataset.f&&t.dataset.k&&t.dataset.k!=='q'){F[t.dataset.f][t.dataset.k]=t.value;render()}
   else if(t.id==='csvf'&&t.files[0])t.files[0].text().then(x=>importColl(x,$('#repl').checked));
   else if(t.id==='jsonf'&&t.files.length)importJSONFiles([...t.files]);
