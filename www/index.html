@@ -690,6 +690,7 @@ html,body,*{scrollbar-width:none}::-webkit-scrollbar{display:none;width:0;height
 #sheet .big img{backface-visibility:hidden;transform:translateZ(0)}
 .sheet{will-change:transform;backface-visibility:hidden}.ov{will-change:opacity}
 body:has(.sheet.on) #sky .tw{animation-play-state:paused}
+.sheet{overscroll-behavior:contain}.ov{touch-action:none;overscroll-behavior:contain}
 .vlab{display:inline-flex;align-items:center;gap:4px;font:600 12px/1 'GLSans',Poppins,sans-serif;color:var(--mut);padding:3px 8px;border-radius:99px;border:1px solid var(--line)}.vlab .fic{width:12px;height:12px}.vlab.f{color:#c9a6f2}.vlab.has{color:var(--ink);border-color:var(--gold)}.vlab b{color:var(--gold)}
 .refg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .refa{position:relative;overflow:hidden;height:150px;border-radius:14px;border:1px solid var(--gold);background:#151a2e;padding:0;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -1800,7 +1801,7 @@ function openCard(id){
   <div class="links">${c.cm?`<a class="lfr" href="${esc(cmUrl+'&sellerCountry=12')}" target="_blank" rel="noopener">🇫🇷 Moins cher en français · vendeurs français</a>`:''}<a href="${esc(cmUrl)}" target="_blank" rel="noopener">Toutes les offres sur Cardmarket</a></div></div></div>
 `;
   warmImgs(SH);syncAnim(SH);bigSwap(SH.querySelector('.big[data-cid]'),oldBig,same,open);if(same)SH.scrollTop=st0;
-  $('#ov').classList.add('on');$('#sheet').classList.add('on');
+  lockBg();$('#ov').classList.add('on');$('#sheet').classList.add('on');
   fitTitle();try{document.fonts.ready.then(fitTitle)}catch(e){}
 }
 let NAV=[],SHV=null;
@@ -1820,8 +1821,12 @@ function stepCard(dir){
 {let x0=null,y0=null,t0=0,s0=0;const sh=document.getElementById('sheet');
  sh.addEventListener('touchstart',e=>{if(!sheetId||e.target.closest('input,textarea,select'))return x0=null;const t=e.touches[0];x0=t.clientX;y0=t.clientY;t0=Date.now();s0=sh.scrollTop},{passive:true});
  sh.addEventListener('touchend',e=>{if(x0==null)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;if(dy>90&&Math.abs(dy)>Math.abs(dx)*1.5&&s0<=0&&sh.scrollTop<=0&&Date.now()-t0<800){closeSheet();return}if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5&&Date.now()-t0<700)stepCard(dx<0?1:-1)},{passive:true});}
-function closeSheet(){sheetId=null;$('#ov').classList.remove('on');$('#sheet').classList.remove('on')}
-function sheetModal(html){sheetId=null;$('#sheet').innerHTML=`<div class="grab"></div>`+html;$('#ov').classList.add('on');$('#sheet').classList.add('on')}
+/* page de fond figée tant qu'une fiche est ouverte : ni défilement, ni redessin */
+let BGLOCK=null,BGDIRTY=false;
+function lockBg(){if(BGLOCK!=null)return;BGLOCK=window.scrollY||0;const b=document.body.style;b.position='fixed';b.top=(-BGLOCK)+'px';b.left='0';b.right='0';b.width='100%'}
+function unlockBg(){if(BGLOCK==null)return;const y=BGLOCK;BGLOCK=null;const b=document.body.style;b.position=b.top=b.left=b.right=b.width='';window.scrollTo(0,y)}
+function closeSheet(){sheetId=null;$('#ov').classList.remove('on');$('#sheet').classList.remove('on');unlockBg();if(BGDIRTY){BGDIRTY=false;render()}}
+function sheetModal(html){sheetId=null;$('#sheet').innerHTML=`<div class="grab"></div>`+html;lockBg();$('#ov').classList.add('on');$('#sheet').classList.add('on')}
 
 /* ---------- rendu ---------- */
 function top(){const t=$('#st');const s=status||(cloud==='ok'?'Synchronisé':online===true?'Cotes à jour':online===false?'Hors ligne':'Local');t.textContent=s;t.className='pill'+(cloud==='ok'||online===true?' ok':'')}
@@ -1876,7 +1881,8 @@ setInterval(()=>{if(view!=='lore')return;const L=loreSt();if(L.mode!=='tour')ret
   if(L.run&&t<=0){L.run=false;L.left=0;if(L.ph==='play'&&L.pend==null)loreTimeUp(L);save('cfg');try{navigator.vibrate&&navigator.vibrate([300,150,300,150,300])}catch(e){}render();return}
   if(el){el.querySelectorAll('.ltm').forEach(x=>x.textContent=fmtT(t));el.classList.toggle('low',t<=300&&t>0);el.classList.toggle('over',t<=0)}},500);
 function render(){
-  top();
+  if(sheetId&&BGLOCK!=null&&$('#sheet').classList.contains('on')){BGDIRTY=true;openCard(sheetId);return}
+  BGDIRTY=false;top();
   const m=$('#main'),y=window.scrollY,ae=document.activeElement,aid=ae&&ae.dataset&&ae.dataset.k?ae.dataset.f+':'+ae.dataset.k:null,sel=ae&&ae.selectionStart;
   m.innerHTML=view==='lore'?vLore():view==='home'?vHome():view==='coll'?vColl():view==='search'?vSearch():view==='decks'?vDecks():view==='mkt'?vMkt():vCfg();warmImgs(m);syncAnim(m);
   document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===view?'page':'false'));
