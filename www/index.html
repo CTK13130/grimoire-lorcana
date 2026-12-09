@@ -898,7 +898,8 @@ function dedupeQ(){
 const nrm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
 function sameCard(o,c){if(o.cmid&&c.cmid)return String(o.cmid)===String(c.cmid);const a=nrm(c.name),b=[nrm(o.name),nrm(o.en&&String(o.en).split(' - ')[0])];return !!a&&b.includes(a)}
 const GHOSTS=['10-0'];
-function mergeLJ(j,prune){
+function mergeLJ(){TWIN=null;return mergeLJ0.apply(null,arguments)}
+function mergeLJ0(j,prune){
   const arr=Array.isArray(j)?j:(j&&j.cards)||[];if(!arr.length)return 0;
   if(j&&j.subfr&&typeof j.subfr==='object'){SUBFR={...SUBFR,...j.subfr};try{idb.set('subfr',SUBFR)}catch(e){}}
   if(j&&j.alias&&typeof j.alias==='object'){ALIAS={...ALIAS,...j.alias};try{idb.set('alias',ALIAS)}catch(e){}}
@@ -1313,7 +1314,11 @@ function vHome(){
   <div class="gprog">${(()=>{const lj=CARDS.some(c=>c.lj);return progRows(CARDS.filter(c=>c.name&&!c.stub&&!(lj&&!c.lj&&!/^\d+$/.test(c.set))),true)})()}</div></section>`+`<div class="sec">${vChapters(true)}</div>`;
 }
 let LOCAL=new Set();
-const srcs=(c,big)=>[...new Set((LOCAL.has(c.id)?['img/'+c.id+'.webp']:[]).concat(big?[c.img,c.th,c.lc,c.thEn]:[c.th,c.img,c.thEn,c.lc]).filter(u=>/^(https:\/\/|img\/[\w-]+\.webp$)/.test(u||'')))];
+/* promos sans image disponible (ex. P1) : en dernier recours, image de la même carte dans son chapitre */
+let TWIN=null;const twinKey=c=>nrm(c.name||'')+'|'+nrm(c.ver||'');
+function twinOf(c){if(!c||/^\d+$/.test(c.set||''))return null;if(!TWIN){TWIN={};for(const x of CARDS)if(x&&x.name&&/^\d+$/.test(x.set||'')&&(x.img||x.th||x.lc||x.thEn)){const k=twinKey(x);if(!TWIN[k])TWIN[k]=x}}return TWIN[twinKey(c)]||null}
+const srcs=(c,big)=>{const tw=twinOf(c),own=(LOCAL.has(c.id)?['img/'+c.id+'.webp']:[]).concat(big?[c.img,c.th,c.lc,c.thEn]:[c.th,c.img,c.thEn,c.lc]),alt=tw?(LOCAL.has(tw.id)?['img/'+tw.id+'.webp']:[]).concat(big?[tw.img,tw.th,tw.lc,tw.thEn]:[tw.th,tw.img,tw.thEn,tw.lc]):[];
+  const bad=window.__BADIMG,l=[...new Set(own.concat(alt).filter(u=>/^(https:\/\/|img\/[\w-]+\.webp$)/.test(u||'')))],ok=bad?l.filter(u=>!bad.has(u)):l;return ok.length?ok:l};
 function pic(c,cls,big){const u=srcs(c,big);return u.length?`<img class="${cls||''}" loading="lazy" decoding="async" alt="" src="${esc(u[0])}" data-alt="${esc(u.slice(1).join(' '))}">`:''}
 function face(c){const col=(INKS[inkOf(c)[0]]||[0,'#6b6577'])[1],col2=(INKS[inkOf(c)[1]]||[0,col])[1];const ch=c.type&&/Personnage/.test(c.type);
   return `<div class="face" style="--c:${col}"><div class="art" style="${col2!==col?`background:linear-gradient(135deg,${col} 50%,${col2} 50%)`:''}"><i>${esc((c.name||'?')[0])}</i></div><div class="cost${c.iw?' iw':''}">${c.cost??'?'}</div>${ch?`<div class="st"><span>⚔${c.str??'-'}</span><span>🛡${c.wil??'-'}</span></div>`:''}<div class="ban"><b>${esc(c.name)}</b><small>${esc(c.ver||' ')}</small></div><div class="typ">${esc(c.type||'')}${c.cls?' · '+esc(c.cls):''}${c.lore?`<div class="lr">${'◆'.repeat(Math.min(5,c.lore))}</div>`:''}</div></div>`}
@@ -2182,7 +2187,7 @@ document.addEventListener('change',e=>{
   else if(a==='legal'){if(t.checked)delete ST.cfg.illegal[t.dataset.s];else ST.cfg.illegal[t.dataset.s]=1;save('cfg')}
 });
 document.addEventListener('load',e=>{const t=e.target;if(t&&t.tagName==='IMG'&&t.parentElement)t.parentElement.classList.add('ok')},true);
-document.addEventListener('error',e=>{const t=e.target;if(!t||t.tagName!=='IMG')return;const n=(t.dataset.alt||'').split(' ').filter(Boolean);if(n.length){t.dataset.alt=n.slice(1).join(' ');t.src=n[0]}else t.remove()},true);
+document.addEventListener('error',e=>{const t=e.target;if(!t||t.tagName!=='IMG')return;try{const u=t.getAttribute('src');if(u&&/^https:/.test(u)&&navigator.onLine!==false)(window.__BADIMG||(window.__BADIMG=new Set())).add(u)}catch(_){}const n=(t.dataset.alt||'').split(' ').filter(Boolean);if(n.length){t.dataset.alt=n.slice(1).join(' ');t.src=n[0]}else t.remove()},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet();if(sheetId&&!e.target.closest('input,textarea,select')){if(e.key==='ArrowRight')stepCard(1);if(e.key==='ArrowLeft')stepCard(-1)}});
 window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['home','lore','coll','search','decks','mkt','cfg'].includes(h)&&h!==view){view=h;render()}});
 
@@ -2225,7 +2230,7 @@ async function otaCheck(manual){
     const html=await h.text();if(html.length<100000||!html.includes('id="frdb"')||!html.includes('otaBoot'))throw 0;
     try{const cur=await idb.get('ota');if(cur&&cur.html&&cur.date<date)await idb.set('otaPrev',cur)}catch(e){}
     await idb.set('ota',{sha,date,html});try{localStorage.setItem('grim:otaDate',String(date))}catch(e){}otaReady=true;otaBanner();
-  }catch(e){if(manual)toast('Vérification impossible pour l\'instant (connexion ?)');if(e&&e.message)logErr('Mise à jour : '+e.message)}}
+  }catch(e){if(manual)toast('Vérification impossible pour l\'instant (connexion ?)');if(e&&e.message&&!/fetch|network|load failed|aborted/i.test(e.message))logErr('Mise à jour : '+e.message)}}
 function otaBanner(){let b=document.getElementById('otab');if(!otaReady){if(b)b.remove();return}
   if(!b){b=document.createElement('div');b.id='otab';document.body.appendChild(b)}
   b.innerHTML=`<span>✦ Nouvelle version prête</span><button class="btn sm pri" data-a="otago">Redémarrer</button>`}
