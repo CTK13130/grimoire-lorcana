@@ -1,0 +1,64 @@
+{
+ "note": "Extrait au format LorcanaJSON anglais (noms et identifiants Cardmarket) pour les tests.",
+ "cards": [
+  {
+   "fullName": "Lenny - Toy Binoculars",
+   "name": "Lenny",
+   "version": "Toy Binoculars",
+   "setCode": "12",
+   "number": 49,
+   "externalLinks": {
+    "cardmarketId": 886251
+   }
+  },
+  {
+   "fullName": "Lenny - Toy Binoculars",
+   "name": "Lenny",
+   "version": "Toy Binoculars",
+   "setCode": "12",
+   "number": 79,
+   "externalLinks": {
+    "cardmarketId": 885658
+   }
+  },
+  {
+   "fullName": "Stitch - Rock Star",
+   "name": "Stitch",
+   "version": "Rock Star",
+   "setCode": "1",
+   "number": 23,
+   "externalLinks": {
+    "cardmarketId": 727103
+   }
+  },
+  {
+   "fullName": "Stitch - Rock Star",
+   "name": "Stitch",
+   "version": "Rock Star",
+   "setCode": "9",
+   "number": 3,
+   "externalLinks": {
+    "cardmarketId": 843959
+   }
+  },
+  {
+   "fullName": "Lantern",
+   "name": "Lantern",
+   "setCode": "1",
+   "number": 33,
+   "externalLinks": {
+    "cardmarketId": 727113
+   }
+  },
+  {
+   "fullName": "Ariel - On Human Legs",
+   "name": "Ariel",
+   "version": "On Human Legs",
+   "setCode": "1",
+   "number": 1,
+   "externalLinks": {
+    "cardmarketId": 727081
+   }
+  }
+ ]
+}

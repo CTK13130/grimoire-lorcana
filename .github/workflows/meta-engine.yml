@@ -1,0 +1,27 @@
+name: Lorcana Meta Engine
+
+on:
+  push:
+    paths: ["meta/**", ".github/workflows/meta-engine.yml"]
+  pull_request:
+    paths: ["meta/**", ".github/workflows/meta-engine.yml"]
+  workflow_dispatch:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Base de cartes (lecture seule, branche data)
+        run: curl -sfL "https://raw.githubusercontent.com/${{ github.repository }}/data/cards.json" -o /tmp/cards.json || echo "base indisponible"
+      - name: Tests automatisés
+        run: |
+          [ -s /tmp/cards.json ] && export META_CARDS=/tmp/cards.json
+          python -m unittest discover -s meta/engine/tests -t . -v
+      - name: Intégrité de meta/db
+        run: |
+          [ -s /tmp/cards.json ] || exit 0
+          python -m meta.engine.cli --db meta/db check --cards /tmp/cards.json

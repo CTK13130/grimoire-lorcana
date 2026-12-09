@@ -1,0 +1,961 @@
+{
+ "note": "Extrait de data/cards.json (branche data) pour les tests du Meta Engine. Ne pas modifier à la main.",
+ "cards": [
+  {
+   "setCode": "1",
+   "number": 1,
+   "name": "Ariel",
+   "version": "Sur des jambes humaines",
+   "color": "Ambre",
+   "rarity": "Inhabituelle",
+   "type": "Personnage",
+   "subtypes": [
+    "Storyborn",
+    "Héros",
+    "Princesse"
+   ],
+   "cost": 4,
+   "inkwell": true,
+   "strength": 3,
+   "willpower": 4,
+   "lore": 2,
+   "foilTypes": [
+    "None",
+    "Silver"
+   ],
+   "externalLinks": {
+    "cardmarketId": 727081,
+    "cardmarketUrl": "https://www.cardmarket.com/fr/Lorcana/Products/Singles/The-First-Chapter/Ariel-On-Human-Legs?language=2",
+    "tcgPlayerId": 494102,
+    "tcgPlayerUrl": "https://www.tcgplayer.com/product/494102"
+   },
+   "allowedInFormats": {
+    "Core": {
+     "allowed": false
+    }
+   },
+   "tg": [
+    "p:Hero",
+    "p:Princess"
+   ]
+  },
+  {
+   "setCode": "1",
+   "number": 2,
+   "name": "Ariel",
+   "version": "Chanteuse exceptionnelle",
+   "color": "Ambre",
+   "rarity": "Très Rare",
+   "type": "Personnage",
+   "subtypes": [
+    "Storyborn",
+    "Héros",
+    "Princesse"
+   ],
+   "cost": 3,
+   "inkwell": true,
+   "strength": 2,
+   "willpower": 3,
+   "lore": 1,
+   "keywordAbilities": [
+    "Mélomane"
+   ],
+   "foilTypes": [
+    "None",
+    "Silver"
+   ],
+   "externalLinks": {
+    "cardmarketId": 727082,
+    "cardmarketUrl": "https://www.cardmarket.com/fr/Lorcana/Products/Singles/The-First-Chapter/Ariel-Spectacular-Singer?language=2",
+    "tcgPlayerId": 504451,
+    "tcgPlayerUrl": "https://www.tcgplayer.com/product/504451"
+   },
+   "allowedInFormats": {
+    "Core": {
+     "allowed": false
+    }
+   },
+   "tg": [
+    "p:Hero",
+    "p:Princess",
+    "p:Singer",
+    "w:Bounce",
+    "w:Song"
+   ]
+  },
+  {
+   "setCode": "1",
+   "number": 3,
+   "name": "Cendrillon",
+   "version": "Douce et charmante",
+   "color": "Ambre",
+   "rarity": "Inhabituelle",
+   "type": "Personnage",
+   "subtypes": [
+    "Storyborn",
+    "Héros",
+    "Princesse"
+   ],
+   "cost": 4,
+   "inkwell": true,
+   "strength": 2,
+   "willpower": 5,
+   "lore": 2,
+   "keywordAbilities": [
+    "Mélomane"
+   ],
+   "foilTypes": [
+    "None",
+    "Silver"
+   ],
+   "externalLinks": {
+    "cardmarketId": 727083,
+    "cardmarketUrl": "https://www.cardmarket.com/fr/Lorcana/Products/Singles/The-First-Chapter/Cinderella-Gentle-and-Kind?language=2",
+    "tcgPlayerId": 508692,
+    "tcgPlayerUrl": "https://www.tcgplayer.com/product/508692"
+   },
+   "allowedInFormats": {
+    "Core": {
+     "allowed": true
+    }
+   },
+   "tg": [
+    "p:Hero",
+    "p:Princess",
+    "p:Singer",
+    "w:Princess",
+    "w:Ready",
+    "w:Song"
+   ]
+  },
+  {
+   "setCode": "1",
+   "number": 4,
+   "name": "Dingo",
+   "version": "Mousquetaire",
+   "color": "Ambre",
+   "rarity": "Inhabituelle",
+   "type": "Personnage",
+   "subtypes": [
+    "Dreamborn",
+    "Héros",
+    "Mousquetaire"
+   ],
+   "cost": 5,
+   "inkwell": true,
+   "strength": 3,
+   "willpower": 6,
+   "lore": 1,
+   "keywordAbilities": [
+    "Rempart"
+   ],
+   "foilTypes": [
+    "None",
+    "Silver"
+   ],
+   "externalLinks": {
+    "cardmarketId": 727084,
+    "cardmarketUrl": "https://www.cardmarket.com/fr/Lorcana/Products/Singles/The-First-Chapter/Goofy-Musketeer?language=2",
+    "tcgPlayerId": 501751,
+    "tcgPlayerUrl": "https://www.tcgplayer.com/product/501751"
+   },
+   "allowedInFormats": {
+    "Core": {
+     "allowed": false
+    }
+   },
+   "tg": [
+    "p:Hero",
+    "p:Musketeer",
+    "r:heal",
+    "r:protect",
+    "w:Bounce",
+    "w:Musketeer"
+   ]
+  },
+  {
+   "setCode": "1",
+   "number": 5,
+   "name": "Hadès",
+   "version": "Roi de l'Olympe",
+   "color": "Ambre",
+   "rarity": "Rare",
+   "type": "Personnage",
+   "subtypes": [
+    "Floodborn",
+    "Méchant",
+    "Roi",
+    "Dieu"
+   ],
+   "cost": 8,
+   "inkwell": false,
+   "strength": 6,
+   "willpower": 7,
+   "lore": 1,
+   "keywordAbilities": [
+    "Alter"
+   ],
+   "foilTypes": [
+    "None",
+    "Silver"
+   ],
+   "externalLinks": {
+    "cardmarketId": 727085,
+    "cardmarketUrl": "https://www.cardmarket.com/fr/Lorcana/Products/Singles/The-First-Chapter/Hades-King-of-Olympus-V1?language=2",
+    "tcgPlayerId": 485364,
+    "tcgPlayerUrl": "https://www.tcgplayer.com/product/485364"
+   },
+   "allowedInFormats": {
+    "Core": {
+     "allowed": false
+    }
+   },
+   "tg": [
+    "p:Deity",
+    "p:King",
+    "p:Villain",
+    "shift",
+    "w:Ramp",
+    "w:Villain"
+   ]
+  },
+  {
+   "setCode": "1",
+   "number": 6,
+   "name": "Hadès",
+   "version": "Seigneur des Enfers",
+   "color": "Ambre",
+   "rarity": "Rare",
+   "type": "Personnage",
+   "subtypes": [
+    "Storyborn",
+    "Méchant",
+    "Dieu"
+   ],
+   "cost": 4,
+   "inkwell": false,
+   "strength": 3,
+   "willpower": 2,
+   "lore": 1,
+   "foilTypes": [
+    "None",
+    "Silver"
+   ],
+   "externalLinks": {
+    "cardmarketId": 727086,
+    "cardmarketUrl": "https://www.cardmarket.com/fr/Lorcana/Products/Singles/The-First-Chapter/Hades-Lord-of-the-Underworld?language=2",
+    "tcgPlayerId": 493480,
+    "tcgPlayerUrl": "https://www.tcgplayer.com/product/493480"
+   },
+   "allowedInFormats": {
+    "Core": {
+     "allowed": false
+    }
+   },
+   "tg": [
+    "p:Deity",
+    "p:Villain",
+    "w:Bounce",
+    "w:Discard"
+   ]
+  },
+  {
+   "setCode": "1",
+   "number": 7,
+   "name": "Heihei",
+   "version": "Picoreur de bateau",
+   "color": "Ambre",
+   "rarity": "Commune",
+   "type": "Personnage",
+   "subtypes": [
+    "Storyborn",
+    "Allié"
+   ],
+   "cost": 1,
+   "inkwell": true,
+   "strength": 1,
+   "willpower": 2,
+   "lore": 1,
+   "keywordAbilities": [
+    "Soutien"
+   ],
+   "foilTypes": [
+    "None",
+    "Silver"
+   ],
+   "externalLinks": {
+    "cardmarketId": 727087,
+    "cardmarketUrl": "https://www.cardmarket.com/fr/Lorcana/Products/Singles/The-First-Chapter/Heihei-Boat-Snack?language=2",
+    "tcgPlayerId": 493479,
+    "tcgPlayerUrl": "https://www.tcgplayer.com/product/493479"
+   },
+   "allowedInFormats": {
+    "Core": {
+     "allowed": false
+    }
+   },
+   "tg": [
+    "p:Ally"
+   ]
+  },
+  {
+   "setCode": "1",
+   "number": 8,
+   "name": "Le Fou",
+   "version": "Empoté",
+   "color": "Ambre",
+   "rarity": "Inhabituelle",
+   "type": "Personnage",
+   "subtypes": [
+    "Storyborn",
+    "Allié"
+   ],
+   "cost": 2,
+   "inkwell": true,
+   "strength": 1,
+   "willpower": 2,
+   "lore": 2,
+   "foilTypes": [
+    "None",
+    "Silver"
+   ],
+   "externalLinks": {
+    "cardmarketId": 727088,
+    "cardmarketUrl": "https://www.cardmarket.com/fr/Lorcana/Products/Singles/The-First-Chapter/Lefou-Bumbler?language=2",
+    "tcgPlayerId": 492738,
+    "tcgPlayerUrl": "https://www.tcgplayer.com/product/492738"
+   },
+   "allowedInFormats": {
+    "Core": {
+     "allowed": false
+    }
+   },
+   "tg": [
+    "p:Ally"
+   ]
+  },
+  {
+   "setCode": "1",
+   "number": 23,
+   "name": "Stitch",
+   "version": "Rock star",
+   "color": "Ambre",
+   "rarity": "Très Rare",
+   "type": "Personnage",
+   "subtypes": [
+    "Floodborn",
+    "Héros",
+    "Alien"
+   ],
+   "cost": 6,
+   "inkwell": true,
+   "strength": 3,
+   "willpower": 5,
+   "lore": 3,
+   "keywordAbilities": [
+    "Alter"
+   ],
+   "foilTypes": [
+    "None",
+    "Silver"
+   ],
+   "externalLinks": {
+    "cardmarketId": 727103,
+    "cardmarketUrl": "https://www.cardmarket.com/fr/Lorcana/Products/Singles/The-First-Chapter/Stitch-Rock-Star?language=2",
+    "tcgPlayerId": 492708,
+    "tcgPlayerUrl": "https://www.tcgplayer.com/product/492708"
+   },
+   "allowedInFormats": {
+    "Core": {
+     "allowed": true
+    }
+   },
+   "tg": [
+    "p:Alien",
+    "p:Hand",
+    "p:Hero",
+    "r:draw",
+    "shift"
+   ]
+  },
+  {
+   "setCode": "1",
+   "number": 33,
+   "name": "Lanterne",
+   "color": "Ambre",
+   "rarity": "Rare",
+   "type": "Objet",
+   "cost": 2,
+   "inkwell": false,
+   "foilTypes": [
+    "None",
+    "Silver"
+   ],
+   "externalLinks": {
+    "cardmarketId": 727113,
+    "cardmarketUrl": "https://www.cardmarket.com/fr/Lorcana/Products/Singles/The-First-Chapter/Lantern?language=2",
+    "tcgPlayerId": 493500,
+    "tcgPlayerUrl": "https://www.tcgplayer.com/product/493500"
+   },
+   "allowedInFormats": {
+    "Core": {
+     "allowed": true
+    }
+   },
+   "tg": [
+    "p:Item",
+    "w:Ready"
+   ]
+  },
+  {
+   "setCode": "1",
+   "number": 69,
+   "name": "Aladdin",
+   "version": "Prince Ali",
+   "color": "Émeraude",
+   "rarity": "Commune",
+   "type": "Personnage",
+   "subtypes": [
+    "Storyborn",
+    "Héros",
+    "Prince"
+   ],
+   "cost": 2,
+   "inkwell": true,
+   "strength": 2,
+   "willpower": 2,
+   "lore": 1,
+   "keywordAbilities": [
+    "Hors d'atteinte"
+   ],
+   "foilTypes": [
+    "None",
+    "Silver"
+   ],
+   "externalLinks": {
+    "cardmarketId": 729250,
+    "cardmarketUrl": "https://www.cardmarket.com/fr/Lorcana/Products/Singles/The-First-Chapter/Aladdin-Prince-Ali?language=2",
+    "tcgPlayerId": 485361,
+    "tcgPlayerUrl": "https://www.tcgplayer.com/product/485361"
+   },
+   "allowedInFormats": {
+    "Core": {
+     "allowed": true
+    }
+   },
+   "tg": [
+    "p:Hero",
+    "p:Prince",
+    "r:protect"
+   ]
+  },
+  {
+   "setCode": "1",
+   "number": 70,
+   "name": "La Bête",
+   "version": "Fléau des loups",
+   "color": "Émeraude",
+   "rarity": "Légendaire",
+   "type": "Personnage",
+   "subtypes": [
+    "Dreamborn",
+    "Héros",
+    "Prince"
+   ],
+   "cost": 5,
+   "inkwell": false,
+   "strength": 4,
+   "willpower": 4,
+   "lore": 2,
+   "keywordAbilities": [
+    "Charge"
+   ],
+   "foilTypes": [
+    "None",
+    "Silver"
+   ],
+   "externalLinks": {
+    "cardmarketId": 729251,
+    "cardmarketUrl": "https://www.cardmarket.com/fr/Lorcana/Products/Singles/The-First-Chapter/Beast-Wolfsbane?language=2",
+    "tcgPlayerId": 501404,
+    "tcgPlayerUrl": "https://www.tcgplayer.com/product/501404"
+   },
+   "allowedInFormats": {
+    "Core": {
+     "allowed": false
+    }
+   },
+   "tg": [
+    "p:Hero",
+    "p:Prince",
+    "r:rush",
+    "w:Bounce",
+    "w:Damage"
+   ]
+  },
+  {
+   "setCode": "1",
+   "number": 71,
+   "name": "Chat du Cheshire",
+   "version": "N'a pas toujours toute sa tête",
+   "color": "Émeraude",
+   "rarity": "Inhabituelle",
+   "type": "Personnage",
+   "subtypes": [
+    "Storyborn"
+   ],
+   "cost": 3,
+   "inkwell": true,
+   "strength": 0,
+   "willpower": 3,
+   "lore": 2,
+   "foilTypes": [
+    "None",
+    "Silver"
+   ],
+   "externalLinks": {
+    "cardmarketId": 729252,
+    "cardmarketUrl": "https://www.cardmarket.com/fr/Lorcana/Products/Singles/The-First-Chapter/Cheshire-Cat-Not-All-There?language=2",
+    "tcgPlayerId": 492122,
+    "tcgPlayerUrl": "https://www.tcgplayer.com/product/492122"
+   },
+   "allowedInFormats": {
+    "Core": {
+     "allowed": false
+    }
+   }
+  },
+  {
+   "setCode": "1",
+   "number": 72,
+   "name": "Cruella d'Enfer",
+   "version": "Cruelle Diablesse",
+   "color": "Émeraude",
+   "rarity": "Rare",
+   "type": "Personnage",
+   "subtypes": [
+    "Storyborn",
+    "Méchant"
+   ],
+   "cost": 2,
+   "inkwell": true,
+   "strength": 1,
+   "willpower": 3,
+   "lore": 1,
+   "foilTypes": [
+    "None",
+    "Silver"
+   ],
+   "externalLinks": {
+    "cardmarketId": 729253,
+    "cardmarketUrl": "https://www.cardmarket.com/fr/Lorcana/Products/Singles/The-First-Chapter/Cruella-de-Vil-Miserable-as-Usual?language=2",
+    "tcgPlayerId": 492703,
+    "tcgPlayerUrl": "https://www.tcgplayer.com/product/492703"
+   },
+   "allowedInFormats": {
+    "Core": {
+     "allowed": false
+    }
+   },
+   "tg": [
+    "p:Villain"
+   ]
+  },
+  {
+   "setCode": "1",
+   "number": 73,
+   "name": "Le Duc de Weselton",
+   "version": "Dignitaire opportuniste",
+   "color": "Émeraude",
+   "rarity": "Commune",
+   "type": "Personnage",
+   "subtypes": [
+    "Storyborn",
+    "Méchant"
+   ],
+   "cost": 1,
+   "inkwell": true,
+   "strength": 2,
+   "willpower": 2,
+   "lore": 1,
+   "foilTypes": [
+    "None",
+    "Silver"
+   ],
+   "externalLinks": {
+    "cardmarketId": 729254,
+    "cardmarketUrl": "https://www.cardmarket.com/fr/Lorcana/Products/Singles/The-First-Chapter/Duke-of-Weselton-Opportunistic-Official?language=2",
+    "tcgPlayerId": 505971,
+    "tcgPlayerUrl": "https://www.tcgplayer.com/product/505971"
+   },
+   "allowedInFormats": {
+    "Core": {
+     "allowed": false
+    }
+   },
+   "tg": [
+    "p:Villain"
+   ]
+  },
+  {
+   "setCode": "1",
+   "number": 74,
+   "name": "Flynn Rider",
+   "version": "Charmant voleur",
+   "color": "Émeraude",
+   "rarity": "Inhabituelle",
+   "type": "Personnage",
+   "subtypes": [
+    "Storyborn",
+    "Héros",
+    "Prince"
+   ],
+   "cost": 2,
+   "inkwell": true,
+   "strength": 1,
+   "willpower": 2,
+   "lore": 2,
+   "foilTypes": [
+    "None",
+    "Silver"
+   ],
+   "externalLinks": {
+    "cardmarketId": 729255,
+    "cardmarketUrl": "https://www.cardmarket.com/fr/Lorcana/Products/Singles/The-First-Chapter/Flynn-Rider-Charming-Rogue?language=2",
+    "tcgPlayerId": 506833,
+    "tcgPlayerUrl": "https://www.tcgplayer.com/product/506833"
+   },
+   "allowedInFormats": {
+    "Core": {
+     "allowed": false
+    }
+   },
+   "tg": [
+    "p:Hero",
+    "p:Prince"
+   ]
+  },
+  {
+   "setCode": "1",
+   "number": 75,
+   "name": "Génie",
+   "version": "Fait le show",
+   "color": "Émeraude",
+   "rarity": "Très Rare",
+   "type": "Personnage",
+   "subtypes": [
+    "Storyborn",
+    "Allié"
+   ],
+   "cost": 6,
+   "inkwell": false,
+   "strength": 3,
+   "willpower": 4,
+   "lore": 2,
+   "keywordAbilities": [
+    "Insaisissable"
+   ],
+   "foilTypes": [
+    "None",
+    "Silver"
+   ],
+   "externalLinks": {
+    "cardmarketId": 729256,
+    "cardmarketUrl": "https://www.cardmarket.com/fr/Lorcana/Products/Singles/The-First-Chapter/Genie-On-the-Job-V1?language=2",
+    "tcgPlayerId": 501228,
+    "tcgPlayerUrl": "https://www.tcgplayer.com/product/501228"
+   },
+   "allowedInFormats": {
+    "Core": {
+     "allowed": false
+    }
+   },
+   "tg": [
+    "p:Ally",
+    "r:evasive",
+    "r:removal",
+    "w:Bounce"
+   ]
+  },
+  {
+   "setCode": "1",
+   "number": 76,
+   "name": "Génie",
+   "version": "Déchaîne ses pouvoirs",
+   "color": "Émeraude",
+   "rarity": "Rare",
+   "type": "Personnage",
+   "subtypes": [
+    "Floodborn",
+    "Héros"
+   ],
+   "cost": 8,
+   "inkwell": false,
+   "strength": 3,
+   "willpower": 5,
+   "lore": 3,
+   "keywordAbilities": [
+    "Alter",
+    "Insaisissable"
+   ],
+   "foilTypes": [
+    "None",
+    "Silver"
+   ],
+   "externalLinks": {
+    "cardmarketId": 729257,
+    "cardmarketUrl": "https://www.cardmarket.com/fr/Lorcana/Products/Singles/The-First-Chapter/Genie-Powers-Unleashed?language=2",
+    "tcgPlayerId": 508766,
+    "tcgPlayerUrl": "https://www.tcgplayer.com/product/508766"
+   },
+   "allowedInFormats": {
+    "Core": {
+     "allowed": false
+    }
+   },
+   "tg": [
+    "p:Hero",
+    "r:evasive",
+    "shift",
+    "w:Action",
+    "w:Ramp"
+   ]
+  },
+  {
+   "setCode": "7",
+   "number": 7,
+   "name": "Peg",
+   "version": "Née pour la scène",
+   "color": "Ambre-Émeraude",
+   "rarity": "Inhabituelle",
+   "type": "Personnage",
+   "subtypes": [
+    "Storyborn",
+    "Allié"
+   ],
+   "cost": 3,
+   "inkwell": true,
+   "strength": 2,
+   "willpower": 4,
+   "lore": 1,
+   "foilTypes": [
+    "None",
+    "Silver"
+   ],
+   "externalLinks": {
+    "cardmarketId": 814041,
+    "cardmarketUrl": "https://www.cardmarket.com/fr/Lorcana/Products/Singles/Archazias-Island/Peg-Natural-Performer?language=2",
+    "tcgPlayerId": 619410,
+    "tcgPlayerUrl": "https://www.tcgplayer.com/product/619410"
+   },
+   "allowedInFormats": {
+    "Core": {
+     "allowed": false
+    }
+   },
+   "tg": [
+    "p:Ally",
+    "p:Hand",
+    "r:draw",
+    "w:Ready"
+   ]
+  },
+  {
+   "setCode": "9",
+   "number": 3,
+   "name": "Stitch",
+   "version": "Rock star",
+   "color": "Ambre",
+   "rarity": "Très Rare",
+   "type": "Personnage",
+   "subtypes": [
+    "Floodborn",
+    "Héros",
+    "Alien"
+   ],
+   "cost": 6,
+   "inkwell": true,
+   "strength": 3,
+   "willpower": 5,
+   "lore": 3,
+   "keywordAbilities": [
+    "Alter"
+   ],
+   "foilTypes": [
+    "None",
+    "Silver"
+   ],
+   "externalLinks": {
+    "cardmarketId": 843959,
+    "cardmarketUrl": "https://www.cardmarket.com/fr/Lorcana/Products/Singles/Fabled/Stitch-Rock-Star?language=2",
+    "tcgPlayerId": 649952,
+    "tcgPlayerUrl": "https://www.tcgplayer.com/product/649952"
+   },
+   "allowedInFormats": {
+    "Core": {
+     "allowed": true
+    }
+   },
+   "tg": [
+    "p:Alien",
+    "p:Hand",
+    "p:Hero",
+    "r:draw",
+    "shift"
+   ]
+  },
+  {
+   "setCode": "9",
+   "number": 32,
+   "name": "Lanterne",
+   "color": "Ambre",
+   "rarity": "Rare",
+   "type": "Objet",
+   "cost": 2,
+   "inkwell": false,
+   "foilTypes": [
+    "None",
+    "Silver"
+   ],
+   "externalLinks": {
+    "cardmarketId": 843988,
+    "cardmarketUrl": "https://www.cardmarket.com/fr/Lorcana/Products/Singles/Fabled/Lantern?language=2",
+    "tcgPlayerId": 649979,
+    "tcgPlayerUrl": "https://www.tcgplayer.com/product/649979"
+   },
+   "allowedInFormats": {
+    "Core": {
+     "allowed": true
+    }
+   },
+   "tg": [
+    "p:Item",
+    "w:Ready"
+   ]
+  },
+  {
+   "setCode": "12",
+   "number": 49,
+   "name": "Mme Indestructible",
+   "version": "Super extensible",
+   "color": "Améthyste",
+   "rarity": "Rare",
+   "type": "Personnage",
+   "subtypes": [
+    "Storyborn",
+    "Super",
+    "Héros"
+   ],
+   "cost": 5,
+   "inkwell": true,
+   "strength": 5,
+   "willpower": 6,
+   "lore": 1,
+   "foilTypes": [
+    "None",
+    "Silver",
+    "RainbowPillars"
+   ],
+   "externalLinks": {
+    "cardmarketId": 885627,
+    "cardmarketUrl": "https://www.cardmarket.com/fr/Lorcana/Products/Singles/Wilds-Unknown/Mrs-Incredible-Super-Stretchy?language=2",
+    "tcgPlayerId": 678237,
+    "tcgPlayerUrl": "https://www.tcgplayer.com/product/678237"
+   },
+   "allowedInFormats": {
+    "Core": {
+     "allowed": true
+    }
+   },
+   "tg": [
+    "p:Hero",
+    "p:Super",
+    "r:evasive"
+   ]
+  },
+  {
+   "setCode": "12",
+   "number": 79,
+   "name": "Lenny",
+   "version": "Jumelles jouet",
+   "color": "Émeraude",
+   "rarity": "Rare",
+   "type": "Personnage",
+   "subtypes": [
+    "Storyborn",
+    "Allié",
+    "Jouet"
+   ],
+   "cost": 3,
+   "inkwell": true,
+   "strength": 0,
+   "willpower": 2,
+   "lore": 1,
+   "foilTypes": [
+    "None",
+    "Silver"
+   ],
+   "externalLinks": {
+    "cardmarketId": 885658,
+    "cardmarketUrl": "https://www.cardmarket.com/fr/Lorcana/Products/Singles/Wilds-Unknown/Lenny-Toy-Binoculars?language=2",
+    "tcgPlayerId": 690535,
+    "tcgPlayerUrl": "https://www.tcgplayer.com/product/690535"
+   },
+   "allowedInFormats": {
+    "Core": {
+     "allowed": true
+    }
+   },
+   "tg": [
+    "p:Ally",
+    "p:Ready",
+    "p:Toy",
+    "r:discard",
+    "w:Action",
+    "w:Bounce"
+   ]
+  },
+  {
+   "setCode": "12",
+   "number": 49,
+   "name": "Lenny",
+   "version": "Jumelles jouet",
+   "color": "Émeraude",
+   "rarity": "Spécial",
+   "type": "Personnage",
+   "subtypes": [
+    "Storyborn",
+    "Allié",
+    "Jouet"
+   ],
+   "cost": 3,
+   "inkwell": true,
+   "strength": 0,
+   "willpower": 2,
+   "lore": 1,
+   "foilTypes": [
+    "Silver"
+   ],
+   "promoGrouping": "P3",
+   "externalLinks": {
+    "cardmarketId": 886251,
+    "cardmarketUrl": "https://www.cardmarket.com/fr/Lorcana/Products/Singles/Promos-Year-3/Lenny-Toy-Binoculars?language=2",
+    "tcgPlayerId": 692481,
+    "tcgPlayerUrl": "https://www.tcgplayer.com/product/692481"
+   },
+   "allowedInFormats": {
+    "Core": {
+     "allowed": true
+    }
+   },
+   "tg": [
+    "p:Ally",
+    "p:Ready",
+    "p:Toy",
+    "r:discard",
+    "w:Action",
+    "w:Bounce"
+   ]
+  }
+ ]
+}
