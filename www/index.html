@@ -1059,6 +1059,18 @@ function parseCSV(t){
   if(f||r.length){r.push(f);rows.push(r)}
   return rows.filter(x=>x.some(v=>v.trim()));
 }
+/* numéros de promos dans les exports (ex. « 8/P1 », « 10/C2 », « 24B/P2 ») -> identifiant de la promo (P1-8, C2-10, P2-24B) */
+function csvId(set,num){const m=/^(\d+)([A-Za-z]?)\/([A-Za-z]+\d*)$/.exec(num);if(m){for(const c of [m[3]+'-'+m[1]+m[2],m[3]+'-'+m[1]+m[2].toLowerCase(),m[3]+'-'+m[1]+m[2].toUpperCase(),m[3]+'-'+m[1]])if(BY[c])return c}return set+'-'+num}
+/* remet sur la bonne carte les quantités importées avec l'ancien format (identifiants « 1-8/P1 ») et supprime les cartes provisoires */
+function fixCsvIds(){
+  if(!ST.coll)return false;let moved=0;
+  for(const k of Object.keys(ST.coll)){if(!k.includes('/'))continue;const m=/^(\w+)-(.+)$/.exec(k);if(!m)continue;const to=csvId(m[1],m[2]);if(to===k||!BY[to])continue;
+    const a=ST.coll[k],b=ST.coll[to]||(ST.coll[to]=[0,0]);b[0]+=a[0]||0;b[1]+=a[1]||0;delete ST.coll[k];moved++;
+    for(const w of ['wish'])if(ST[w]&&ST[w][k]&&!ST[w][to]){ST[w][to]=ST[w][k];delete ST[w][k]}}
+  const st=CARDS.filter(c=>c.stub&&String(c.id).includes('/')&&!(ST.coll[c.id]&&(ST.coll[c.id][0]||ST.coll[c.id][1])));
+  if(st.length){const rm=new Set(st.map(c=>c.id));CARDS=CARDS.filter(c=>!rm.has(c.id));index();idb.set('cards',CARDS)}
+  if(moved){save('coll');if(ST.wish)save('wish');moversCache=null;setTimeout(()=>toast(moved+' promo(s) de ton import remise(s) sur la bonne carte'),800)}
+  return moved>0||st.length>0}
 function importColl(text,replace){
   const rows=parseCSV(text);if(rows.length<2)return toast('Fichier vide ou illisible');
   const h=rows[0].map(x=>x.trim().toLowerCase());
@@ -1070,7 +1082,7 @@ function importColl(text,replace){
   for(const r of rows.slice(1)){
     const set=String(parseInt(r[iS])||String(r[iS]||'').trim()),num=String(r[iN]||'').trim().replace(/^0+(?=\d)/,'');
     if(!set||!num)continue;
-    const id=set+'-'+num,foil=iV>=0&&/foil/i.test(r[iV]||''),c=iC>=0?(parseInt(r[iC])||0):1;
+    const id=csvId(set,num),foil=iV>=0&&/foil/i.test(r[iV]||''),c=iC>=0?(parseInt(r[iC])||0):1;
     const k=ST.coll[id]||(ST.coll[id]=[0,0]);k[foil?1:0]+=c;n+=c;lines++;
     if(!BY[id]){const nm=String(iNm>=0?r[iNm]:'').trim(),p=nm.split(' - ');stubs.push({id,set,num,name:p[0]||('Carte '+id),ver:p.slice(1).join(' - '),ink:normInk(iCo>=0?r[iCo]:''),inks:[normInk(iCo>=0?r[iCo]:'')].filter(Boolean),rar:normRar(iR>=0?r[iR]:''),cost:null,iw:false,type:'',cls:'',txt:'',usd:null,usdf:null,img:'',stub:true})}
   }
@@ -1316,7 +1328,7 @@ function vHome(){
 let LOCAL=new Set();
 /* promos sans image disponible (ex. P1) : en dernier recours, image de la même carte dans son chapitre */
 let TWIN=null;const twinKey=c=>nrm(c.name||'')+'|'+nrm(c.ver||'');
-function twinOf(c){if(!c||/^\d+$/.test(c.set||''))return null;if(!TWIN){TWIN={};for(const x of CARDS)if(x&&x.name&&/^\d+$/.test(x.set||'')&&(x.img||x.th||x.lc||x.thEn)){const k=twinKey(x);if(!TWIN[k])TWIN[k]=x}}return TWIN[twinKey(c)]||null}
+function twinOf(c){if(!c||/^\d+$/.test(c.set||''))return null;if(!TWIN){TWIN={};for(const x of CARDS)if(x&&x.name&&/^\d+$/.test(x.set||'')&&(x.img||x.th||x.lc||x.thEn)){const k=twinKey(x);if(!TWIN[k])TWIN[k]=x;if(x.en){const e='en|'+nrm(x.en);if(!TWIN[e])TWIN[e]=x}}}return TWIN[twinKey(c)]||TWIN['en|'+nrm((c.name||'')+(c.ver?' - '+c.ver:''))]||(c.en?TWIN['en|'+nrm(c.en)]:null)||null}
 const srcs=(c,big)=>{const tw=twinOf(c),own=(LOCAL.has(c.id)?['img/'+c.id+'.webp']:[]).concat(big?[c.img,c.th,c.lc,c.thEn]:[c.th,c.img,c.thEn,c.lc]),alt=tw?(LOCAL.has(tw.id)?['img/'+tw.id+'.webp']:[]).concat(big?[tw.img,tw.th,tw.lc,tw.thEn]:[tw.th,tw.img,tw.thEn,tw.lc]):[];
   const bad=window.__BADIMG,l=[...new Set(own.concat(alt).filter(u=>/^(https:\/\/|img\/[\w-]+\.webp$)/.test(u||'')))],ok=bad?l.filter(u=>!bad.has(u)):l;return ok.length?ok:l};
 function pic(c,cls,big){const u=srcs(c,big);return u.length?`<img class="${cls||''}" loading="lazy" decoding="async" alt="" src="${esc(u[0])}" data-alt="${esc(u.slice(1).join(' '))}">`:''}
@@ -2016,6 +2028,7 @@ function setMain(m,html){
   try{const w=document.createElement('main');w.appendChild(nb);morph(m,w,1);w.textContent=''}catch(e){logErr('Mise à jour ciblée : '+(e&&e.message||e));m.innerHTML=html}
 }
 function render(){
+  try{if(ST.coll&&!render.fx){render.fx=1;fixCsvIds();render.fx=0}}catch(e){render.fx=0}
   if(sheetId&&BGLOCK!=null&&$('#sheet').classList.contains('on')){BGDIRTY=true;openCard(sheetId);return}
   BGDIRTY=false;top();
   const m=$('#main'),y=window.scrollY,ae=document.activeElement,aid=ae&&ae.dataset&&ae.dataset.k?ae.dataset.f+':'+ae.dataset.k:null,sel=ae&&ae.selectionStart;
