@@ -688,6 +688,8 @@ html,body,*{scrollbar-width:none}::-webkit-scrollbar{display:none;width:0;height
 @keyframes sl{from{transform:translateX(18px)}to{transform:none}}@keyframes sr{from{transform:translateX(-18px)}to{transform:none}}
 .big.bkeep{position:absolute!important;inset:0!important;margin:0!important;width:auto!important;padding:0!important;border:0!important;box-shadow:none!important;background:none!important;z-index:6;pointer-events:none;transition:opacity .12s ease}.big.bkeep.out{opacity:0}.big.bkeep .face{display:none}
 #sheet .big img{backface-visibility:hidden;transform:translateZ(0)}
+.sheet{will-change:transform;backface-visibility:hidden}.ov{will-change:opacity}
+body:has(.sheet.on) #sky .tw{animation-play-state:paused}
 .vlab{display:inline-flex;align-items:center;gap:4px;font:600 12px/1 'GLSans',Poppins,sans-serif;color:var(--mut);padding:3px 8px;border-radius:99px;border:1px solid var(--line)}.vlab .fic{width:12px;height:12px}.vlab.f{color:#c9a6f2}.vlab.has{color:var(--ink);border-color:var(--gold)}.vlab b{color:var(--gold)}
 .refg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .refa{position:relative;overflow:hidden;height:150px;border-radius:14px;border:1px solid var(--gold);background:#151a2e;padding:0;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -1754,7 +1756,11 @@ function cardNo(c){if(!/^\d+$/.test(c.set||''))return c.num+'/'+(c.set||'').repl
   if(SETTOT[c.set]==null)SETTOT[c.set]=CARDS.filter(x=>x.set===c.set&&/^\d+$/.test(x.num||'')&&!/^(enchanted|epic|iconic|special)$/.test(x.rar)).reduce((m,x)=>Math.max(m,+x.num),0)||'?';
   return c.num+'/'+SETTOT[c.set]}
 function fitTitle(){const h=document.querySelector('#sheet .cht h2');if(!h)return;let fs=22;h.style.fontSize=fs+'px';while(h.scrollWidth>h.clientWidth+1&&fs>11){fs-=0.5;h.style.fontSize=fs+'px'}}
-const LOADED=new Set(),PRE={};
+const LOADED=window.__LOADED||(window.__LOADED=new Set()),PRE={};
+/* images déjà en cache : affichées dès la première image (pas de case vide ni de dos de carte qui clignote) */
+function warmImgs(root){if(!root)return;root.querySelectorAll('img').forEach(im=>{const u=im.getAttribute('src');if(!u||!LOADED.has(u))return;im.loading='eager';im.decoding='sync';const pa=im.parentElement;if(pa){if(pa.classList.contains('tile'))pa.classList.add('ld');pa.classList.add('ok')}if(im.classList.contains('bhi'))im.classList.add('on')})}
+/* les bordures irisées gardent leur position quand la page est redessinée (sinon elles sautent au début) */
+function syncAnim(root){if(!root)return;const t=performance.now();root.querySelectorAll('.qst.foil,.stp.foil,.cap b.fo').forEach(e=>e.style.animationDelay=-(t%5000)+'ms');root.querySelectorAll('.pf .prb i').forEach(e=>e.style.animationDelay=-(t%6000)+'ms')}
 function preloadNear(id){try{const k=NAV.indexOf(id);if(k<0)return;for(const d of [1,-1,2,-2]){const c=BY[NAV[(k+d+NAV.length)%NAV.length]];if(!c)continue;for(const u of [srcs(c,1)[0],srcs(c)[0]])if(u&&!PRE[u]){const im=new Image();im.decoding='async';im.onload=()=>{LOADED.add(u);if(im.decode)im.decode().catch(()=>{})};im.src=u;PRE[u]=im}}}catch(e){}}
 /* grande image de la fiche : chargée tout de suite (pas de lazy), HD déjà visible si elle est en cache */
 function bigPic(c,cls,big){const u=srcs(c,big);if(!u.length)return '';const on=cls==='bhi'&&LOADED.has(u[0]);return `<img class="${cls}${on?' on':''}" decoding="async" alt="" src="${esc(u[0])}" data-alt="${esc(u.slice(1).join(' '))}">`}
@@ -1793,7 +1799,7 @@ function openCard(id){
   <h3 style="font-size:14px;margin:14px 0 2px;font-family:'GLSans',Poppins,sans-serif">Évolution de la cote · ${h.length} relevé${h.length>1?'s':''}</h3>${spark(h.map(x=>x[1]))}
   <div class="links">${c.cm?`<a class="lfr" href="${esc(cmUrl+'&sellerCountry=12')}" target="_blank" rel="noopener">🇫🇷 Moins cher en français · vendeurs français</a>`:''}<a href="${esc(cmUrl)}" target="_blank" rel="noopener">Toutes les offres sur Cardmarket</a></div></div></div>
 `;
-  bigSwap(SH.querySelector('.big[data-cid]'),oldBig,same,open);if(same)SH.scrollTop=st0;
+  warmImgs(SH);syncAnim(SH);bigSwap(SH.querySelector('.big[data-cid]'),oldBig,same,open);if(same)SH.scrollTop=st0;
   $('#ov').classList.add('on');$('#sheet').classList.add('on');
   fitTitle();try{document.fonts.ready.then(fitTitle)}catch(e){}
 }
@@ -1872,7 +1878,7 @@ setInterval(()=>{if(view!=='lore')return;const L=loreSt();if(L.mode!=='tour')ret
 function render(){
   top();
   const m=$('#main'),y=window.scrollY,ae=document.activeElement,aid=ae&&ae.dataset&&ae.dataset.k?ae.dataset.f+':'+ae.dataset.k:null,sel=ae&&ae.selectionStart;
-  m.innerHTML=view==='lore'?vLore():view==='home'?vHome():view==='coll'?vColl():view==='search'?vSearch():view==='decks'?vDecks():view==='mkt'?vMkt():vCfg();
+  m.innerHTML=view==='lore'?vLore():view==='home'?vHome():view==='coll'?vColl():view==='search'?vSearch():view==='decks'?vDecks():view==='mkt'?vMkt():vCfg();warmImgs(m);syncAnim(m);
   document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===view?'page':'false'));
   if(aid){const el=m.querySelector(`[data-f="${aid.split(':')[0]}"][data-k="${aid.split(':')[1]}"]`);if(el){el.focus();try{if(sel!=null)el.setSelectionRange(sel,sel)}catch(e){}}}
   window.scrollTo(0,y);
@@ -2118,7 +2124,7 @@ const fmtVer=t=>t?new Date(t).toLocaleString('fr-FR',{day:'numeric',month:'long'
 if(!window.__otaHold)window.__otaStart();
 </script>
 <script>
-document.addEventListener('load',e=>{const t=e.target;if(!t||t.tagName!=='IMG')return;try{LOADED.add(t.getAttribute('src'))}catch(_){}if(t.classList.contains('bhi'))t.classList.add('on');if(t.parentElement&&t.parentElement.classList.contains('tile'))t.parentElement.classList.add('ld')},true);
+document.addEventListener('load',e=>{const t=e.target;if(!t||t.tagName!=='IMG')return;try{(window.__LOADED||(window.__LOADED=new Set())).add(t.getAttribute('src'))}catch(_){}if(t.classList.contains('bhi'))t.classList.add('on');if(t.parentElement&&t.parentElement.classList.contains('tile'))t.parentElement.classList.add('ld')},true);
 {let st0=0;addEventListener('scroll',()=>{const h=document.documentElement;if(!h.classList.contains('scr'))h.classList.add('scr');clearTimeout(st0);st0=setTimeout(()=>h.classList.remove('scr'),220)},{passive:true})}
 /* ciel étoilé (calque fixe dessiné une fois) + étoiles filantes (dessinées seulement quand il y en a) */
 (function(){
