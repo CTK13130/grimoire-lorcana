@@ -1106,11 +1106,13 @@ function importColl(text,replace){
 }
 
 /* ---------- filtres ---------- */
+let VARBS=null,VARBN=0;function VARB(){if(!VARBS||VARBN!==CARDS.length){VARBS=new Set();for(const c of CARDS){const m=/^(\w+)-(\d+)[a-z]$/.exec(c.id);if(m)VARBS.add(m[1]+'-'+m[2])}VARBN=CARDS.length}return VARBS}
 function filtered(ctx){
   const f=F[ctx],q=f.q.trim().toLowerCase();
   const ljOn=CARDS.some(c=>c.lj);
   let l=CARDS.filter(c=>{
     if(ljOn&&!c.lj&&!/^\d+$/.test(c.set)&&!owned(c.id))return false;
+    if(VARB().has(c.id)&&!owned(c.id))return false;
     if(f.own==='1'&&!owned(c.id))return false;
     if(f.own==='0'&&owned(c.id))return false;
     if(f.ink&&!inkOf(c).includes(f.ink))return false;
@@ -1343,7 +1345,10 @@ let LOCAL=new Set();
 /* promos sans image disponible (ex. P1) : en dernier recours, image de la même carte dans son chapitre */
 let TWIN=null;const twinKey=c=>nrm(c.name||'')+'|'+nrm(c.ver||'');
 function twinOf(c){if(!c||/^\d+$/.test(c.set||''))return null;if(!TWIN){TWIN={};for(const x of CARDS)if(x&&x.name&&/^\d+$/.test(x.set||'')&&(x.img||x.th||x.lc||x.thEn)){const k=twinKey(x);if(!TWIN[k])TWIN[k]=x;if(x.en){const e='en|'+nrm(x.en);if(!TWIN[e])TWIN[e]=x}}}return TWIN[twinKey(c)]||TWIN['en|'+nrm((c.name||'')+(c.ver?' - '+c.ver:''))]||(c.en?TWIN['en|'+nrm(c.en)]:null)||null}
-const srcs=(c,big)=>{const tw=twinOf(c),own=(LOCAL.has(c.id)?['img/'+c.id+'.webp']:[]).concat(big?[c.img,c.th,c.lc,c.thEn]:[c.th,c.img,c.thEn,c.lc]),alt=tw?(LOCAL.has(tw.id)?['img/'+tw.id+'.webp']:[]).concat(big?[tw.img,tw.th,tw.lc,tw.thEn]:[tw.th,tw.img,tw.thEn,tw.lc]):[];
+const srcsOf=(c,big)=>(LOCAL.has(c.id)?['img/'+c.id+'.webp']:[]).concat(big?[c.img,c.th,c.lc,c.thEn]:[c.th,c.img,c.thEn,c.lc]);
+/* variantes à lettre (ex. Chiots dalmatiens 3-4a…4e) : image « 4a » si elle existe, sinon celle de la carte n° 4 */
+const varOf=c=>{const m=/^(\w+)-(\d+)([a-z])$/.exec(c&&c.id||'');return m?{base:BY[m[1]+'-'+m[2]],l:m[3]}:null};
+const srcs=(c,big)=>{const tw=twinOf(c),vr=varOf(c),own0=srcsOf(c,big),own=vr?own0.filter(u=>/\/\d+\.webp$/.test(u||'')&&/^https:/.test(u)).map(u=>u.replace(/\/(\d+)\.webp$/,'/$1'+vr.l+'.webp')).concat(own0,vr.base?srcsOf(vr.base,big):[]):own0,alt=tw?(LOCAL.has(tw.id)?['img/'+tw.id+'.webp']:[]).concat(big?[tw.img,tw.th,tw.lc,tw.thEn]:[tw.th,tw.img,tw.thEn,tw.lc]):[];
   const bad=window.__BADIMG,l=[...new Set(own.concat(alt).filter(u=>/^(https:\/\/|img\/[\w-]+\.webp$)/.test(u||'')))],ok=bad?l.filter(u=>!bad.has(u)):l;return ok.length?ok:l};
 function pic(c,cls,big){const u=srcs(c,big);return u.length?`<img class="${cls||''}" loading="lazy" decoding="async" alt="" src="${esc(u[0])}" data-alt="${esc(u.slice(1).join(' '))}">`:''}
 function face(c){const col=(INKS[inkOf(c)[0]]||[0,'#6b6577'])[1],col2=(INKS[inkOf(c)[1]]||[0,col])[1];const ch=c.type&&/Personnage/.test(c.type);
