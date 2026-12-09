@@ -10,7 +10,11 @@
   python3 -m meta.engine.cli unlink LINK_ID --by NOM --reason TEXTE
   python3 -m meta.engine.cli disputes [--all]           # contestations ouvertes (ou toutes)
   python3 -m meta.engine.cli resolve DISPUTE_ID keep|incoming|value --by NOM [--value JSON] [--note TEXTE]
-  python3 -m meta.engine.cli population                  # effectifs comptables et motifs d'exclusion
+  python3 -m meta.engine.cli population --dataset real    # effectifs comptables et motifs d'exclusion
+  python3 -m meta.engine.cli periods                     # périodes de méta et tournois par période
+  python3 -m meta.engine.cli upgrade-import ANCIEN.json --out NOUVEAU.json --dataset real|test|simulation \
+        --best-of 1|3 [--best-of-top 1|3] --draws distinguished|undistinguished   # format 1 -> format 2
+  python3 -m meta.engine.cli init-db DOSSIER --dataset test|simulation   # dossier de données hors meta/db
   python3 -m meta.engine.cli divergences --cards www/data/cards.json
   python3 -m meta.engine.cli check --cards www/data/cards.json
 
@@ -18,6 +22,8 @@ Options communes : --db meta/db (dossier des données brutes)
 """
 import argparse
 import json
+import os
+import shutil
 import sys
 
 from . import identities
@@ -28,6 +34,10 @@ from .cards import divergences
 from .disputes import DisputeError
 from .disputes import resolve as resolve_dispute
 from .integrity import check  # noqa: F401 (réexporté)
+from .integrity import warnings as integrity_warnings
+from . import periods as P
+from .dataset import DatasetError, inside_real_db, write_marker
+from .upgrade import UpgradeError, upgrade_file
 from .population import population, summary
 from .merge import MergeError, UnmergeRefused, unmerge
 from .pseudo import PseudoKeyMissing, get_key, pseudonym
@@ -77,12 +87,41 @@ def main(argv=None):
     pr.add_argument("--by", required=True)
     pr.add_argument("--value")
     pr.add_argument("--note")
-    sub.add_parser("population")
+    ppo = sub.add_parser("population")
+    ppo.add_argument("--dataset", required=True, choices=["real", "test", "simulation"])
+    sub.add_parser("periods")
+    pug = sub.add_parser("upgrade-import")
+    pug.add_argument("file")
+    pug.add_argument("--out", required=True)
+    pug.add_argument("--dataset", required=True, choices=["real", "test", "simulation"])
+    pug.add_argument("--best-of", required=True, type=int, choices=[1, 3])
+    pug.add_argument("--best-of-top", type=int, choices=[1, 3])
+    pug.add_argument("--draws", required=True, choices=["distinguished", "undistinguished"])
+    pin = sub.add_parser("init-db")
+    pin.add_argument("path")
+    pin.add_argument("--dataset", required=True, choices=["test", "simulation"])
     pv = sub.add_parser("divergences")
     pv.add_argument("--cards", required=True)
     pc = sub.add_parser("check")
     pc.add_argument("--cards", required=True)
     a = ap.parse_args(argv)
+    try:
+        if a.cmd == "upgrade-import":   # n'ouvre aucun dossier de données
+            upgrade_file(a.file, a.out, dataset=a.dataset, best_of=a.best_of, best_of_top=a.best_of_top, draws=a.draws)
+            print(f"converti : {a.out}")
+            return 0
+        if a.cmd == "init-db":
+            if inside_real_db(a.path):
+                raise DatasetError("init-db refusé dans meta/db")
+            if os.path.exists(a.path) and os.listdir(a.path):
+                raise DatasetError(f"{a.path} n'est pas vide")
+            write_marker(a.path, a.dataset)
+            shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "db", "sources.jsonl"), a.path)
+            print(f"dossier « {a.dataset} » créé : {a.path} (registre des sources copié)")
+            return 0
+    except (DatasetError, UpgradeError, OSError, ValueError) as e:
+        print("ERREUR :", e, file=sys.stderr)
+        return 2
     store = Store(a.db)
     try:
         if a.cmd == "import":
@@ -131,7 +170,18 @@ def main(argv=None):
                              ensure_ascii=False, indent=2))
             store.save()
         elif a.cmd == "population":
-            print(json.dumps(summary(population(store)), ensure_ascii=False, indent=2))
+            print(json.dumps(summary(population(store, dataset=a.dataset)), ensure_ascii=False, indent=2))
+        elif a.cmd == "periods":
+            tbl = P.table(store)
+            asg = P.assignments(store)
+            counts = {}
+            for pid, why in asg.values():
+                k = pid or f"(aucune : {why})"
+                counts[k] = counts.get(k, 0) + 1
+            print(json.dumps({"periods": {f: [{k: p[k] for k in ("id", "start", "kind", "label", "source_url")}
+                                              for p in v["periods"]] for f, v in tbl.items()},
+                              "verified_until": {f: v["verified_until"] for f, v in tbl.items()},
+                              "tournaments_by_period": counts}, ensure_ascii=False, indent=2))
         elif a.cmd == "divergences":
             dv = divergences(store, CardIndex.load(a.cards))
             print(json.dumps(dv, ensure_ascii=False, indent=2))
@@ -139,6 +189,8 @@ def main(argv=None):
         elif a.cmd == "check":
             errs = check(store, CardIndex.load(a.cards))
             print("\n".join(errs) or "OK")
+            for w in integrity_warnings(store):
+                print("AVERTISSEMENT :", w)
             return 1 if errs else 0
     except (ImportError_, SourceRefused, PseudoKeyMissing, ReviewError, MergeError, UnmergeRefused,
             IdentityError, DisputeError, ValueError) as e:

@@ -1,12 +1,20 @@
 """Contrôle d'intégrité de meta/db/ (références, statuts, doublons, sources, identités).
 
 check(store, index=None) -> liste d'erreurs (vide si tout est cohérent).
+warnings(store) -> avertissements qui ne bloquent pas (rondes manquantes, S10).
+
+Étape 0 : jeu de données du dossier et de chaque enregistrement, table des périodes, nombre de
+manches (BO1 / BO3), types de nuls, rondes (une participation au plus une fois par ronde et par
+phase ; ronde suisse au-delà du nombre de rondes annoncé).
 Avec un index de cartes, vérifie aussi que chaque carte des decklists existe dans la base et
 qu'aucune n'a changé de sens depuis son import (C7 : divergence = erreur, jamais corrigée en
 silence). Les listes antérieures à la conservation du ckey restent lisibles (pas d'erreur).
 """
 from . import identities
+from . import matches as M
 from .cards import divergences
+from .dataset import check_store
+from .periods import validate_table
 from .identities import PID
 from .sources import validate_source
 
@@ -14,6 +22,9 @@ from .sources import validate_source
 def check(store, index=None):
     errs = []
     T = store.t
+    errs += check_store(store)          # étape 0 : jeu de données
+    errs += validate_table(store)       # étape 0 : périodes
+    errs += _check_step0(store)
     for s in store.all("sources"):
         errs += validate_source(s)
     for t in store.all("tournaments"):
@@ -118,3 +129,75 @@ def check(store, index=None):
         if not PID.match(lk["a"]) or not PID.match(lk["b"]):
             errs.append(f"{lk['id']} : pseudonyme mal formé")
     return errs
+
+
+def _best_of(t, phase):
+    st = (t or {}).get("structure") or {}
+    return st.get("best_of_top", st.get("best_of")) if phase == "top" else st.get("best_of")
+
+
+def _check_step0(store):
+    """Nombre de manches, types de nuls et rondes (enregistrements au format 2, porteurs de dataset)."""
+    errs = []
+    T = store.t
+    for t in store.all("tournaments"):
+        if t.get("dataset") is None:
+            continue    # signalé par check_store (antérieur au format 2)
+        st = t.get("structure") or {}
+        if st.get("best_of") not in M.BEST_OF or isinstance(st.get("best_of"), bool):
+            errs.append(f"{t['id']} : nombre de manches (best_of) absent ou invalide")
+        if "best_of_top" in st and st["best_of_top"] not in M.BEST_OF:
+            errs.append(f"{t['id']} : best_of_top invalide")
+    per_round = {}
+    for m in store.all("matches"):
+        if m.get("dataset") is None:
+            continue
+        t = T["tournaments"].get(m["tournament_id"])
+        out, win = m.get("outcome"), m.get("winner")
+        if out not in M.OUTCOMES:
+            errs.append(f"{m['id']} : issue inconnue {out!r}")
+        if win == "draw" and out not in M.DRAW_OUTCOMES:
+            errs.append(f"{m['id']} : nul avec une issue incohérente ({out})")
+        if out in ("intentional_draw", "draw_unspecified") and win != "draw":
+            errs.append(f"{m['id']} : issue {out} sans nul")
+        if win == "draw" and out in ("played", "intentional_draw") and \
+                not any(p.get("draws_distinguished") is True for p in m.get("sources", [])):
+            errs.append(f"{m['id']} : nul précisé ({out}) sans source qui distingue les nuls")
+        if m.get("games") is not None:
+            g = m["games"]
+            try:
+                M.validate_games([g["a"], g["b"], g.get("draws", 0)], win, out, best_of=_best_of(t, m.get("phase")))
+            except (M.MatchError, KeyError, TypeError) as e:
+                errs.append(f"{m['id']} : {e}")
+        if m.get("status", "active") != "active":
+            continue
+        rnd = m.get("round")
+        rounds = ((t or {}).get("structure") or {}).get("rounds")
+        if m.get("phase") == "swiss" and isinstance(rounds, int) and isinstance(rnd, int) and rnd > rounds:
+            errs.append(f"{m['id']} : ronde {rnd} au-delà des {rounds} rondes annoncées")
+        k = (m["tournament_id"], m.get("phase"), rnd)
+        for side in ("entry_a", "entry_b"):
+            eid = m.get(side)
+            if eid is None:
+                continue
+            seen = per_round.setdefault(k, {})
+            if eid in seen:
+                errs.append(f"{m['id']} : participation {eid} déjà présente dans la ronde {rnd} "
+                            f"({m.get('phase')}) avec {seen[eid]}")
+            else:
+                seen[eid] = m["id"]
+    return errs
+
+
+def warnings(store):
+    """Avertissements sans échec : rondes manquantes dans un tournoi, par phase (S10)."""
+    out = []
+    rounds = {}
+    for m in store.all("matches"):
+        if m.get("status", "active") == "active" and isinstance(m.get("round"), int):
+            rounds.setdefault((m["tournament_id"], m.get("phase")), set()).add(m["round"])
+    for (tid, phase), rs in sorted(rounds.items()):
+        missing = sorted(set(range(1, max(rs) + 1)) - rs)
+        if missing:
+            out.append(f"{tid} ({phase}) : rondes manquantes {missing}")
+    return out

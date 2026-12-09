@@ -58,7 +58,8 @@ class ImportTests(TmpMixin, unittest.TestCase):
         self.assertEqual((u["line"], u["reason"], u["entry_id"]), ("2 Carte Qui N'Existe Pas", "carte inconnue", chloe["id"]))
         t = self.store.all("tournaments")[0]
         self.assertEqual(t["sources"][0], {"source_id": "ctk-manual", "source_ref": None,
-                                            "collected_at": "2026-12-08", "import_run": rep["run_id"]})
+                                            "collected_at": "2026-12-08", "import_run": rep["run_id"],
+                                            "draws_distinguished": True})
         self.assertEqual(alice["record"], {"w": 4, "l": 0, "d": 0})
 
     def test_aucun_nom_de_joueur_stocke(self):

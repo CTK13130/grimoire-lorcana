@@ -1,7 +1,10 @@
-"""Import normalisé d'un tournoi (format d'entrée « lme-import/1 », décrit dans README.md).
+"""Import normalisé d'un tournoi (format d'entrée « lme-import/2 », décrit dans README.md).
+
+Le format 1 (« lme-import/1 ») est refusé : il se convertit explicitement avec
+`cli upgrade-import` (upgrade.py), sans rien deviner.
 
 Étapes :
- 1. validation du fichier ;
+ 1. validation du fichier, puis du jeu de données (le fichier doit déclarer le jeu du dossier) ;
  2. contrôle des conditions d'utilisation de la source (refus si non « allowed ») ;
  3. rapprochement avec les tournois existants (certain / probable / incertain / ambigu) ;
  4. participations : pseudonymisation, lecture des decklists, cartes non reconnues signalées ;
@@ -22,17 +25,20 @@ import re
 
 from . import matches as M
 from .cards import DeckError
+from .dataset import DatasetError, require_importable
 from .decks import check_cards
 from .decks import validate as validate_deck
 from .disputes import open_disputes
 from . import identities
+from .integrity import check as integrity_check
 from .dedup import best_match, deck_fingerprint, functional_fingerprint, norm_title
 from .merge import merge_tournaments
 from .pseudo import SCHEME, get_key, pseudonym
 from .records import active, canonical_pair, find_match, merge_match_into  # noqa: F401 (réexportés)
 from .sources import require_allowed
 
-SCHEMA = "lme-import/1"
+SCHEMA = "lme-import/2"
+LEGACY_SCHEMA = "lme-import/1"
 FORMATS = {"core", "infinity", "other"}
 
 
@@ -77,12 +83,30 @@ def _qty(v, where):
 
 def validate(doc):
     errs = []
+    if doc.get("schema") == LEGACY_SCHEMA:
+        return [f"format {LEGACY_SCHEMA} refusé : le convertir d'abord avec « python3 -m meta.engine.cli "
+                "upgrade-import FICHIER --out NOUVEAU --dataset … --best-of … --draws … »"]
     if doc.get("schema") != SCHEMA:
         errs.append(f"schema doit valoir {SCHEMA}")
     for k in ("source_id", "collected_at", "tournament"):
         if not doc.get(k):
             errs.append(f"champ {k} manquant")
+    if "dataset" not in doc:
+        errs.append("champ dataset manquant (real, test ou simulation)")
+    if not isinstance(doc.get("draws_distinguished"), bool):
+        errs.append("champ draws_distinguished manquant ou invalide (true ou false : la source "
+                    "distingue-t-elle nul joué et nul volontaire ?)")
     t = doc.get("tournament") or {}
+    st = t.get("structure")
+    if not isinstance(st, dict):
+        errs.append("tournament.structure manquant (best_of obligatoire)")
+    else:
+        if st.get("best_of") not in M.BEST_OF or isinstance(st.get("best_of"), bool):
+            errs.append(f"tournament.structure.best_of invalide ou manquant : {st.get('best_of')!r} (1 ou 3)")
+        if "best_of_top" in st and (st["best_of_top"] not in M.BEST_OF or isinstance(st["best_of_top"], bool)):
+            errs.append(f"tournament.structure.best_of_top invalide : {st['best_of_top']!r} (1 ou 3)")
+        if st.get("rounds") is not None and not positive_int(st["rounds"]):
+            errs.append(f"tournament.structure.rounds invalide : {st['rounds']!r}")
     for k in ("name", "date", "format"):
         if not t.get(k):
             errs.append(f"tournament.{k} manquant")
@@ -101,6 +125,10 @@ def run_import(store, index, doc, *, file_name=None, anonymous=False, now=None):
     errs = validate(doc)
     if errs:
         raise ImportError_("; ".join(errs))
+    try:
+        require_importable(store, doc["dataset"])
+    except DatasetError as e:
+        raise ImportError_(str(e))
     src = require_allowed(store, doc["source_id"])
     if src["kind"] != "manual" and not doc.get("source_ref"):
         raise ImportError_("source_ref (adresse de la page d'origine) obligatoire pour cette source")
@@ -111,7 +139,14 @@ def run_import(store, index, doc, *, file_name=None, anonymous=False, now=None):
         return {"run_id": run_id, "status": "already_imported", "warnings": [], "counts": {}}
     key = None if anonymous else get_key()
     with store.transaction():
-        return _run(store, index, doc, src, run_id, input_sha256, key, now or datetime.date.today().isoformat())
+        # Étape 0 (P1) : un import qui introduirait une erreur d'intégrité nouvelle est refusé ;
+        # la transaction restaure alors l'état exact d'avant l'import.
+        before = set(integrity_check(store))
+        rep = _run(store, index, doc, src, run_id, input_sha256, key, now or datetime.date.today().isoformat())
+        new = sorted(set(integrity_check(store)) - before)
+        if new:
+            raise ImportError_("import refusé, il introduirait des erreurs d'intégrité : " + " ; ".join(new))
+        return rep
 
 
 def _run(store, index, doc, src, run_id, input_sha256, key, now):
@@ -121,7 +156,10 @@ def _run(store, index, doc, src, run_id, input_sha256, key, now):
     warnings = []
     if collected < tdate:
         warnings.append("date de collecte antérieure à la date du tournoi")
-    prov = {"source_id": src["id"], "source_ref": doc.get("source_ref"), "collected_at": collected, "import_run": run_id}
+    prov = {"source_id": src["id"], "source_ref": doc.get("source_ref"), "collected_at": collected, "import_run": run_id,
+            "draws_distinguished": doc["draws_distinguished"]}
+    dataset = doc["dataset"]
+    draws_distinguished = doc["draws_distinguished"]
     counts = {k: 0 for k in ("tournaments_new", "tournaments_merged", "entries_new", "entries_merged",
                              "decklists_new", "matches_new", "matches_duplicate", "unresolved",
                              "possible_duplicates", "decks_received", "decks_conform")}
@@ -132,8 +170,8 @@ def _run(store, index, doc, src, run_id, input_sha256, key, now):
     new_t = {
         "name": tdoc["name"].strip(), "name_norm": norm_title(tdoc["name"]), "date": tdate,
         "format": tdoc["format"], "country": tdoc.get("country"), "organizer": tdoc.get("organizer"),
-        "players": tdoc.get("players"), "structure": tdoc.get("structure") or {},
-        "external_ids": ext, "period_id": None,
+        "players": tdoc.get("players"), "structure": tdoc["structure"],
+        "external_ids": ext, "dataset": dataset,
     }
     found = best_match(new_t, store.all("tournaments"))
     review = None
@@ -233,7 +271,7 @@ def _run(store, index, doc, src, run_id, input_sha256, key, now):
             warnings.append(f"entrée {i} : même joueur déjà présent dans le fichier")
             counts["entries_merged"] += 1
         if e is None:
-            e = {"id": "e_" + _h(run_id, i), "tournament_id": t["id"], "player_id": pid, "rank": rank,
+            e = {"id": "e_" + _h(run_id, i), "tournament_id": t["id"], "dataset": dataset, "player_id": pid, "rank": rank,
                  "record": rec, "decklist_id": deck_id, **deck_fields,
                  "archetype_id": None, "status": "active", "merged_into": None, "history": [], "sources": [prov]}
             store.put("entries", e)
@@ -275,8 +313,11 @@ def _run(store, index, doc, src, run_id, input_sha256, key, now):
         phase = md.get("phase") or "swiss"
         if phase not in M.PHASES:
             raise ImportError_(f"match {i} : phase invalide « {phase} » ({', '.join(sorted(M.PHASES))})")
-        outcome, winner = M.normalize(md.get("result"), md.get("reason"), has_b=bool(b))
-        games = M.validate_games(md.get("games"), winner, outcome)
+        outcome, winner = M.normalize(md.get("result"), md.get("reason"), has_b=bool(b),
+                                      draws_distinguished=draws_distinguished)
+        st = tdoc["structure"]
+        best_of = st.get("best_of_top", st["best_of"]) if phase == "top" else st["best_of"]
+        games = M.validate_games(md.get("games"), winner, outcome, best_of=best_of)
         ea, eb, winner, games = canonical_pair(eid(a, i, "a"), eid(b, i, "b") if b else None, winner, games)
         rnd = md.get("round")
         dup = find_match(store, t["id"], phase, rnd, ea, eb)
@@ -284,7 +325,7 @@ def _run(store, index, doc, src, run_id, input_sha256, key, now):
             counts["matches_duplicate"] += 1
             merge_match_into(dup, outcome, winner, games, [prov], conflicts, f"import {run_id}")
             continue
-        store.put("matches", {"id": "m_" + _h(run_id, i), "tournament_id": t["id"], "round": rnd,
+        store.put("matches", {"id": "m_" + _h(run_id, i), "tournament_id": t["id"], "dataset": dataset, "round": rnd,
                               "phase": phase, "entry_a": ea, "entry_b": eb, "outcome": outcome,
                               "winner": winner, "games": games, "status": "active", "merged_into": None,
                               "history": [], "sources": [prov]})
@@ -310,7 +351,7 @@ def _run(store, index, doc, src, run_id, input_sha256, key, now):
 
     final_t = store.get("tournaments", t["id"])
     target_id = final_t["merged_into"] or t["id"]
-    store.put("import_runs", {"id": run_id, "input_sha256": input_sha256, "source_id": src["id"],
+    store.put("import_runs", {"id": run_id, "dataset": dataset, "input_sha256": input_sha256, "source_id": src["id"],
                               "card_base": index.base_info(),
                               "pseudo_scheme": None if key is None else SCHEME, "merge_id": merge["id"] if merge else None,
                               "at": now, "tournament_id": target_id, "imported_as": t["id"], "counts": counts,

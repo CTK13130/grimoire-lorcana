@@ -9,7 +9,7 @@ class NormalisationTests(unittest.TestCase):
     def test_tous_les_resultats(self):
         self.assertEqual(M.normalize("win"), ("played", "a"))
         self.assertEqual(M.normalize("loss"), ("played", "b"))
-        self.assertEqual(M.normalize("draw"), ("played", "draw"))
+        self.assertEqual(M.normalize("draw", "played"), ("played", "draw"))   # format 2 : type de nul obligatoire
         self.assertEqual(M.normalize("loss", "abandon"), ("concession", "b"))
         self.assertEqual(M.normalize("win", "abandon"), ("concession", "a"))
         self.assertEqual(M.normalize("loss", "forfeit"), ("forfeit", "b"))

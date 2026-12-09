@@ -1,22 +1,32 @@
 """Population analysable : point de connexion entre les données brutes et le futur moteur
-statistique (corrections C5, C6 et S5). Ce module ne calcule AUCUNE statistique : il dit
+statistique (corrections C5, C6 et S5 ; étape 0). Ce module ne calcule AUCUNE statistique : il dit
 seulement quels enregistrements peuvent être comptés, et pourquoi les autres sont écartés.
+
+Jeu de données (étape 0) : population(store, dataset=...) exige le jeu attendu. Si le dossier
+déclare un autre jeu (ou aucun), l'appel échoue au lieu de rendre des données : des données de
+test, de simulation ou de référence ne peuvent pas être lues comme des données réelles.
 
 Règles par défaut (DEFAULT_POLICY) :
   participation comptée si :
-    - elle est active (pas absorbée par une fusion) et son tournoi est actif (ni fusionné, ni en
-      attente de validation) ;
+    - elle est du jeu du dossier, active (pas absorbée par une fusion) et son tournoi est actif
+      (ni fusionné, ni en attente de validation) ;
+    - son tournoi a un format analysable (core ou infinity) et une période connue et vérifiée
+      (étape 0 : jamais rangé d'office dans la dernière période connue, voir periods.py) ;
     - elle n'est pas un doublon possible encore en attente de décision (S5) ;
     - elle n'est pas contestée (C5) — sinon exclue par défaut, ou gardée avec le drapeau
       « contested » si la politique le demande.
   liste utilisable pour les analyses de decks / performances par deck si la participation est
   comptée ET sa liste est conforme (C6). Une liste reçue mais non conforme n'est jamais
   utilisée comme deck valide.
-  match compté si : actif, tournoi actif, résultat joué (`played` : ni abandon, ni forfait,
-  ni exemption, ni inconnu), non contesté, et ses deux participations sont comptées.
+  match compté si : du jeu du dossier, actif, tournoi actif avec période, résultat joué (`played` :
+  ni abandon, ni forfait, ni exemption, ni inconnu, ni pénalité, ni nul volontaire ou non précisé),
+  non contesté, et ses deux participations sont comptées. Un nul joué est compté et marqué
+  « draw_played » (à publier à part, jamais dans un taux de victoire).
 
 Chaque exclusion est motivée ; summary() donne les effectifs par motif.
 """
+from . import periods as P
+from .dataset import require_dataset
 
 DEFAULT_POLICY = {
     "exclude_possible_duplicates": True,
@@ -32,8 +42,17 @@ REASONS = {
     "deck_incomplete": "liste incomplète (cartes inconnues)",
     "deck_not_conform": "liste non conforme",
     "not_played": "match non joué (abandon, forfait, exemption ou inconnu)",
+    "intentional_draw": "nul volontaire",
+    "draw_unspecified": "nul que la source ne précise pas (joué ou volontaire)",
+    "penalty": "match perdu sur pénalité signalée",
     "entry_excluded": "une des participations est écartée",
+    "dataset_mismatch": "enregistrement d'un autre jeu de données que le dossier",
+    "format_other": "tournoi de format « other » (ni Core ni Infinity)",
+    "no_period": "tournoi sans période de méta connue",
+    "period_unverified": "période non vérifiée (tournoi postérieur à la limite de vérification du format)",
 }
+FLAGS = {"draw_played": "nul joué : compté, publié à part, jamais dans un taux de victoire"}
+NOT_PLAYED = {"intentional_draw": "intentional_draw", "draw_unspecified": "draw_unspecified", "penalty": "penalty"}
 
 
 def _policy(p):
@@ -42,14 +61,28 @@ def _policy(p):
     return out
 
 
-def entry_status(store, e, policy=None):
+def _tournament_reasons(store, tid, tinfo):
+    t = store.get("tournaments", tid)
+    out = []
+    if not t or t.get("status") != "active":
+        out.append("tournament_not_active")
+    if t is not None:
+        if tinfo is None:
+            tinfo = {tid: P.period_of(t, P.table(store))}
+        _, why = tinfo.get(tid, (None, "no_period"))
+        if why:
+            out.append(why)
+    return out
+
+
+def entry_status(store, e, policy=None, tinfo=None):
     p = _policy(policy)
     reasons, flags = [], []
+    if e.get("dataset") != store.dataset:
+        reasons.append("dataset_mismatch")
     if e.get("status", "active") != "active":
         reasons.append("inactive")
-    t = store.get("tournaments", e["tournament_id"])
-    if not t or t.get("status") != "active":
-        reasons.append("tournament_not_active")
+    reasons += _tournament_reasons(store, e["tournament_id"], tinfo)
     rid = e.get("possible_duplicate_review")
     if rid:
         r = store.get("reviews", rid)
@@ -72,34 +105,42 @@ def entry_status(store, e, policy=None):
             "deck_usable": counted and not deck_reasons, "deck_reasons": deck_reasons}
 
 
-def match_status(store, m, policy=None, entry_cache=None):
+def match_status(store, m, policy=None, entry_cache=None, tinfo=None):
     p = _policy(policy)
     reasons, flags = [], []
+    if m.get("dataset") != store.dataset:
+        reasons.append("dataset_mismatch")
     if m.get("status", "active") != "active":
         reasons.append("inactive")
-    t = store.get("tournaments", m["tournament_id"])
-    if not t or t.get("status") != "active":
-        reasons.append("tournament_not_active")
+    reasons += _tournament_reasons(store, m["tournament_id"], tinfo)
     if m.get("outcome") != "played":
-        reasons.append("not_played")
+        reasons.append(NOT_PLAYED.get(m.get("outcome"), "not_played"))
+    elif m.get("winner") == "draw":
+        flags.append("draw_played")
     if m.get("disputes"):
         (reasons if p["exclude_contested"] else flags).append("contested")
     for k in ("entry_a", "entry_b"):
         eid = m.get(k)
         if eid is None:
             continue
-        es = (entry_cache or {}).get(eid) or entry_status(store, store.get("entries", eid), policy)
+        es = (entry_cache or {}).get(eid) or entry_status(store, store.get("entries", eid), policy, tinfo)
         if not es["counted"]:
             reasons.append("entry_excluded")
             break
     return {"id": m["id"], "counted": not reasons, "reasons": reasons, "flags": flags}
 
 
-def population(store, policy=None):
-    """Participations et matchs comptables, avec le motif de chaque exclusion."""
-    entries = {e["id"]: entry_status(store, e, policy) for e in store.all("entries")}
-    matches = {m["id"]: match_status(store, m, policy, entries) for m in store.all("matches")}
-    return {"policy": _policy(policy), "entries": entries, "matches": matches}
+def population(store, policy=None, *, dataset):
+    """Participations et matchs comptables, avec le motif de chaque exclusion.
+    `dataset` est obligatoire et doit être le jeu déclaré par le dossier (sinon DatasetError).
+    Une table des périodes invalide lève PeriodTableError : jamais utilisée à moitié."""
+    require_dataset(store, dataset)
+    tinfo = P.assignments(store)
+    entries = {e["id"]: entry_status(store, e, policy, tinfo) for e in store.all("entries")}
+    for e in store.all("entries"):
+        entries[e["id"]]["period_id"] = tinfo.get(e["tournament_id"], (None, None))[0]
+    matches = {m["id"]: match_status(store, m, policy, entries, tinfo) for m in store.all("matches")}
+    return {"dataset": dataset, "policy": _policy(policy), "entries": entries, "matches": matches}
 
 
 def summary(pop):
@@ -115,4 +156,5 @@ def summary(pop):
             "decks_usable": sum(s["deck_usable"] for s in E.values()),
             "decks_excluded_by_reason": count({k: v for k, v in E.items() if v["counted"]}, "deck_reasons"),
             "matches_total": len(Mt), "matches_counted": sum(s["counted"] for s in Mt.values()),
-            "matches_excluded_by_reason": count(Mt), "policy": pop["policy"]}
+            "matches_excluded_by_reason": count(Mt), "matches_flagged": count(Mt, "flags"),
+            "dataset": pop["dataset"], "policy": pop["policy"]}

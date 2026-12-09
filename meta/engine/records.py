@@ -39,7 +39,10 @@ def merge_match_into(dup, outcome, winner, games, sources, conflicts, origin):
     - même résultat, mêmes manches ou manches absentes : réunis (score absent complété) ;
     - même résultat, manches différentes : conflit match.games, score existant conservé ;
     - résultat existant inconnu : complété ; résultat entrant inconnu : ignoré ;
-    - résultats contradictoires : conflit match.result, résultat existant conservé.
+    - nul existant « non précisé » et nul entrant précisé (joué ou volontaire) : complété ;
+      nul entrant « non précisé » face à un nul précisé : ignoré (étape 0) ;
+    - résultats contradictoires (dont nul joué contre nul volontaire) : conflit match.result,
+      résultat existant conservé, jamais tranché automatiquement.
     Les sources sont toujours cumulées."""
     dup["sources"].extend(s for s in sources if s not in dup["sources"])
     if (dup["outcome"], dup["winner"]) == (outcome, winner):
@@ -56,6 +59,18 @@ def merge_match_into(dup, outcome, winner, games, sources, conflicts, origin):
         return None
     if outcome == "unknown":
         return None
+    if dup["winner"] == "draw" and winner == "draw" and "draw_unspecified" in (dup["outcome"], outcome):
+        # un nul « non précisé » est complété par le type de nul qu'une autre source précise
+        if dup["outcome"] == "draw_unspecified":
+            dup["outcome"] = outcome
+        if games is None or dup.get("games") == games:
+            return None
+        if dup.get("games") is None:
+            dup["games"] = games
+            return None
+        conflicts.append({"field": "match.games", "match": dup["id"], "origin": origin,
+                          "kept": dup["games"], "incoming": games})
+        return "conflict"
     conflicts.append({"field": "match.result", "match": dup["id"], "origin": origin,
                       "kept": {"outcome": dup["outcome"], "winner": dup["winner"], "games": dup.get("games")},
                       "incoming": {"outcome": outcome, "winner": winner, "games": games}})

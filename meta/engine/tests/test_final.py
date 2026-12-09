@@ -70,7 +70,8 @@ class QuantiteTests(Base):
 # ----------------------------------------------------------------- 2. rondes -----------
 class RondeTests(Base):
     def test_ronde_valide(self):
-        run_import(self.store, self.index, doc(matches=[{"round": 7, "a": "Alice Martin", "b": "Bob", "result": "win"}]))
+        run_import(self.store, self.index, doc(tournament={"structure": {"rounds": 8, "best_of": 3, "top_cut": 4}},
+                                               matches=[{"round": 7, "a": "Alice Martin", "b": "Bob", "result": "win"}]))
         self.assertEqual(self.store.all("matches")[0]["round"], 7)
 
     def test_ronde_refusee_sans_trace(self):
@@ -141,7 +142,9 @@ class ScoreImportTests(Base):
         self.assertEqual(sorted(c["kept"].values()), [0, 1, 2])
         self.assertEqual(sorted(c["incoming"].values()), [0, 0, 2])
         self.assertIn(c, self.store.get("import_runs", rep["run_id"])["conflicts"])
-        self.assertEqual(sorted(self.store.all("matches")[0]["games"].values()), [0, 1, 2])
+        active_m = [m for m in self.store.all("matches") if m["status"] == "active"]   # l'ordre des id ne compte pas
+        self.assertEqual(len(active_m), 1)
+        self.assertEqual(sorted(active_m[0]["games"].values()), [0, 1, 2])
 
     def test_scores_differents_a_la_fusion_journalises(self):
         run_import(self.store, self.index, doc(matches=[{"round": 1, "a": "Alice Martin", "b": "Bob", "result": "win", "games": [2, 1]}]))

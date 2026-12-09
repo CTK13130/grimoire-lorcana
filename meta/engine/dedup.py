@@ -142,12 +142,17 @@ def country_relation(a, b):
 
 def match_level(new, old):
     """Retourne (niveau, score, raisons). niveau : certain | probable | uncertain | None."""
+    if new.get("dataset") != old.get("dataset"):
+        return None, 0.0, ["jeux de données différents"]                  # étape 0
     for sid, eid in (new.get("external_ids") or {}).items():
         if eid and (old.get("external_ids") or {}).get(sid) == eid:
             return "certain", 1.0, [f"même identifiant {sid}:{eid}"]
     fa, fb = new.get("format"), old.get("format")
     if fa and fb and fa != fb:
         return None, 0.0, ["formats différents"]
+    ba, bb = (new.get("structure") or {}).get("best_of"), (old.get("structure") or {}).get("best_of")
+    if ba and bb and ba != bb:
+        return None, 0.0, ["nombres de manches différents (BO1 / BO3)"]  # étape 0
     try:
         d = _days(new["date"], old["date"])
     except (KeyError, ValueError, TypeError):

@@ -31,6 +31,8 @@ import json
 import os
 import tempfile
 
+from .dataset import read_marker
+
 TABLES = (
     "sources",          # registre des sources et de leurs conditions d'utilisation
     "tournaments",      # tournois (fusionnés entre sources)
@@ -43,6 +45,7 @@ TABLES = (
     "import_runs",      # journal des imports
     "identity_links",   # équivalences de pseudonymes validées à la main
     "disputes",         # données contestées (conflits entre sources), ouvertes / tranchées / annulées
+    "periods",          # périodes de méta (table modifiée à la main, sources officielles), étape 0
 )
 JOURNAL = "_commit.json"
 
@@ -55,6 +58,8 @@ class Store:
     def __init__(self, root):
         self.root = root
         self._recover()
+        # jeu de données déclaré par le marqueur _dataset.json (étape 0) ; None si absent ou invalide
+        self.dataset, self.dataset_problem = read_marker(root)
         self.t = {name: {} for name in TABLES}
         for name in TABLES:
             p = self.path(name)

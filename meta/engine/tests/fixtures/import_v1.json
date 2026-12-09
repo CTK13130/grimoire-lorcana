@@ -1,0 +1,16 @@
+{
+  "schema": "lme-import/1",
+  "source_id": "ctk-manual",
+  "source_ref": null,
+  "collected_at": "2026-12-08",
+  "tournament": {"name": "Tournoi des Lanternes", "date": "2026-12-06", "format": "core", "country": "FR",
+                 "organizer": "Boutique Test", "players": 16, "structure": {"rounds": 4, "best_of": 3, "top_cut": 4}},
+  "entries": [
+    {"player": "Alice Martin", "rank": 1, "record": "1-0-1"},
+    {"player": "Bob", "rank": 2, "record": "0-1-1"}
+  ],
+  "matches": [
+    {"round": 1, "a": "Alice Martin", "b": "Bob", "result": "win", "games": [2, 1]},
+    {"round": 2, "a": "Bob", "b": "Alice Martin", "result": "draw"}
+  ]
+}

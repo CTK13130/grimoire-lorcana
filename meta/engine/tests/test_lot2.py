@@ -114,7 +114,7 @@ class C6ValidationTests(TmpMixin, unittest.TestCase):
         self.assertEqual(st[2]["deck_reasons"], ["deck_not_conform"])
         self.assertEqual(st[4]["deck_reasons"], ["deck_incomplete"])
         self.assertEqual(st[5]["deck_reasons"], ["no_deck"])
-        s = summary(population(self.store))
+        s = summary(population(self.store, dataset="test"))
         self.assertEqual(s["decks_usable"], 1)
 
 
@@ -197,22 +197,22 @@ class C5ContestationTests(TmpMixin, unittest.TestCase):
         c = next(c for c in rep["conflicts"] if c["field"] == "match.result")
         m = self.store.get("matches", c["match"])
         self.assertTrue(m["disputes"])
-        self.assertFalse(population(self.store)["matches"][m["id"]]["counted"])       # exclu par défaut
-        flagged = population(self.store, {"exclude_contested": False})["matches"][m["id"]]
+        self.assertFalse(population(self.store, dataset="test")["matches"][m["id"]]["counted"])       # exclu par défaut
+        flagged = population(self.store, dataset="test", policy={"exclude_contested": False})["matches"][m["id"]]
         self.assertEqual((flagged["counted"], flagged["flags"]), (True, ["contested"]))  # ou signalé
         w_before = m["winner"]
         resolve(self.store, c["dispute_id"], "incoming", by="ctk")
         self.assertNotEqual(self.store.get("matches", m["id"])["winner"], w_before)
-        self.assertTrue(population(self.store)["matches"][m["id"]]["counted"])
+        self.assertTrue(population(self.store, dataset="test")["matches"][m["id"]]["counted"])
 
     def test_participation_contestee_exclue_ou_signalee(self):
         rep = self.conflict_setup()
         bob_id = next(c["entry"] for c in rep["conflicts"] if c["field"] == "entry.rank")
-        st = population(self.store)["entries"][bob_id]
+        st = population(self.store, dataset="test")["entries"][bob_id]
         self.assertEqual((st["counted"], st["reasons"]), (False, ["contested"]))
-        st = population(self.store, {"exclude_contested": False})["entries"][bob_id]
+        st = population(self.store, dataset="test", policy={"exclude_contested": False})["entries"][bob_id]
         self.assertEqual((st["counted"], st["flags"]), (True, ["contested"]))
-        others = [s for k, s in population(self.store)["entries"].items() if k != bob_id and "inactive" not in s["reasons"]]
+        others = [s for k, s in population(self.store, dataset="test")["entries"].items() if k != bob_id and "inactive" not in s["reasons"]]
         self.assertTrue(all(s["counted"] for s in others))
 
     def test_decision_meme_joueur_avec_ecart_conteste(self):
@@ -377,16 +377,16 @@ class S5DoublonsTests(TmpMixin, unittest.TestCase):
         run_import(self.store, self.index, doc(matches=[]))
         run_import(self.store, self.index, doc(collected_at="2026-12-10", matches=[],
                    entries=[{"player": "Dan", "rank": 4}, {"player": "Alice Martin", "rank": 1}]))
-        s = summary(population(self.store))
+        s = summary(population(self.store, dataset="test"))
         self.assertEqual(s["entries_counted"], 4)
 
     def test_participation_suspecte_pas_comptee_deux_fois(self):
         self.anon_twice()
-        s = summary(population(self.store))
+        s = summary(population(self.store, dataset="test"))
         self.assertEqual(len([e for e in self.store.all("entries") if e["status"] == "active"]), 6)  # conservées
         self.assertEqual(s["entries_counted"], 3)
         self.assertEqual(s["entries_excluded_by_reason"]["possible_duplicate"], 3)
-        flagged = summary(population(self.store, {"exclude_possible_duplicates": False}))
+        flagged = summary(population(self.store, dataset="test", policy={"exclude_possible_duplicates": False}))
         self.assertEqual(flagged["entries_counted"], 6)
 
     def test_validation_retablit_le_comptage(self):
@@ -394,7 +394,7 @@ class S5DoublonsTests(TmpMixin, unittest.TestCase):
         rs = pending(self.store, "entry")
         decide(self.store, rs[0]["id"], "same", by="ctk")
         decide(self.store, rs[1]["id"], "distinct", by="ctk")
-        s = summary(population(self.store))
+        s = summary(population(self.store, dataset="test"))
         # 3 d'origine + 1 jugée distincte ; 1 réunie (absorbée) ; 1 encore en attente
         self.assertEqual(s["entries_counted"], 4)
         self.assertEqual(s["entries_excluded_by_reason"], {"inactive": 1, "possible_duplicate": 1})
@@ -413,12 +413,12 @@ class S5DoublonsTests(TmpMixin, unittest.TestCase):
         self.assertEqual(rv["status"], "pending")                                     # le doute revient
         self.assertEqual([h["event"] for h in rv["history"]][-3:], ["decided", "unmerge", "reopened"])
         self.assertEqual(rv["history"][-1]["previous"]["decision"], "same")           # décision gardée
-        self.assertFalse(population(self.store)["entries"][r["entry_id"]]["counted"])  # de nouveau exclue
+        self.assertFalse(population(self.store, dataset="test")["entries"][r["entry_id"]]["counted"])  # de nouveau exclue
 
     def test_cli_population(self):
         self.anon_twice()
         self.store.save()
-        self.assertEqual(cli.main(["--db", self.store.root, "population"]), 0)
+        self.assertEqual(cli.main(["--db", self.store.root, "population", "--dataset", "test"]), 0)
 
 
 if __name__ == "__main__":

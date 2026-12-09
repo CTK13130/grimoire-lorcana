@@ -37,6 +37,7 @@ import hashlib
 from . import identities
 from .disputes import cancel as cancel_dispute
 from .disputes import open_disputes
+from .integrity import check as integrity_check
 from .records import active, canonical_pair, find_match, merge_match_into, rec_hash
 
 ENTRY_FIELDS = ("rank", "record")
@@ -156,8 +157,32 @@ def possible_duplicates(e, candidates, canonical):
 
 
 # ---------------------------------------------------------------- fusion de tournois ----
-def merge_tournaments(store, src_id, dst_id, *, level, score, reasons, by, now=None,
-                      import_run=None, review_id=None, to_confirm=False):
+def _no_new_integrity_errors(store, op, *args, **kw):
+    """Étape 0 (P1) : exécute op dans une transaction et refuse toute fusion qui introduit une
+    erreur d'intégrité nouvelle (comparaison avant / après). En cas de refus, tout est annulé."""
+    with store.transaction():
+        before = set(integrity_check(store))
+        rec = op(store, *args, **kw)
+        new = sorted(set(integrity_check(store)) - before)
+        if new:
+            raise MergeError("fusion refusée, elle introduirait des erreurs d'intégrité :\n- " + "\n- ".join(new))
+        return rec
+
+
+def merge_tournaments(store, src_id, dst_id, **kw):
+    """Fusionne le tournoi src_id dans dst_id (voir _merge_tournaments). Refusée, sans aucune
+    modification, si elle introduit une erreur d'intégrité."""
+    return _no_new_integrity_errors(store, _merge_tournaments, src_id, dst_id, **kw)
+
+
+def merge_entries(store, entry_id, twin_id, **kw):
+    """Réunit deux participations (voir _merge_entries). Refusée, sans aucune modification, si
+    elle introduit une erreur d'intégrité (par exemple un joueur deux fois dans la même ronde)."""
+    return _no_new_integrity_errors(store, _merge_entries, entry_id, twin_id, **kw)
+
+
+def _merge_tournaments(store, src_id, dst_id, *, level, score, reasons, by, now=None,
+                       import_run=None, review_id=None, to_confirm=False):
     now = now or datetime.date.today().isoformat()
     src, dst = store.get("tournaments", src_id), store.get("tournaments", dst_id)
     if not src or not dst or src_id == dst_id:
@@ -166,6 +191,11 @@ def merge_tournaments(store, src_id, dst_id, *, level, score, reasons, by, now=N
         raise MergeError(f"le tournoi cible {dst_id} n'est pas actif (fusionné ou en attente)")
     if src.get("status") not in ("active", "pending_review"):
         raise MergeError(f"le tournoi {src_id} n'est pas fusionnable (statut {src.get('status')})")
+    if src.get("dataset") != dst.get("dataset"):   # étape 0 : jamais de fusion entre jeux de données
+        raise MergeError(f"fusion refusée : jeux de données différents ({src.get('dataset')} / {dst.get('dataset')})")
+    bs, bd = (src.get("structure") or {}).get("best_of"), (dst.get("structure") or {}).get("best_of")
+    if bs and bd and bs != bd:
+        raise MergeError(f"fusion refusée : nombres de manches différents (BO{bs} / BO{bd}), à vérifier à la main")
     merge_id = "g_" + _h(src_id, dst_id, import_run or review_id or "", now)
     if store.get("merges", merge_id):
         merge_id = "g_" + _h(merge_id, len(store.t["merges"]))
@@ -255,7 +285,7 @@ def merge_tournaments(store, src_id, dst_id, *, level, score, reasons, by, now=N
 
 
 # ------------------------------------------------- fusion de deux participations ----
-def merge_entries(store, entry_id, twin_id, *, by, now=None, review_id=None, link_identities=True):
+def _merge_entries(store, entry_id, twin_id, *, by, now=None, review_id=None, link_identities=True):
     """Décision humaine : deux participations d'un même tournoi sont le même joueur."""
     now = now or datetime.date.today().isoformat()
     e, twin = store.get("entries", entry_id), store.get("entries", twin_id)

@@ -16,6 +16,7 @@ meta-stats.json       statistiques générées, entièrement reconstructibles (�
 | Étape | Contenu | État |
 |---|---|---|
 | 1 | Stockage, sources, cartes, pseudonymisation, import, doublons, matchs ; lots de corrections 1 (C1 à C4) et 2 (C5, C6, C7, S5) | **fait, à valider** |
+| 1 bis | Étape 0 du cahier des charges : jeux de données, périodes, BO1 / BO3, types de nuls, rondes, format `lme-import/2` | **fait, à valider** |
 | 2 | Calculs statistiques, fiabilité, traçabilité, génération de `meta-stats.json` | à faire |
 | 3 | Identification des archétypes (signatures, regroupement, corrections manuelles) | à faire |
 | 4 | Connecteurs vers les sources (après vérification de leurs conditions) | à faire |
@@ -56,11 +57,53 @@ meta-stats.json       statistiques générées, entièrement reconstructibles (�
 | `identity_links` | équivalences de pseudonymes validées à la main : `a`, `b`, `status` (active/revoked), `created_by`, `created_at`, `note`, `revoked_*`, `history[]` |
 | `import_runs` | journal des imports : `input_sha256` (empreinte du contenu, pas de nom de fichier), `card_base` {built, cards, file_sha256, identity_sha256, en_file_sha256}, `pseudo_scheme`, source, date, `imported_as` (tournoi créé), `tournament_id` (tournoi final), `merge_id`, compteurs (dont `decks_received`, `decks_conform`), conflits (avec `dispute_id`), avertissements |
 
-## Format d'import (`lme-import/1`)
+## Jeux de données (étape 0)
+
+Un dossier de données = un jeu de données, déclaré par le fichier `_dataset.json`
+(`{"dataset": "real"}` dans `meta/db`). Chaque tournoi, participation, match et journal d'import
+porte aussi le champ `dataset`.
+
+| Jeu | Où il vit | Protection |
+|---|---|---|
+| `real` | `meta/db` uniquement | marqueur `real` ; tout autre jeu refusé à l'import ; un dossier marqué `real` ailleurs (chemins résolus, liens symboliques suivis), ou un `meta/db` qui serait lui-même un lien symbolique, est refusé à l'import comme à la lecture ; `check` échoue aussi si `meta/db` porte un autre marqueur ou contient un enregistrement d'un autre jeu |
+| `test` | dossiers temporaires (`cli init-db DOSSIER --dataset test`) | marqueur `test` ; jamais dans `meta/db` |
+| `simulation` | en mémoire ou dossiers temporaires (étape 2) | même règle que `test` |
+| `reference` | jamais stocké : les 13 listes de `meta/decks.txt` seront lues au calcul (étape 4) | tout import `reference` est refusé ; un enregistrement `reference` est une erreur d'intégrité |
+
+Un dossier sans marqueur reste lisible mais refuse tout import. `population(store, dataset=…)`
+exige le jeu du dossier : demander `real` sur un dossier `test` échoue au lieu de rendre des données.
+Un enregistrement sans `dataset` (antérieur au format 2) est une erreur d'intégrité : il se réimporte,
+aucune migration automatique.
+
+## Périodes de méta (étape 0)
+
+Table `meta/db/periods.jsonl`, modifiée à la main comme `sources.jsonl`, **uniquement à partir de
+pages officielles vérifiées** ; livrée vide. Deux sortes de lignes :
+
+- **période** : `id`, `format` (core / infinity), `start`, `kind` (chapter_release / ban /
+  rotation / other), `label`, `source_url` (https), `source_checked_at`, `checked_by` ; `note`
+  facultatif ;
+- **limite de vérification**, au plus une par format : `id`, `format`, `kind: "coverage"`,
+  `verified_until` (dernière date jusqu'à laquelle les sorties et interdictions officielles ont été
+  vérifiées), `source_url`, `source_checked_at` (pas antérieure à `verified_until`), `checked_by`.
+
+La période d'un tournoi est **calculée à la lecture** : la période de son format dont le début est
+le plus récent sans dépasser la date du tournoi (le jour de sortie appartient à la nouvelle période,
+C9). Un tournoi postérieur à `verified_until` est exclu (`period_unverified`) ; sans limite pour son
+format, un tournoi tombant dans la dernière période connue est exclu de même : il n'est **jamais**
+rangé d'office dans la dernière période. Corriger la table ou la limite ne réécrit aucun
+enregistrement ; `period_id` n'est plus écrit à l'import. Autres exclusions : date antérieure à la
+première période ou table vide (`no_period`), format `other` (`format_other`). Une table invalide
+n'est jamais utilisée à moitié.
+`cli periods` liste les périodes et les tournois par période.
+
+## Format d'import (`lme-import/2`)
 
 ```json
 {
-  "schema": "lme-import/1",
+  "schema": "lme-import/2",
+  "dataset": "real",
+  "draws_distinguished": true,
   "source_id": "ctk-manual",
   "source_ref": "https://… (obligatoire sauf saisie manuelle)",
   "source_event_id": "identifiant du tournoi chez la source (facultatif)",
@@ -69,9 +112,23 @@ meta-stats.json       statistiques générées, entièrement reconstructibles (�
                  "organizer": "…", "players": 64, "structure": {"rounds": 6, "best_of": 3, "top_cut": 8}},
   "entries": [{"player": "Pseudo", "rank": 1, "record": "5-1-0",
                "deck": "4 Nom - Version\n4x Nom\nNom x4\n2 Nom - Version (12-79)"}],
-  "matches": [{"round": 1, "a": "Pseudo", "b": "Autre", "result": "win", "reason": "played", "games": [2, 1]}]
+  "matches": [{"round": 1, "a": "Pseudo", "b": "Autre", "result": "win", "reason": "played", "games": [2, 1]},
+              {"round": 2, "a": "Pseudo", "b": "Autre", "result": "draw", "reason": "intentional"}]
 }
 ```
+
+Obligatoires en plus du format 1 : `dataset` (real / test / simulation, celui du dossier),
+`draws_distinguished` (la source distingue-t-elle nul joué et nul volontaire ?) et
+`tournament.structure.best_of` (1 ou 3 ; `best_of_top` facultatif pour le Top Cut, par défaut égal).
+Les manches sont contrôlées selon le format : BO1, une manche au plus ; BO3, deux manches gagnées
+au plus par joueur. Deux tournois de `best_of` différents ne sont jamais rapprochés ni fusionnés.
+
+**Format 1 (`lme-import/1`)** : refusé à l'import. Conversion explicite, sans rien deviner :
+`cli upgrade-import ANCIEN.json --out NOUVEAU.json --dataset … --best-of 1|3 [--best-of-top 1|3]
+--draws distinguished|undistinguished`. L'original n'est jamais modifié ; la sortie ne peut être ni
+dans `meta/db` ni un fichier existant ; un `best_of` contraire au fichier est refusé ; un fichier qui
+contient des nuls n'est convertible qu'en `undistinguished` (le format 1 ne sait pas dire si un nul
+était volontaire).
 
 `deck` accepte aussi une liste `[{"name": "…", "card_id": "12-79", "qty": 4}]`.
 
@@ -239,14 +296,30 @@ peuvent être comptées et pourquoi les autres sont écartées (`summary()` : ef
 | Résultat | `outcome` | `winner` |
 |---|---|---|
 | victoire / défaite | `played` | `a` ou `b` |
-| égalité | `played` | `draw` |
+| nul joué (`reason: played`) | `played` | `draw` |
+| nul volontaire (`reason: intentional`) | `intentional_draw` | `draw` |
+| nul d'une source qui ne distingue pas les nuls | `draw_unspecified` | `draw` |
+| match perdu sur pénalité signalée (`reason: penalty`) | `penalty` | celui qui n'a pas été pénalisé |
 | abandon | `concession` | celui qui n'a pas abandonné |
 | forfait | `forfeit` | celui qui n'a pas déclaré forfait |
 | exemption (bye) | `bye` | `a`, sans adversaire |
 | inconnu | `unknown` | `null` |
 
 En entrée : `result` (win/loss/draw/unknown/bye, du point de vue de A), `reason`
-(played/abandon/forfeit, appliqué au perdant) et `phase` (`swiss` par défaut, ou `top`).
+(played/abandon/forfeit/penalty, appliqué au perdant ; pour un nul : played ou intentional,
+obligatoire si `draws_distinguished`, interdit sinon) et `phase` (`swiss` par défaut, ou `top`).
+Population : nul joué compté et marqué `draw_played` ; nul volontaire, nul non précisé et pénalité
+exclus avec leur motif. Deux sources sur le même match : un nul non précisé est complété par un nul
+précisé ; nul joué contre nul volontaire devient une contestation (la valeur existante reste).
+
+**Rondes (S10).** `check` refuse une participation présente deux fois dans la même ronde et la même
+phase, et une ronde suisse au-delà de `structure.rounds` ; des rondes manquantes ne sont qu'un
+avertissement.
+
+**Aucune opération ne crée d'erreur d'intégrité (étape 0).** `run_import()`, `merge_tournaments()`
+et `merge_entries()` (donc aussi `decide`) comparent le contrôle d'intégrité avant et après
+l'opération : si une erreur nouvelle apparaît, l'opération est refusée et la transaction rétablit
+l'état exact d'avant ; rien n'est enregistré sur disque.
 Identité d'un match : tournoi + phase + ronde + paire de participations ; un match de Top Cut
 n'est jamais confondu avec un match suisse de même numéro de ronde. Les deux joueurs sont rangés dans un ordre
 canonique ; un même match vu par les deux joueurs n'est stocké qu'une fois. Quand deux enregistrements décrivent le même match :
@@ -297,7 +370,10 @@ python3 -m meta.engine.cli link p_aaa p_bbb --by ctk --note "même joueur (véri
 python3 -m meta.engine.cli unlink i_xxx --by ctk --reason "erreur"
 python3 -m meta.engine.cli disputes [--all]          # contestations ouvertes (ou toutes)
 python3 -m meta.engine.cli resolve x_xxx keep|incoming|value --by ctk [--value '{"w":3,"l":1,"d":0}'] [--note "…"]
-python3 -m meta.engine.cli population                # effectifs comptables et motifs d'exclusion
+python3 -m meta.engine.cli population --dataset real # effectifs comptables et motifs d'exclusion
+python3 -m meta.engine.cli periods                   # périodes et tournois par période
+python3 -m meta.engine.cli upgrade-import ancien.json --out nouveau.json --dataset real --best-of 3 --draws undistinguished
+python3 -m meta.engine.cli init-db /tmp/essai --dataset test   # dossier de test, jamais meta/db
 python3 -m meta.engine.cli divergences --cards www/data/cards.json
 python3 -m meta.engine.cli check --cards www/data/cards.json   # intégrité de meta/db
 ```
