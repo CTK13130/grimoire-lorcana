@@ -15,7 +15,7 @@ meta-stats.json       statistiques générées, entièrement reconstructibles (�
 
 | Étape | Contenu | État |
 |---|---|---|
-| 1 | Stockage, sources, cartes, pseudonymisation, import, doublons, matchs ; lot de corrections 1 (C1 à C4) | **fait, à valider** |
+| 1 | Stockage, sources, cartes, pseudonymisation, import, doublons, matchs ; lots de corrections 1 (C1 à C4) et 2 (C5, C6, C7, S5) | **fait, à valider** |
 | 2 | Calculs statistiques, fiabilité, traçabilité, génération de `meta-stats.json` | à faire |
 | 3 | Identification des archétypes (signatures, regroupement, corrections manuelles) | à faire |
 | 4 | Connecteurs vers les sources (après vérification de leurs conditions) | à faire |
@@ -46,14 +46,15 @@ meta-stats.json       statistiques générées, entièrement reconstructibles (�
 |---|---|
 | `sources` | `id`, `name`, `url`, `kind` (manual/api/recap/community_site), `tos_status` (allowed/unverified/forbidden), `tos_url`, `tos_checked_at`, `tos_notes`, `attribution` |
 | `tournaments` | `id`, `name`, `name_norm`, `date`, `format` (core/infinity/other), `period_id`, `country`, `organizer`, `players`, `structure` {rounds, best_of, top_cut}, `external_ids` {source: id}, `status` (active/pending_review/merged), `merged_into`, `history[]`, `sources[]` |
-| `entries` | `id`, `tournament_id`, `player_id` (pseudonyme ou null), `rank`, `record` {w,l,d}, `decklist_id`, `deck_complete`, `archetype_id` (étape 3), `status` (active/merged), `merged_into`, `possible_duplicate_review`, `history[]`, `sources[]` |
-| `decklists` | `id` (= empreinte du contenu), `fingerprint`, `functional_fingerprint` (par ckey), `cards[]` {card_id, qty, id_origin}, `total`, `inks`, `first_import_run` |
+| `entries` | `id`, `tournament_id`, `player_id` (pseudonyme ou null), `rank`, `record` {w,l,d}, `decklist_id`, `deck_validation` {received, complete, conform, total, inks, issues[]}, `deck_complete` (= deck_validation.complete), `archetype_id` (étape 3), `status` (active/merged), `merged_into`, `possible_duplicate_review`, `disputes[]` (contestations ouvertes), `history[]`, `sources[]` |
+| `decklists` | `id` (= empreinte du contenu), `fingerprint`, `functional_fingerprint` (par ckey), `cards[]` {card_id, qty, id_origin, ckey}, `total`, `inks`, `issues[]`, `first_import_run` |
+| `disputes` | données contestées : `field`, `records[]` {table, id}, `kept`, `incoming`, `detail`, `origin` {import_run / merge}, `status` (open/resolved/cancelled), `resolution` {decision, applied, previous, by, at, note}, `history[]` |
 | `matches` | `id`, `tournament_id`, `round`, `phase` (swiss/top), `entry_a`, `entry_b`, `outcome`, `winner`, `games` {a,b,draws}, `status` (active/merged), `merged_into`, `history[]`, `sources[]` |
 | `unresolved` | `id`, `line`, `qty`, `reason`, `tournament_id`, `entry_id`, `source_id`, `import_run`, `status` |
 | `reviews` | demandes de validation. `kind: "tournament"` : `tournament_id`, `level` (uncertain/ambiguous), `candidates[]` {id, level, score, reasons}. `kind: "entry"` : `entry_id`, `candidates[]` {id, reasons}, `merge_id`. Communs : `status` (pending/decided/cancelled), `decision`, `target`, `decided_by`, `decided_at`, `note`, `conflicts`, `history[]` |
 | `merges` | journal des fusions : `kind` (tournament/entry), `status` (applied/undone), `target`, `merged`, `level`, `score`, `reasons`, `to_confirm`, `conflicts[]`, `stats`, `log[]` {table, id, before, after_hash}, `target_before` / `target_after`, `created_reviews[]`, `created_links[]`, `at`, `by`, `undone_at`, `undone_by`, `undo_reason` |
 | `identity_links` | équivalences de pseudonymes validées à la main : `a`, `b`, `status` (active/revoked), `created_by`, `created_at`, `note`, `revoked_*`, `history[]` |
-| `import_runs` | journal des imports : `input_sha256` (empreinte du contenu, pas de nom de fichier), `pseudo_scheme`, source, date, `imported_as` (tournoi créé), `tournament_id` (tournoi final), `merge_id`, compteurs, conflits, avertissements |
+| `import_runs` | journal des imports : `input_sha256` (empreinte du contenu, pas de nom de fichier), `card_base` {built, cards, file_sha256, identity_sha256, en_file_sha256}, `pseudo_scheme`, source, date, `imported_as` (tournoi créé), `tournament_id` (tournoi final), `merge_id`, compteurs (dont `decks_received`, `decks_conform`), conflits (avec `dispute_id`), avertissements |
 
 ## Format d'import (`lme-import/1`)
 
@@ -157,6 +158,71 @@ même façon et toutes sont annulables.
 Les decklists sont adressées par leur contenu : une liste identique n'est stockée qu'une fois.
 Un fichier déjà importé est reconnu (empreinte du contenu) et ignoré.
 
+## Données contestées (correction C5)
+
+Un conflit entre deux sources n'est plus seulement journalisé : il devient une **contestation**
+(`disputes`), et chaque donnée visée (participation, match, tournoi) porte son identifiant dans
+`disputes[]` tant qu'elle est ouverte. L'origine est tracée (`import_run` ou `merge`). La valeur
+existante reste en place, la valeur entrante est conservée dans la contestation.
+
+- Résolution : `disputes.resolve(store, id, "keep" | "incoming" | "value", by=, note=, value=)`
+  ou `cli resolve`. La valeur appliquée, la valeur précédente, l'auteur, la date et la note sont
+  enregistrés ; la contestation passe à `resolved` et reste en base ; la donnée reçoit un
+  événement `dispute_resolved` dans son historique.
+- Aucune contestation n'est supprimée. L'annulation de la fusion qui l'a créée la passe à
+  `cancelled` ; une fusion dont une contestation a été tranchée depuis ne peut plus être annulée
+  sans perdre cette décision (refus motivé).
+- Changer la decklist d'une participation (`incoming` sur `entry.decklist_id`) n'est possible que
+  si la participation d'origine de cette liste existe (fusion) : sinon refus, jamais de liste
+  reconstituée.
+
+## Validation des decklists (correction C6)
+
+| Notion | Définition |
+|---|---|
+| **reçue** | une liste a été fournie, même si aucune carte n'a été reconnue |
+| **complète** | reçue, et toutes ses lignes sont reconnues : son contenu est entièrement connu |
+| **conforme** | complète, au moins 60 cartes, au plus 4 exemplaires par carte (réimpressions regroupées par ckey), au plus 2 encres (une carte bicolore compte ses deux encres) |
+
+Les limites d'exemplaires différentes de 4 sont **lues dans le texte des cartes**, jamais
+supposées : dans la base actuelle, Chiot dalmatien – Frétille de joie (99), Microrobots (sans
+limite), La Pantoufle de verre (2). Une liste non conforme est conservée avec ses problèmes
+(`issues` : `under_60`, `too_many_copies`, `too_many_inks`, `unknown_cards`,
+`no_identified_card`). La légalité dans un format (Core / Infinity) n'est pas contrôlée ici.
+
+Changement de sens à connaître : `deck_complete` signifiait « aucune carte inconnue et au moins
+60 cartes » ; il signifie maintenant « complète » au sens ci-dessus (une liste de 59 cartes
+entièrement reconnue est complète mais non conforme). Pour les analyses, seul `conform` compte.
+
+## Traçabilité de la base de cartes (correction C7)
+
+- Chaque import enregistre `card_base` : date de génération, nombre de cartes, empreinte du fichier,
+  empreinte d'identité (identifiant → clé de regroupement et encres : tout ce qui change le sens
+  d'une liste ; un coût ou un prix ne la change pas), empreinte du fichier de noms anglais.
+- Chaque carte reconnue garde son `ckey` au moment de l'import.
+- `cards.divergences(store, index)` / `cli divergences` / `cli check --cards` : carte disparue
+  (`missing`) ou dont le sens a changé (`remapped`) → erreur ; liste ancienne sans ckey
+  (`no_snapshot`) → lisible, signalée, pas d'erreur.
+- Un import qui retrouverait une liste déjà enregistrée dont une carte a changé de sens est refusé :
+  aucun remappage silencieux.
+
+## Population analysable (C5, C6, S5) — point de connexion du futur moteur statistique
+
+`population.population(store, policy)` ne calcule aucune statistique : elle dit quelles données
+peuvent être comptées et pourquoi les autres sont écartées (`summary()` : effectifs par motif).
+
+- **Participation comptée** : active, tournoi actif (ni fusionné, ni en attente), pas de doublon
+  possible en attente de décision (S5), pas contestée (C5). Politique modifiable :
+  `exclude_possible_duplicates` / `exclude_contested` à `False` → gardées mais signalées (`flags`).
+- **Liste utilisable** : participation comptée et liste **conforme**. Une liste reçue mais non
+  conforme, incomplète, ou antérieure à la validation n'est jamais utilisée comme deck valide.
+- **Match compté** : actif, tournoi actif, résultat `played` (ni abandon, ni forfait, ni exemption,
+  ni inconnu), non contesté, deux participations comptées.
+- **Doublons possibles (S5)** : conservés en base, marqués, exclus par défaut tant que la demande
+  est en attente ; « distinct » les réintègre, « même joueur » les réunit (comptés une fois).
+  Annuler une décision « même joueur » rouvre la demande (le doute revient, l'historique garde
+  la décision annulée).
+
 ## Transactions et sauvegarde
 
 - `run_import()` et `decide()` s'exécutent dans `store.transaction()` : instantané complet des
@@ -229,6 +295,10 @@ python3 -m meta.engine.cli unmerge g_xxx --by ctk --reason "tournois différents
 python3 -m meta.engine.cli pseudo "Nom du joueur"   # affiche le pseudonyme, n'écrit rien
 python3 -m meta.engine.cli link p_aaa p_bbb --by ctk --note "même joueur (vérifié)"
 python3 -m meta.engine.cli unlink i_xxx --by ctk --reason "erreur"
+python3 -m meta.engine.cli disputes [--all]          # contestations ouvertes (ou toutes)
+python3 -m meta.engine.cli resolve x_xxx keep|incoming|value --by ctk [--value '{"w":3,"l":1,"d":0}'] [--note "…"]
+python3 -m meta.engine.cli population                # effectifs comptables et motifs d'exclusion
+python3 -m meta.engine.cli divergences --cards www/data/cards.json
 python3 -m meta.engine.cli check --cards www/data/cards.json   # intégrité de meta/db
 ```
 

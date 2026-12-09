@@ -38,8 +38,8 @@ class QuantiteTests(Base):
         d = doc(entries=[{"player": "Dan", "deck": [{"card_id": "9-32", "qty": 4}, {"name": "Lantern", "qty": 1}]}], matches=[])
         run_import(self.store, self.index, d)
         cards = self.store.all("decklists")[0]["cards"]
-        self.assertEqual(cards, [{"card_id": "9-32", "qty": 4, "id_origin": "source"},
-                                 {"card_id": "9-32", "qty": 1, "id_origin": "resolved"}])
+        self.assertEqual(cards, [{"card_id": "9-32", "qty": 4, "id_origin": "source", "ckey": "lanterne"},
+                                 {"card_id": "9-32", "qty": 1, "id_origin": "resolved", "ckey": "lanterne"}])
 
     def test_quantite_structuree_refusee_sans_trace(self):
         before = self.prepared()
@@ -64,7 +64,7 @@ class QuantiteTests(Base):
     def test_puce_de_liste_acceptee(self):
         d = doc(entries=[{"player": "Dan", "deck": "- 4 Lanterne\n* 2x Lantern"}], matches=[])
         run_import(self.store, self.index, d)
-        self.assertEqual(self.store.all("decklists")[0]["cards"], [{"card_id": "9-32", "qty": 6, "id_origin": "resolved"}])
+        self.assertEqual(self.store.all("decklists")[0]["cards"], [{"card_id": "9-32", "qty": 6, "id_origin": "resolved", "ckey": "lanterne"}])
 
 
 # ----------------------------------------------------------------- 2. rondes -----------

@@ -8,6 +8,10 @@
   python3 -m meta.engine.cli pseudo "Nom du joueur"      # affiche le pseudonyme (rien n'est écrit)
   python3 -m meta.engine.cli link P_A P_B --by NOM [--note TEXTE]
   python3 -m meta.engine.cli unlink LINK_ID --by NOM --reason TEXTE
+  python3 -m meta.engine.cli disputes [--all]           # contestations ouvertes (ou toutes)
+  python3 -m meta.engine.cli resolve DISPUTE_ID keep|incoming|value --by NOM [--value JSON] [--note TEXTE]
+  python3 -m meta.engine.cli population                  # effectifs comptables et motifs d'exclusion
+  python3 -m meta.engine.cli divergences --cards www/data/cards.json
   python3 -m meta.engine.cli check --cards www/data/cards.json
 
 Options communes : --db meta/db (dossier des données brutes)
@@ -20,7 +24,11 @@ from . import identities
 from .cards import CardIndex
 from .identities import IdentityError
 from .importer import ImportError_, run_import
+from .cards import divergences
+from .disputes import DisputeError
+from .disputes import resolve as resolve_dispute
 from .integrity import check  # noqa: F401 (réexporté)
+from .population import population, summary
 from .merge import MergeError, UnmergeRefused, unmerge
 from .pseudo import PseudoKeyMissing, get_key, pseudonym
 from .review import ReviewError, decide, pending
@@ -61,6 +69,17 @@ def main(argv=None):
     pn.add_argument("link_id")
     pn.add_argument("--by", required=True)
     pn.add_argument("--reason", required=True)
+    pdi = sub.add_parser("disputes")
+    pdi.add_argument("--all", action="store_true")
+    pr = sub.add_parser("resolve")
+    pr.add_argument("dispute_id")
+    pr.add_argument("decision", choices=["keep", "incoming", "value"])
+    pr.add_argument("--by", required=True)
+    pr.add_argument("--value")
+    pr.add_argument("--note")
+    sub.add_parser("population")
+    pv = sub.add_parser("divergences")
+    pv.add_argument("--cards", required=True)
     pc = sub.add_parser("check")
     pc.add_argument("--cards", required=True)
     a = ap.parse_args(argv)
@@ -103,12 +122,26 @@ def main(argv=None):
                 if errs:
                     raise IdentityError("; ".join(errs))
             store.save()
+        elif a.cmd == "disputes":
+            ds = [d for d in store.all("disputes") if a.all or d["status"] == "open"]
+            print(json.dumps(ds, ensure_ascii=False, indent=2))
+        elif a.cmd == "resolve":
+            value = json.loads(a.value) if a.value is not None else None
+            print(json.dumps(resolve_dispute(store, a.dispute_id, a.decision, by=a.by, note=a.note, value=value),
+                             ensure_ascii=False, indent=2))
+            store.save()
+        elif a.cmd == "population":
+            print(json.dumps(summary(population(store)), ensure_ascii=False, indent=2))
+        elif a.cmd == "divergences":
+            dv = divergences(store, CardIndex.load(a.cards))
+            print(json.dumps(dv, ensure_ascii=False, indent=2))
+            return 1 if any(d["kind"] in ("missing", "remapped") for d in dv) else 0
         elif a.cmd == "check":
             errs = check(store, CardIndex.load(a.cards))
             print("\n".join(errs) or "OK")
             return 1 if errs else 0
     except (ImportError_, SourceRefused, PseudoKeyMissing, ReviewError, MergeError, UnmergeRefused,
-            IdentityError, ValueError) as e:
+            IdentityError, DisputeError, ValueError) as e:
         print("ERREUR :", e, file=sys.stderr)
         return 2
     return 0

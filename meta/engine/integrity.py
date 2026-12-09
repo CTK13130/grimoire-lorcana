@@ -1,9 +1,12 @@
 """Contrôle d'intégrité de meta/db/ (références, statuts, doublons, sources, identités).
 
 check(store, index=None) -> liste d'erreurs (vide si tout est cohérent).
-Avec un index de cartes, vérifie aussi que chaque carte des decklists existe dans la base.
+Avec un index de cartes, vérifie aussi que chaque carte des decklists existe dans la base et
+qu'aucune n'a changé de sens depuis son import (C7 : divergence = erreur, jamais corrigée en
+silence). Les listes antérieures à la conservation du ckey restent lisibles (pas d'erreur).
 """
 from . import identities
+from .cards import divergences
 from .identities import PID
 from .sources import validate_source
 
@@ -29,10 +32,37 @@ def check(store, index=None):
         if e.get("player_id") and not PID.match(e["player_id"]):
             errs.append(f"{e['id']} : pseudonyme mal formé")
     if index is not None:
-        for d in store.all("decklists"):
-            for c in d["cards"]:
-                if c["card_id"] not in index.by_id:
-                    errs.append(f"{d['id']} : carte {c['card_id']} absente de la base")
+        for dv in divergences(store, index):
+            if dv["kind"] == "missing":
+                errs.append(f"{dv['decklist']} : carte {dv['card_id']} absente de la base")
+            elif dv["kind"] == "remapped":
+                errs.append(f"{dv['decklist']} : divergence de la base de cartes, {dv['card_id']} était "
+                            f"« {dv['stored']} » à l'import et vaut « {dv['current']} » aujourd'hui")
+    # C5 : contestations et données visées se répondent
+    for d in store.all("disputes"):
+        for t in d["records"]:
+            rec = T.get(t["table"], {}).get(t["id"])
+            if rec is None:
+                errs.append(f"{d['id']} : vise un enregistrement inconnu {t['id']}")
+            elif d["status"] == "open" and d["id"] not in rec.get("disputes", []):
+                errs.append(f"{d['id']} : contestation ouverte non marquée sur {t['id']}")
+    for name in ("tournaments", "entries", "matches"):
+        for r in store.all(name):
+            for did in r.get("disputes", []):
+                d = T["disputes"].get(did)
+                if not d or d["status"] != "open":
+                    errs.append(f"{r['id']} : marqué par une contestation absente ou close {did}")
+    # C6 : cohérence de la validation des listes
+    for e in store.all("entries"):
+        v = e.get("deck_validation")
+        if v is None:
+            continue
+        if v.get("conform") and not v.get("complete"):
+            errs.append(f"{e['id']} : liste conforme mais incomplète")
+        if v.get("complete") and not v.get("received"):
+            errs.append(f"{e['id']} : liste complète mais non reçue")
+        if e.get("deck_complete") is not None and e.get("deck_complete") != v.get("complete"):
+            errs.append(f"{e['id']} : deck_complete incohérent avec la validation")
     for m in store.all("matches"):
         if m["tournament_id"] not in T["tournaments"]:
             errs.append(f"{m['id']} : tournoi inconnu")

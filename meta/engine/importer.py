@@ -21,7 +21,10 @@ import json
 import re
 
 from . import matches as M
-from .cards import DeckError, inks_of
+from .cards import DeckError
+from .decks import check_cards
+from .decks import validate as validate_deck
+from .disputes import open_disputes
 from . import identities
 from .dedup import best_match, deck_fingerprint, functional_fingerprint, norm_title
 from .merge import merge_tournaments
@@ -121,7 +124,7 @@ def _run(store, index, doc, src, run_id, input_sha256, key, now):
     prov = {"source_id": src["id"], "source_ref": doc.get("source_ref"), "collected_at": collected, "import_run": run_id}
     counts = {k: 0 for k in ("tournaments_new", "tournaments_merged", "entries_new", "entries_merged",
                              "decklists_new", "matches_new", "matches_duplicate", "unresolved",
-                             "possible_duplicates")}
+                             "possible_duplicates", "decks_received", "decks_conform")}
     conflicts = []
 
     # ---- 3. tournoi ------------------------------------------------------------------
@@ -162,8 +165,9 @@ def _run(store, index, doc, src, run_id, input_sha256, key, now):
         rank = ed.get("rank")
         if rank is not None and not (isinstance(rank, int) and rank > 0):
             raise ImportError_(f"entrée {i} : rang invalide {rank}")
-        deck_id, unresolved, complete = None, [], None
-        if ed.get("deck"):
+        deck_id, unresolved, cards = None, [], []
+        received = ed.get("deck") is not None and ed.get("deck") != "" and ed.get("deck") != []
+        if received:
             if isinstance(ed["deck"], str):
                 try:
                     cards, unresolved, ignored = index.parse_deck(ed["deck"])
@@ -185,32 +189,52 @@ def _run(store, index, doc, src, run_id, input_sha256, key, now):
                     else:
                         unresolved.append({"line": f"{c.get('qty')} {c.get('name') or c.get('card_id')}", "qty": c.get("qty"), "reason": why})
             if cards:
+                for c in cards:   # C7 : le sens de chaque carte au moment de l'import
+                    c["ckey"] = index.ckey_of(c["card_id"])
                 fp = deck_fingerprint(cards)
                 deck_id = "d_" + fp[:16]
-                total = sum(c["qty"] for c in cards)
-                inks = sorted({ink for c in cards for ink in inks_of(index.by_id[c["card_id"]])})
-                if not store.get("decklists", deck_id):
+                old = store.get("decklists", deck_id)
+                if old:
+                    diff = [f"{c['card_id']} ({c.get('ckey')} -> {index.ckey_of(c['card_id'])})" for c in old["cards"]
+                            if c.get("ckey") is not None and c["card_id"] in index.by_id
+                            and c["ckey"] != index.ckey_of(c["card_id"])]
+                    if diff:
+                        raise ImportError_(f"entrée {i} : la base de cartes actuelle ne donne plus le même sens "
+                                           f"à cette liste déjà enregistrée ({', '.join(diff)}) : vérifier la base "
+                                           "avant d'importer, aucun remappage silencieux")
+                else:
+                    chk = check_cards(cards, index)
                     store.put("decklists", {"id": deck_id, "fingerprint": fp,
                                             "functional_fingerprint": functional_fingerprint(cards, index),
-                                            "cards": cards, "total": total, "inks": inks, "first_import_run": run_id})
+                                            "cards": cards, "total": chk["total"], "inks": chk["inks"],
+                                            "issues": chk["issues"], "first_import_run": run_id})
                     counts["decklists_new"] += 1
-                complete = not unresolved and total >= 60
-            else:
-                complete = False
+        validation = validate_deck(received, cards, unresolved, index)
+        if received:
+            counts["decks_received"] += 1
+            counts["decks_conform"] += validation["conform"]
+        deck_fields = {"deck_validation": validation, "deck_complete": validation["complete"]}
         e = existing.get(canonical(pid)) if pid else None
-        if e is not None:  # même joueur deux fois dans le fichier : réunis, écarts journalisés
-            for k, v in (("rank", rank), ("record", rec), ("decklist_id", deck_id)):
+        attach_unresolved = True
+        if e is not None:  # même joueur deux fois dans le fichier : réunis, écarts journalisés et contestés
+            for k, v in (("rank", rank), ("record", rec)):
                 if e.get(k) is None and v is not None:
                     e[k] = v
-                    if k == "decklist_id":
-                        e["deck_complete"] = complete
                 elif v is not None and e.get(k) != v:
                     conflicts.append({"field": f"entry.{k}", "entry": e["id"], "kept": e.get(k), "incoming": v})
+            if received:
+                if not (e.get("deck_validation") or {}).get("received"):
+                    e["decklist_id"] = deck_id
+                    e.update(deck_fields)
+                elif deck_id != e.get("decklist_id") or validation != e.get("deck_validation"):
+                    attach_unresolved = False
+                    conflicts.append({"field": "entry.decklist_id", "entry": e["id"], "kept": e.get("decklist_id"),
+                                      "incoming": deck_id, "incoming_validation": validation})
             warnings.append(f"entrée {i} : même joueur déjà présent dans le fichier")
             counts["entries_merged"] += 1
         if e is None:
             e = {"id": "e_" + _h(run_id, i), "tournament_id": t["id"], "player_id": pid, "rank": rank,
-                 "record": rec, "decklist_id": deck_id, "deck_complete": complete,
+                 "record": rec, "decklist_id": deck_id, **deck_fields,
                  "archetype_id": None, "status": "active", "merged_into": None, "history": [], "sources": [prov]}
             store.put("entries", e)
             counts["entries_new"] += 1
@@ -219,7 +243,8 @@ def _run(store, index, doc, src, run_id, input_sha256, key, now):
         for u in unresolved:
             store.put("unresolved", {"id": "u_" + _h(run_id, e["id"], u["line"]), "line": u["line"], "qty": u["qty"],
                                      "reason": u["reason"], "tournament_id": t["id"], "entry_id": e["id"],
-                                     "source_id": src["id"], "import_run": run_id, "status": "open"})
+                                     "source_id": src["id"], "import_run": run_id,
+                                     "status": "open" if attach_unresolved else "disputed_incoming"})
             counts["unresolved"] += 1
         if ed.get("player"):
             by_player[ed["player"]] = e["id"]
@@ -265,6 +290,8 @@ def _run(store, index, doc, src, run_id, input_sha256, key, now):
                               "history": [], "sources": [prov]})
         counts["matches_new"] += 1
 
+    # C5 : les écarts trouvés dans le fichier lui-même deviennent des contestations
+    open_disputes(store, conflicts, origin={"import_run": run_id}, now=now)
     merge = None
     if found and found["level"] in ("certain", "probable"):
         best = found["candidates"][0]
@@ -284,6 +311,7 @@ def _run(store, index, doc, src, run_id, input_sha256, key, now):
     final_t = store.get("tournaments", t["id"])
     target_id = final_t["merged_into"] or t["id"]
     store.put("import_runs", {"id": run_id, "input_sha256": input_sha256, "source_id": src["id"],
+                              "card_base": index.base_info(),
                               "pseudo_scheme": None if key is None else SCHEME, "merge_id": merge["id"] if merge else None,
                               "at": now, "tournament_id": target_id, "imported_as": t["id"], "counts": counts,
                               "conflicts": conflicts, "warnings": warnings,

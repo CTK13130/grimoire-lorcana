@@ -9,7 +9,15 @@ Identifiants conservés : si la source donne l'impression exacte « (12-79) », 
 (id_origin = "source"). Sinon l'impression canonique de la carte est choisie (id_origin = "resolved") :
 chapitre numéroté le plus récent, puis numéro le plus bas ; promos et spéciales en dernier.
 Les analyses regroupent toujours par ckey.
+
+Traçabilité (correction C7) : CardIndex.base_info() décrit la base utilisée — date de génération
+(`built`), empreinte SHA-256 du fichier, empreinte « d'identité » (pour chaque identifiant : sa
+clé de regroupement et ses encres, c'est-à-dire tout ce qui change le sens d'une liste) et
+empreinte du fichier de noms anglais. Chaque import l'enregistre, et chaque carte reconnue garde
+son ckey : un identifiant dont le sens change dans une base ultérieure est détecté
+(divergences()), jamais remappé en silence.
 """
+import hashlib
 import json
 import re
 import unicodedata
@@ -113,7 +121,8 @@ def parse_line(line):
 
 
 class CardIndex:
-    def __init__(self, cards, en_cards=None):
+    def __init__(self, cards, en_cards=None, *, built=None, file_sha256=None, en_file_sha256=None):
+        self.built, self.file_sha256, self.en_file_sha256 = built, file_sha256, en_file_sha256
         self.by_id = {}
         self.by_name = {}
         self.by_ckey = {}
@@ -149,18 +158,29 @@ class CardIndex:
             for nm in {c.get("fullName"), (c.get("name") or "") + " " + (c.get("version") or "")}:
                 if nm and nm.strip():
                     self.by_name.setdefault(norm_name(nm), set()).add(cid)
+        ident = json.dumps([[cid, self.alias[ckey(c)], inks_of(c)] for cid, c in sorted(self.by_id.items())],
+                           ensure_ascii=False, separators=(",", ":"))
+        self.identity_sha256 = hashlib.sha256(ident.encode()).hexdigest()
+
+    def base_info(self):
+        return {"built": self.built, "cards": len(self.by_id), "file_sha256": self.file_sha256,
+                "identity_sha256": self.identity_sha256, "en_file_sha256": self.en_file_sha256}
 
     @classmethod
     def load(cls, cards_path, en_path=None):
-        with open(cards_path, encoding="utf-8") as f:
-            data = json.load(f)
+        with open(cards_path, "rb") as f:
+            raw = f.read()
+        data = json.loads(raw.decode("utf-8"))
         cards = data["cards"] if isinstance(data, dict) else data
-        en = None
+        en = en_sha = None
         if en_path:
-            with open(en_path, encoding="utf-8") as f:
-                e = json.load(f)
+            with open(en_path, "rb") as f:
+                eraw = f.read()
+            e = json.loads(eraw.decode("utf-8"))
             en = e["cards"] if isinstance(e, dict) else e
-        return cls(cards, en)
+            en_sha = hashlib.sha256(eraw).hexdigest()
+        return cls(cards, en, built=data.get("built") if isinstance(data, dict) else None,
+                   file_sha256=hashlib.sha256(raw).hexdigest(), en_file_sha256=en_sha)
 
     def ckey_of(self, cid):
         """Clé de regroupement des analyses : ckey() de l'appli, les variantes d'écriture
@@ -207,3 +227,23 @@ class CardIndex:
             agg[k] = agg.get(k, 0) + q
         cards = [{"card_id": c, "qty": q, "id_origin": o} for (c, o), q in sorted(agg.items())]
         return cards, unresolved, ignored
+
+
+def divergences(store, index):
+    """Cartes des decklists dont le sens a changé entre la base de l'import et la base actuelle.
+    Retourne [{decklist, card_id, kind (missing | remapped | no_snapshot), stored, current}].
+    `no_snapshot` = liste antérieure à la conservation du ckey : lisible, mais non vérifiable."""
+    out = []
+    for d in store.all("decklists"):
+        for c in d["cards"]:
+            cur = index.ckey_of(c["card_id"]) if c["card_id"] in index.by_id else None
+            if cur is None:
+                out.append({"decklist": d["id"], "card_id": c["card_id"], "kind": "missing",
+                            "stored": c.get("ckey"), "current": None})
+            elif "ckey" not in c:
+                out.append({"decklist": d["id"], "card_id": c["card_id"], "kind": "no_snapshot",
+                            "stored": None, "current": cur})
+            elif c["ckey"] != cur:
+                out.append({"decklist": d["id"], "card_id": c["card_id"], "kind": "remapped",
+                            "stored": c["ckey"], "current": cur})
+    return out

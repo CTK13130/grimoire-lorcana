@@ -35,9 +35,12 @@ import datetime
 import hashlib
 
 from . import identities
+from .disputes import cancel as cancel_dispute
+from .disputes import open_disputes
 from .records import active, canonical_pair, find_match, merge_match_into, rec_hash
 
-ENTRY_FIELDS = ("rank", "record", "decklist_id", "deck_complete")
+ENTRY_FIELDS = ("rank", "record")
+DECK_FIELDS = ("decklist_id", "deck_validation", "deck_complete")
 TOURNAMENT_FIELDS = ("country", "organizer", "players")
 
 
@@ -87,6 +90,16 @@ def absorb_entry(log, e, twin, conflicts, event):
         elif e.get(k) is not None and twin.get(k) != e[k]:
             conflicts.append({"field": f"entry.{k}", "entry": twin["id"], "absorbed": e["id"],
                               "kept": twin.get(k), "incoming": e[k]})
+    # la liste et sa validation vont ensemble (C6) : jamais un champ sans les autres
+    e_has = bool((e.get("deck_validation") or {}).get("received") or e.get("decklist_id"))
+    t_has = bool((twin.get("deck_validation") or {}).get("received") or twin.get("decklist_id"))
+    if e_has and not t_has:
+        for k in DECK_FIELDS:
+            twin[k] = copy.deepcopy(e.get(k))
+    elif e_has and t_has and (e.get("decklist_id") != twin.get("decklist_id")
+                              or e.get("deck_validation") != twin.get("deck_validation")):
+        conflicts.append({"field": "entry.decklist_id", "entry": twin["id"], "absorbed": e["id"],
+                          "kept": twin.get("decklist_id"), "incoming": e.get("decklist_id")})
     twin["sources"].extend(s for s in e["sources"] if s not in twin["sources"])
     twin.setdefault("history", []).append(dict(event, event="absorbed_entry", entry=e["id"]))
     e["status"], e["merged_into"] = "merged", twin["id"]
@@ -214,16 +227,18 @@ def merge_tournaments(store, src_id, dst_id, *, level, score, reasons, by, now=N
         if dst.get(k) is None and src.get(k) is not None:
             dst[k] = src[k]
         elif src.get(k) is not None and dst.get(k) != src[k]:
-            conflicts.append({"field": f"tournament.{k}", "kept": dst.get(k), "incoming": src[k]})
+            conflicts.append({"field": f"tournament.{k}", "tournament": dst_id, "kept": dst.get(k), "incoming": src[k]})
     for s in src["sources"]:
         if s not in dst["sources"]:
             dst["sources"].append(s)
     for k, v in (src.get("external_ids") or {}).items():
         if k in dst["external_ids"] and dst["external_ids"][k] != v:
-            conflicts.append({"field": f"tournament.external_ids.{k}", "kept": dst["external_ids"][k], "incoming": v})
+            conflicts.append({"field": f"tournament.external_ids.{k}", "tournament": dst_id,
+                              "kept": dst["external_ids"][k], "incoming": v})
         else:
             dst["external_ids"][k] = v
     dst.setdefault("history", []).append(dict(event, event="absorbed_tournament"))
+    created_disputes = open_disputes(store, conflicts, origin={"merge": merge_id}, now=now, log=log)
     src["status"], src["merged_into"] = "merged", dst_id
     src.setdefault("history", []).append(event)
 
@@ -232,7 +247,8 @@ def merge_tournaments(store, src_id, dst_id, *, level, score, reasons, by, now=N
            "to_confirm": to_confirm, "conflicts": conflicts, "stats": stats, "at": now, "by": by,
            "target_before": target_before,
            "target_after": {k: copy.deepcopy(dst.get(k)) for k in TOURNAMENT_FIELDS + ("external_ids", "sources")},
-           "created_reviews": created_reviews, "created_links": [], "log": log.payload(),
+           "created_reviews": created_reviews, "created_links": [], "created_disputes": created_disputes,
+           "log": log.payload(),
            "undone_at": None, "undone_by": None, "undo_reason": None}
     store.put("merges", rec)
     return rec
@@ -260,6 +276,7 @@ def merge_entries(store, entry_id, twin_id, *, by, now=None, review_id=None, lin
         if u["entry_id"] == entry_id:
             log.touch("unresolved", u)
             u["entry_id"] = twin["id"]
+    created_disputes = open_disputes(store, conflicts, origin={"merge": merge_id}, now=now, log=log)
     created_links = []
     if link_identities and e.get("player_id") and twin.get("player_id") and e["player_id"] != twin["player_id"]:
         lid = identities.link_id(e["player_id"], twin["player_id"])
@@ -274,6 +291,7 @@ def merge_entries(store, entry_id, twin_id, *, by, now=None, review_id=None, lin
            "reasons": ["décision humaine : même joueur"], "to_confirm": False, "conflicts": conflicts,
            "stats": {"matches_moved": mv, "matches_absorbed": ab}, "at": now, "by": by,
            "target_before": None, "target_after": None, "created_reviews": [], "created_links": created_links,
+           "created_disputes": created_disputes,
            "log": log.payload(), "undone_at": None, "undone_by": None, "undo_reason": None}
     store.put("merges", rec)
     return rec
@@ -328,6 +346,11 @@ def unmerge_problems(store, g):
             refs = {r["entry_id"]} | {c["id"] for c in r["candidates"]}
             if refs & to_move:
                 problems.append(f"la demande {r['id']}, créée après la fusion, concerne une participation à restaurer")
+    for did in g.get("created_disputes", []):
+        d = store.get("disputes", did)
+        if not d or d["status"] != "open":
+            problems.append(f"la contestation {did}, créée par la fusion, a été tranchée depuis : "
+                            "annulation impossible sans perdre cette décision")
     for lid in g.get("created_links", []):
         lk = store.get("identity_links", lid)
         if not lk or lk["status"] != "active" or len(lk["history"]) != 1:
@@ -386,12 +409,22 @@ def unmerge(store, merge_id, *, by, reason, now=None, integrity=None):
                 r["status"] = "cancelled"
             if r:
                 r.setdefault("history", []).append(event)
+        for did in g.get("created_disputes", []):
+            cancel_dispute(store, did, reason=f"annulation de {merge_id} : {reason}", now=now)
         for lid in g.get("created_links", []):
             identities.revoke(store, lid, by=by, reason=f"annulation de {merge_id} : {reason}", now=now)
         if g.get("review"):
             r = store.get("reviews", g["review"])
             if r:
                 r.setdefault("history", []).append(event)
+                if g.get("kind") == "entry" and r["status"] == "decided":
+                    # S5 : la décision « même joueur » est annulée, le doute revient — la demande est
+                    # rouverte (décision précédente conservée dans l'historique)
+                    r["history"].append({"event": "reopened", "at": now, "by": by,
+                                         "previous": {k: r.get(k) for k in ("decision", "target", "decided_by",
+                                                                            "decided_at", "note", "merge_id")}})
+                    r.update(status="pending", decision=None, target=None, decided_by=None, decided_at=None,
+                             note=None, merge_id=None, conflicts=[])
         g.update(status="undone", undone_at=now, undone_by=by, undo_reason=reason)
         if integrity:
             errs = integrity(store)

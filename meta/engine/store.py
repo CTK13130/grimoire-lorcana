@@ -42,6 +42,7 @@ TABLES = (
     "merges",           # journal des fusions de tournois
     "import_runs",      # journal des imports
     "identity_links",   # équivalences de pseudonymes validées à la main
+    "disputes",         # données contestées (conflits entre sources), ouvertes / tranchées / annulées
 )
 JOURNAL = "_commit.json"
 

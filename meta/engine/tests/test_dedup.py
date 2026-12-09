@@ -56,7 +56,9 @@ class FusionTests(TmpMixin, unittest.TestCase):
         g = self.store.all("merges")[0]
         self.assertEqual((g["level"], g["to_confirm"]), ("probable", True))
         self.assertEqual(rep["counts"]["entries_new"], 0)  # mêmes joueurs : participations réunies
-        self.assertIn({"field": "tournament.players", "kept": 16, "incoming": 17}, rep["conflicts"])
+        c = next(c for c in rep["conflicts"] if c["field"] == "tournament.players")
+        self.assertEqual((c["kept"], c["incoming"]), (16, 17))
+        self.assertTrue(c["dispute_id"])            # C5 : le conflit est devenu une contestation
 
     def test_incertain_attend_validation(self):
         run_import(self.store, self.index, doc())
