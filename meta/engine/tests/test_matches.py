@@ -54,7 +54,7 @@ class StockageTests(TmpMixin, unittest.TestCase):
                  matches=[{"round": 1, "a": "Bob", "b": "Alice Martin", "result": "loss"}])  # même match, vu par Bob
         rep = run_import(self.store, self.index, d2)
         self.assertEqual(rep["counts"]["matches_duplicate"], 1)
-        ms = self.store.all("matches")
+        ms = [m for m in self.store.all("matches") if m["status"] == "active"]
         self.assertEqual(len(ms), 1)
         alice = next(e for e in self.store.all("entries") if e["rank"] == 1)
         winner_entry = ms[0]["entry_a"] if ms[0]["winner"] == "a" else ms[0]["entry_b"]

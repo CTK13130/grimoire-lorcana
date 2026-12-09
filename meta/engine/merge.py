@@ -1,0 +1,400 @@
+"""Fusions journalisées et annulables (corrections C2 et C3).
+
+Toute fusion — automatique à l'import (certain / probable) ou décidée à la main — passe par
+merge_tournaments(). Une fusion de deux participations décidée à la main passe par
+merge_entries(). Chaque fusion écrit dans `merges` :
+  - log[] : pour chaque enregistrement touché, son état exact AVANT la fusion et l'empreinte
+    de son état APRÈS la fusion ;
+  - target_before / target_after : champs du tournoi cible modifiés par la fusion ;
+  - created_reviews[] : demandes de validation créées par la fusion ;
+  - status : applied | undone.
+
+unmerge() restaure les états « avant » enregistrés. Il refuse, avec la liste des raisons,
+toute annulation qui pourrait perdre ou corrompre des données :
+  - un enregistrement touché par la fusion a été modifié depuis (import, décision, autre fusion) ;
+  - un enregistrement ajouté après la fusion référence une participation qu'il faudrait déplacer ;
+  - le tournoi cible a lui-même été fusionné depuis (annuler d'abord cette fusion-là) ;
+  - un champ du tournoi cible posé par la fusion a été modifié depuis ;
+  - la fusion n'a pas de journal (fusion antérieure au mécanisme d'annulation).
+Les données ajoutées au tournoi cible après la fusion, sans lien avec elle, restent en place.
+Rien n'est supprimé : chaque enregistrement restauré garde son historique, complété d'un
+événement « unmerge », et la fusion annulée reste dans `merges` avec status = "undone".
+L'intégrité complète est vérifiée après l'opération ; en cas d'échec tout est annulé.
+
+Participations sans identité établie (C3)
+-----------------------------------------
+Deux participations ne sont réunies automatiquement que si leur identité est établie :
+même pseudonyme, ou pseudonymes déclarés équivalents dans identity_links. Le rang et la
+decklist ne suffisent jamais (deux joueurs peuvent être ex aequo avec la même liste). Une
+participation qui ressemble à une participation du tournoi cible (même rang, listes compatibles)
+est conservée séparément, marquée `possible_duplicate_review`, et une demande de validation
+(kind = "entry") est créée.
+"""
+import copy
+import datetime
+import hashlib
+
+from . import identities
+from .records import active, canonical_pair, find_match, merge_match_into, rec_hash
+
+ENTRY_FIELDS = ("rank", "record", "decklist_id", "deck_complete")
+TOURNAMENT_FIELDS = ("country", "organizer", "players")
+
+
+class MergeError(ValueError):
+    pass
+
+
+class UnmergeRefused(ValueError):
+    def __init__(self, problems):
+        self.problems = problems
+        super().__init__("annulation refusée :\n- " + "\n- ".join(problems))
+
+
+def _h(*parts, n=12):
+    return hashlib.sha1("|".join(str(p) for p in parts).encode()).hexdigest()[:n]
+
+
+class MergeLog:
+    """Mémorise l'état avant modification de chaque enregistrement touché."""
+
+    def __init__(self, store):
+        self.store = store
+        self.before = {}
+
+    def touch(self, table, rec):
+        k = (table, rec["id"])
+        if k not in self.before:
+            self.before[k] = copy.deepcopy(rec)
+        return rec
+
+    def payload(self):
+        out = []
+        for (table, id_), before in sorted(self.before.items()):
+            out.append({"table": table, "id": id_, "before": before,
+                        "after_hash": rec_hash(self.store.get(table, id_))})
+        return out
+
+
+# ---------------------------------------------------------------- briques communes ----
+def absorb_entry(log, e, twin, conflicts, event):
+    """La participation e est réunie dans twin (même identité établie). e est conservée (merged)."""
+    log.touch("entries", e)
+    log.touch("entries", twin)
+    for k in ENTRY_FIELDS:
+        if twin.get(k) is None and e.get(k) is not None:
+            twin[k] = e[k]
+        elif e.get(k) is not None and twin.get(k) != e[k]:
+            conflicts.append({"field": f"entry.{k}", "entry": twin["id"], "absorbed": e["id"],
+                              "kept": twin.get(k), "incoming": e[k]})
+    twin["sources"].extend(s for s in e["sources"] if s not in twin["sources"])
+    twin.setdefault("history", []).append(dict(event, event="absorbed_entry", entry=e["id"]))
+    e["status"], e["merged_into"] = "merged", twin["id"]
+    e.setdefault("history", []).append(dict(event, event="absorbed_into", entry=twin["id"]))
+
+
+def reattach_matches(store, log, matches, tournament_id, remap, conflicts, event, origin):
+    """Rattache des matchs à tournament_id avec les participations remappées ; réunit les doublons."""
+    moved = absorbed = 0
+    for m in matches:
+        a = remap.get(m["entry_a"], m["entry_a"])
+        b = remap.get(m["entry_b"], m["entry_b"]) if m.get("entry_b") else None
+        if a == b:
+            raise MergeError(f"fusion impossible : le match {m['id']} opposerait un joueur à lui-même")
+        a, b, winner, games = canonical_pair(a, b, m["winner"], m.get("games"))
+        dup = find_match(store, tournament_id, m.get("phase"), m.get("round"), a, b, exclude=m["id"])
+        log.touch("matches", m)
+        if dup:
+            log.touch("matches", dup)
+            merge_match_into(dup, m["outcome"], winner, games, m["sources"], conflicts, origin)
+            dup.setdefault("history", []).append(dict(event, event="absorbed_match", match=m["id"]))
+            m["status"], m["merged_into"] = "merged", dup["id"]
+            m.setdefault("history", []).append(dict(event, event="absorbed_into", match=dup["id"]))
+            absorbed += 1
+        else:
+            m.update(tournament_id=tournament_id, entry_a=a, entry_b=b, winner=winner, games=games)
+            m.setdefault("history", []).append(event)
+            moved += 1
+    return moved, absorbed
+
+
+def _dup_reasons(e, d):
+    r = [f"même rang ({e['rank']})"]
+    if e.get("decklist_id") and e.get("decklist_id") == d.get("decklist_id"):
+        r.append("même decklist")
+    elif not e.get("decklist_id") or not d.get("decklist_id"):
+        r.append("decklist absente d'un côté")
+    r.append("identité non établie" if not (e.get("player_id") and d.get("player_id")) else "pseudonymes différents")
+    return r
+
+
+def possible_duplicates(e, candidates, canonical):
+    """Participations du tournoi cible qui pourraient être la même que e, sans preuve d'identité."""
+    out = []
+    for d in candidates:
+        if d["id"] == e["id"] or e.get("rank") is None or d.get("rank") != e.get("rank"):
+            continue
+        if e.get("decklist_id") and d.get("decklist_id") and e["decklist_id"] != d["decklist_id"]:
+            continue
+        if e.get("player_id") and d.get("player_id") and canonical(e["player_id"]) == canonical(d["player_id"]):
+            continue
+        out.append(d)
+    return out
+
+
+# ---------------------------------------------------------------- fusion de tournois ----
+def merge_tournaments(store, src_id, dst_id, *, level, score, reasons, by, now=None,
+                      import_run=None, review_id=None, to_confirm=False):
+    now = now or datetime.date.today().isoformat()
+    src, dst = store.get("tournaments", src_id), store.get("tournaments", dst_id)
+    if not src or not dst or src_id == dst_id:
+        raise MergeError("tournois source et cible invalides")
+    if dst.get("status") != "active":
+        raise MergeError(f"le tournoi cible {dst_id} n'est pas actif (fusionné ou en attente)")
+    if src.get("status") not in ("active", "pending_review"):
+        raise MergeError(f"le tournoi {src_id} n'est pas fusionnable (statut {src.get('status')})")
+    merge_id = "g_" + _h(src_id, dst_id, import_run or review_id or "", now)
+    if store.get("merges", merge_id):
+        merge_id = "g_" + _h(merge_id, len(store.t["merges"]))
+    log = MergeLog(store)
+    conflicts, created_reviews = [], []
+    stats = {"entries_moved": 0, "entries_absorbed": 0, "matches_moved": 0, "matches_absorbed": 0,
+             "possible_duplicates": 0}
+    event = {"event": "merged_tournament", "merge": merge_id, "from": src_id, "to": dst_id, "at": now}
+    canonical = identities.resolver(store)
+    log.touch("tournaments", dst)
+    log.touch("tournaments", src)
+    target_before = {k: copy.deepcopy(dst.get(k)) for k in TOURNAMENT_FIELDS + ("external_ids", "sources")}
+
+    # ---- participations ----
+    dst_entries = [e for e in active(store.all("entries")) if e["tournament_id"] == dst_id]
+    by_ident = {canonical(e["player_id"]): e for e in dst_entries if e.get("player_id")}
+    remap, to_review = {}, []
+    for e in [e for e in active(store.all("entries")) if e["tournament_id"] == src_id]:
+        twin = by_ident.get(canonical(e["player_id"])) if e.get("player_id") else None
+        if twin:
+            absorb_entry(log, e, twin, conflicts, event)
+            remap[e["id"]] = twin["id"]
+            stats["entries_absorbed"] += 1
+            continue
+        log.touch("entries", e)
+        e["tournament_id"] = dst_id
+        e.setdefault("history", []).append(event)
+        stats["entries_moved"] += 1
+        cands = possible_duplicates(e, dst_entries, canonical)
+        if cands:
+            to_review.append((e, cands))
+
+    # ---- matchs ----
+    src_matches = [m for m in active(store.all("matches")) if m["tournament_id"] == src_id]
+    mv, ab = reattach_matches(store, log, src_matches, dst_id, remap, conflicts, event, f"fusion {merge_id}")
+    stats["matches_moved"], stats["matches_absorbed"] = mv, ab
+
+    # ---- cartes non reconnues ----
+    for u in store.all("unresolved"):
+        if u["tournament_id"] == src_id:
+            log.touch("unresolved", u)
+            u["tournament_id"] = dst_id
+            u["entry_id"] = remap.get(u["entry_id"], u["entry_id"])
+
+    # ---- doublons possibles de participations : jamais fusionnés sans décision humaine ----
+    for e, cands in to_review:
+        rid = "v_" + _h(merge_id, e["id"])
+        store.put("reviews", {"id": rid, "kind": "entry", "tournament_id": dst_id, "entry_id": e["id"],
+                              "level": "possible_duplicate", "merge_id": merge_id,
+                              "candidates": [{"id": d["id"], "reasons": _dup_reasons(e, d)} for d in cands],
+                              "status": "pending", "created_at": now, "decided_at": None, "decision": None,
+                              "target": None, "decided_by": None, "note": None, "history": []})
+        e["possible_duplicate_review"] = rid
+        created_reviews.append(rid)
+        stats["possible_duplicates"] += 1
+
+    # ---- tournoi ----
+    for k in TOURNAMENT_FIELDS:
+        if dst.get(k) is None and src.get(k) is not None:
+            dst[k] = src[k]
+        elif src.get(k) is not None and dst.get(k) != src[k]:
+            conflicts.append({"field": f"tournament.{k}", "kept": dst.get(k), "incoming": src[k]})
+    for s in src["sources"]:
+        if s not in dst["sources"]:
+            dst["sources"].append(s)
+    for k, v in (src.get("external_ids") or {}).items():
+        if k in dst["external_ids"] and dst["external_ids"][k] != v:
+            conflicts.append({"field": f"tournament.external_ids.{k}", "kept": dst["external_ids"][k], "incoming": v})
+        else:
+            dst["external_ids"][k] = v
+    dst.setdefault("history", []).append(dict(event, event="absorbed_tournament"))
+    src["status"], src["merged_into"] = "merged", dst_id
+    src.setdefault("history", []).append(event)
+
+    rec = {"id": merge_id, "kind": "tournament", "status": "applied", "import_run": import_run, "review": review_id,
+           "target": dst_id, "merged": src_id, "level": level, "score": score, "reasons": reasons,
+           "to_confirm": to_confirm, "conflicts": conflicts, "stats": stats, "at": now, "by": by,
+           "target_before": target_before,
+           "target_after": {k: copy.deepcopy(dst.get(k)) for k in TOURNAMENT_FIELDS + ("external_ids", "sources")},
+           "created_reviews": created_reviews, "created_links": [], "log": log.payload(),
+           "undone_at": None, "undone_by": None, "undo_reason": None}
+    store.put("merges", rec)
+    return rec
+
+
+# ------------------------------------------------- fusion de deux participations ----
+def merge_entries(store, entry_id, twin_id, *, by, now=None, review_id=None, link_identities=True):
+    """Décision humaine : deux participations d'un même tournoi sont le même joueur."""
+    now = now or datetime.date.today().isoformat()
+    e, twin = store.get("entries", entry_id), store.get("entries", twin_id)
+    if not e or not twin or e["id"] == twin["id"]:
+        raise MergeError("participations invalides")
+    if e.get("status", "active") != "active" or twin.get("status", "active") != "active":
+        raise MergeError("les deux participations doivent être actives")
+    if e["tournament_id"] != twin["tournament_id"]:
+        raise MergeError("les deux participations ne sont pas dans le même tournoi")
+    merge_id = "g_" + _h("entry", entry_id, twin_id, review_id or "", now)
+    log, conflicts = MergeLog(store), []
+    event = {"event": "merged_entry", "merge": merge_id, "at": now}
+    absorb_entry(log, e, twin, conflicts, event)
+    tid = twin["tournament_id"]
+    ms = [m for m in active(store.all("matches")) if m["tournament_id"] == tid and entry_id in (m["entry_a"], m.get("entry_b"))]
+    mv, ab = reattach_matches(store, log, ms, tid, {entry_id: twin["id"]}, conflicts, event, f"fusion {merge_id}")
+    for u in store.all("unresolved"):
+        if u["entry_id"] == entry_id:
+            log.touch("unresolved", u)
+            u["entry_id"] = twin["id"]
+    created_links = []
+    if link_identities and e.get("player_id") and twin.get("player_id") and e["player_id"] != twin["player_id"]:
+        lid = identities.link_id(e["player_id"], twin["player_id"])
+        existed = store.get("identity_links", lid)
+        if existed:
+            log.touch("identity_links", existed)
+        identities.link(store, e["player_id"], twin["player_id"], by=by, note=f"décision {review_id or merge_id}", now=now)
+        if not existed:
+            created_links.append(lid)
+    rec = {"id": merge_id, "kind": "entry", "status": "applied", "import_run": None, "review": review_id,
+           "target": twin["id"], "merged": e["id"], "tournament_id": tid, "level": "manual", "score": None,
+           "reasons": ["décision humaine : même joueur"], "to_confirm": False, "conflicts": conflicts,
+           "stats": {"matches_moved": mv, "matches_absorbed": ab}, "at": now, "by": by,
+           "target_before": None, "target_after": None, "created_reviews": [], "created_links": created_links,
+           "log": log.payload(), "undone_at": None, "undone_by": None, "undo_reason": None}
+    store.put("merges", rec)
+    return rec
+
+
+# ------------------------------------------------------------------- annulation ----
+def unmerge_problems(store, g):
+    problems = []
+    if g.get("status", "applied") != "applied":
+        return [f"la fusion {g['id']} n'est pas active (statut {g.get('status')})"]
+    if "log" not in g:
+        return [f"la fusion {g['id']} a été faite avant la journalisation : annulation automatique impossible"]
+    logged = {(i["table"], i["id"]) for i in g["log"]}
+    kind = g.get("kind", "tournament")
+    if kind == "tournament":
+        src, dst = store.get("tournaments", g["merged"]), store.get("tournaments", g["target"])
+        if not src or src.get("status") != "merged" or src.get("merged_into") != g["target"]:
+            problems.append(f"le tournoi {g['merged']} n'est plus fusionné dans {g['target']}")
+        if not dst:
+            problems.append(f"tournoi cible {g['target']} introuvable")
+        elif dst.get("status") != "active":
+            problems.append(f"le tournoi cible {g['target']} a été fusionné depuis dans {dst.get('merged_into')} : "
+                            "annuler d'abord cette fusion")
+        else:
+            ta, tb = g["target_after"], g["target_before"]
+            for k in TOURNAMENT_FIELDS:
+                if ta[k] != tb[k] and dst.get(k) != ta[k]:
+                    problems.append(f"le champ {k} du tournoi cible a été modifié depuis la fusion")
+            for k, v in ta["external_ids"].items():
+                if tb["external_ids"].get(k) != v and dst["external_ids"].get(k) != v:
+                    problems.append(f"l'identifiant externe {k} du tournoi cible a été modifié depuis la fusion")
+    for item in g["log"]:
+        if item["table"] == "tournaments":
+            continue
+        cur = store.get(item["table"], item["id"])
+        if cur is None:
+            problems.append(f"{item['id']} a disparu depuis la fusion")
+        elif rec_hash(cur) != item["after_hash"]:
+            runs = sorted({s.get("import_run") for s in cur.get("sources", []) if s.get("import_run")} -
+                          {s.get("import_run") for s in (item["before"] or {}).get("sources", [])})
+            problems.append(f"{item['id']} a été modifié depuis la fusion" + (f" (imports {', '.join(runs)})" if runs else ""))
+    # enregistrements ajoutés après la fusion qui référencent une participation à déplacer
+    to_move = {i["id"] for i in g["log"] if i["table"] == "entries" and i["before"] and
+               (i["before"]["tournament_id"] != (store.get("entries", i["id"]) or {}).get("tournament_id")
+                or i["before"].get("status", "active") != (store.get("entries", i["id"]) or {}).get("status", "active"))}
+    for m in active(store.all("matches")):
+        if ("matches", m["id"]) not in logged and (m["entry_a"] in to_move or m.get("entry_b") in to_move):
+            problems.append(f"le match {m['id']}, ajouté après la fusion, référence la participation "
+                            f"{m['entry_a'] if m['entry_a'] in to_move else m['entry_b']} qu'il faudrait restaurer")
+    for r in store.all("reviews"):
+        if r["status"] == "pending" and r.get("kind") == "entry" and r["id"] not in g.get("created_reviews", []):
+            refs = {r["entry_id"]} | {c["id"] for c in r["candidates"]}
+            if refs & to_move:
+                problems.append(f"la demande {r['id']}, créée après la fusion, concerne une participation à restaurer")
+    for lid in g.get("created_links", []):
+        lk = store.get("identity_links", lid)
+        if not lk or lk["status"] != "active" or len(lk["history"]) != 1:
+            problems.append(f"l'équivalence {lid} a été modifiée depuis la fusion")
+    return problems
+
+
+def unmerge(store, merge_id, *, by, reason, now=None, integrity=None):
+    """Annule une fusion. integrity(store) -> liste d'erreurs (vérifiée avant et après)."""
+    if not by or not reason:
+        raise MergeError("auteur et motif de l'annulation obligatoires")
+    now = now or datetime.date.today().isoformat()
+    g = store.get("merges", merge_id)
+    if not g:
+        raise MergeError(f"fusion inconnue : {merge_id}")
+    with store.transaction():
+        if integrity:
+            errs = integrity(store)
+            if errs:
+                raise UnmergeRefused(["données incohérentes avant l'annulation : " + e for e in errs])
+        problems = unmerge_problems(store, g)
+        if problems:
+            raise UnmergeRefused(problems)
+        event = {"event": "unmerge", "merge": merge_id, "at": now, "by": by, "reason": reason}
+        for item in g["log"]:
+            if item["table"] == "tournaments":
+                continue
+            cur = store.get(item["table"], item["id"])
+            restored = copy.deepcopy(item["before"])
+            if "history" in cur or "history" in restored:
+                restored["history"] = list(cur.get("history", [])) + [event]
+            store.put(item["table"], restored)
+        if g.get("kind", "tournament") == "tournament":
+            dst, src = store.get("tournaments", g["target"]), store.get("tournaments", g["merged"])
+            ta, tb = g["target_after"], g["target_before"]
+            for k in TOURNAMENT_FIELDS:
+                if ta[k] != tb[k]:
+                    dst[k] = tb[k]
+            for k, v in ta["external_ids"].items():
+                if tb["external_ids"].get(k) != v:
+                    if k in tb["external_ids"]:
+                        dst["external_ids"][k] = tb["external_ids"][k]
+                    else:
+                        del dst["external_ids"][k]
+            added = [s for s in ta["sources"] if s not in tb["sources"]]
+            dst["sources"] = [s for s in dst["sources"] if s not in added]
+            dst.setdefault("history", []).append(event)
+            src_before = next(i["before"] for i in g["log"] if i["table"] == "tournaments" and i["id"] == src["id"])
+            restored = copy.deepcopy(src_before)
+            restored["status"], restored["merged_into"] = "active", None   # séparé : décision humaine
+            restored["history"] = list(src.get("history", [])) + [event]
+            store.put("tournaments", restored)
+        for rid in g.get("created_reviews", []):
+            r = store.get("reviews", rid)
+            if r and r["status"] == "pending":
+                r["status"] = "cancelled"
+            if r:
+                r.setdefault("history", []).append(event)
+        for lid in g.get("created_links", []):
+            identities.revoke(store, lid, by=by, reason=f"annulation de {merge_id} : {reason}", now=now)
+        if g.get("review"):
+            r = store.get("reviews", g["review"])
+            if r:
+                r.setdefault("history", []).append(event)
+        g.update(status="undone", undone_at=now, undone_by=by, undo_reason=reason)
+        if integrity:
+            errs = integrity(store)
+            if errs:
+                raise UnmergeRefused(["l'annulation produirait des données incohérentes : " + e for e in errs])
+        return g

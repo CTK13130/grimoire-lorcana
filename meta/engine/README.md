@@ -15,7 +15,7 @@ meta-stats.json       statistiques générées, entièrement reconstructibles (�
 
 | Étape | Contenu | État |
 |---|---|---|
-| 1 | Stockage, sources, cartes, pseudonymisation, import, doublons, matchs | **fait, à valider** |
+| 1 | Stockage, sources, cartes, pseudonymisation, import, doublons, matchs ; lot de corrections 1 (C1 à C4) | **fait, à valider** |
 | 2 | Calculs statistiques, fiabilité, traçabilité, génération de `meta-stats.json` | à faire |
 | 3 | Identification des archétypes (signatures, regroupement, corrections manuelles) | à faire |
 | 4 | Connecteurs vers les sources (après vérification de leurs conditions) | à faire |
@@ -45,14 +45,15 @@ meta-stats.json       statistiques générées, entièrement reconstructibles (�
 | Table | Contenu principal |
 |---|---|
 | `sources` | `id`, `name`, `url`, `kind` (manual/api/recap/community_site), `tos_status` (allowed/unverified/forbidden), `tos_url`, `tos_checked_at`, `tos_notes`, `attribution` |
-| `tournaments` | `id`, `name`, `name_norm`, `date`, `format` (core/infinity/other), `period_id`, `country`, `organizer`, `players`, `structure` {rounds, best_of, top_cut}, `external_ids` {source: id}, `status` (active/pending_review/merged), `merged_into`, `sources[]` |
-| `entries` | `id`, `tournament_id`, `player_id` (pseudonyme ou null), `rank`, `record` {w,l,d}, `decklist_id`, `deck_complete`, `archetype_id` (étape 3), `status` (active/merged), `merged_into`, `history[]`, `sources[]` |
+| `tournaments` | `id`, `name`, `name_norm`, `date`, `format` (core/infinity/other), `period_id`, `country`, `organizer`, `players`, `structure` {rounds, best_of, top_cut}, `external_ids` {source: id}, `status` (active/pending_review/merged), `merged_into`, `history[]`, `sources[]` |
+| `entries` | `id`, `tournament_id`, `player_id` (pseudonyme ou null), `rank`, `record` {w,l,d}, `decklist_id`, `deck_complete`, `archetype_id` (étape 3), `status` (active/merged), `merged_into`, `possible_duplicate_review`, `history[]`, `sources[]` |
 | `decklists` | `id` (= empreinte du contenu), `fingerprint`, `functional_fingerprint` (par ckey), `cards[]` {card_id, qty, id_origin}, `total`, `inks`, `first_import_run` |
 | `matches` | `id`, `tournament_id`, `round`, `phase` (swiss/top), `entry_a`, `entry_b`, `outcome`, `winner`, `games` {a,b,draws}, `status` (active/merged), `merged_into`, `history[]`, `sources[]` |
 | `unresolved` | `id`, `line`, `qty`, `reason`, `tournament_id`, `entry_id`, `source_id`, `import_run`, `status` |
-| `reviews` | rapprochements incertains ou ambigus : `tournament_id`, `level` (uncertain/ambiguous), `candidates[]` {id, level, score, reasons}, `status`, `decision`, `target`, `decided_by`, `decided_at`, `note`, `conflicts` |
-| `merges` | journal des fusions : `target`, `merged`, `level`, `score`, `reasons`, `to_confirm`, `conflicts[]`, `at`, `by` |
-| `import_runs` | journal des imports : `input_sha256` (empreinte du contenu, pas de nom de fichier), source, date, compteurs, conflits, avertissements |
+| `reviews` | demandes de validation. `kind: "tournament"` : `tournament_id`, `level` (uncertain/ambiguous), `candidates[]` {id, level, score, reasons}. `kind: "entry"` : `entry_id`, `candidates[]` {id, reasons}, `merge_id`. Communs : `status` (pending/decided/cancelled), `decision`, `target`, `decided_by`, `decided_at`, `note`, `conflicts`, `history[]` |
+| `merges` | journal des fusions : `kind` (tournament/entry), `status` (applied/undone), `target`, `merged`, `level`, `score`, `reasons`, `to_confirm`, `conflicts[]`, `stats`, `log[]` {table, id, before, after_hash}, `target_before` / `target_after`, `created_reviews[]`, `created_links[]`, `at`, `by`, `undone_at`, `undone_by`, `undo_reason` |
+| `identity_links` | équivalences de pseudonymes validées à la main : `a`, `b`, `status` (active/revoked), `created_by`, `created_at`, `note`, `revoked_*`, `history[]` |
+| `import_runs` | journal des imports : `input_sha256` (empreinte du contenu, pas de nom de fichier), `pseudo_scheme`, source, date, `imported_as` (tournoi créé), `tournament_id` (tournoi final), `merge_id`, compteurs, conflits, avertissements |
 
 ## Format d'import (`lme-import/1`)
 
@@ -86,9 +87,9 @@ Cardmarket / TCGplayer (fichier LorcanaJSON anglais, option `--en`).
 
 | Niveau | Conditions | Action |
 |---|---|---|
-| **certain** | même identifiant d'événement chez la même source, ou nom + date + format + nombre de joueurs identiques sans organisateur contradictoire | fusion automatique |
-| **probable** | dates à 1 jour près, même format, noms très proches (≥ 0,80), joueurs compatibles (écart ≤ max(2, 5 %)) | fusion automatique, notée `to_confirm` dans `merges` |
-| **incertain** | dates à 3 jours près et noms proches (≥ 0,55), ou même organisateur le même jour | **pas de fusion** : tournoi `pending_review` + demande dans `reviews`, à trancher à la main |
+| **certain** | même identifiant d'événement chez la même source ; ou, avec un **organisateur commun clairement identifié** et sans pays différent : même nom informatif, même date, même format, même nombre de joueurs connu | fusion automatique |
+| **probable** | organisateur commun identifié, pas de pays différent, noms informatifs très proches (≥ 0,80) sans contradiction, dates à 1 jour près, même format, joueurs compatibles (écart ≤ max(2, 5 %)) | fusion automatique, notée `to_confirm` dans `merges` |
+| **incertain** | dates à 3 jours près et noms informatifs proches (≥ 0,55), ou même organisateur le même jour. C'est aussi le niveau **maximal** sans organisateur commun, avec des pays différents, des noms contradictoires, ou quand le candidat est lui-même en attente de validation | **pas de fusion** : tournoi `pending_review` + demande dans `reviews`, à trancher à la main |
 | **ambigu** | plusieurs candidats impossibles à départager : deux « certains », deux « probables » ou plus, un « probable » et un « incertain » à moins de 0,05 de score, ou un « certain » sans identifiant d'événement commun concurrencé par un « probable » proche | **pas de fusion** : demande de validation avec la liste des candidats ; le tournoi cible doit être choisi explicitement |
 
 Aucun candidat n'est jamais choisi arbitrairement. Un « certain » obtenu par identifiant
@@ -97,17 +98,61 @@ d'événement identique l'emporte sur les autres candidats.
 Un indice contradictoire fort (format différent, plus de 3 jours d'écart, nombre de joueurs
 très différent) exclut toute correspondance.
 
+**Noms (correction C1).** Les mots génériques (tournoi, weekly, cup, boutique, store, ligue…),
+les mots vides, les nombres et les lettres isolées ne sont pas des preuves. Un nom sans mot
+informatif (« Tournoi Lorcana », « Weekly », « Boutique A ») ne rapproche jamais deux
+événements. L'inclusion d'un nom dans l'autre ne compte que si le plus court a au moins deux
+mots informatifs. Deux noms qui ont chacun un élément absent de l'autre (« Boutique A » /
+« Boutique B ») se contredisent. Chaque candidat garde ses raisons : similarité, organisateur
+(common / different / missing), pays (same / different / unknown), écart de dates, joueurs,
+et le motif d'exclusion de la fusion automatique.
+
 ### Fusion (automatique ou validée à la main)
 
-- Les participations d'un même joueur (même pseudonyme) sont réunies ; les champs vides sont
+Un import est toujours enregistré dans son propre tournoi. S'il correspond de façon certaine
+ou probable à un tournoi existant, il y est fusionné par `merge.merge_tournaments()`, la même
+fonction que pour une fusion validée à la main : toutes les fusions sont journalisées de la
+même façon et toutes sont annulables.
+
+- Les participations sont réunies **uniquement si l'identité du joueur est établie** : même
+  pseudonyme, ou pseudonymes déclarés équivalents dans `identity_links`. Les champs vides sont
   complétés et les écarts journalisés comme conflits (valeur existante conservée).
+- **Participations sans identité établie (correction C3).** Le rang et la decklist ne suffisent
+  jamais (deux joueurs ex aequo peuvent avoir la même liste). Une participation qui ressemble à
+  une participation du tournoi cible (même rang, listes identiques ou absentes d'un côté) est
+  gardée séparément, marquée `possible_duplicate_review`, et une demande `kind: "entry"` est
+  créée. Décision : `same` (réunies, équivalence d'identité créée si les deux ont un pseudonyme,
+  annulable) ou `distinct`. Les participations d'un même fichier ne sont jamais réunies par
+  rang et liste.
 - Les matchs sont remappés vers les participations cibles puis remis dans l'ordre canonique.
   Un match devenu identique à un match existant (même phase, même ronde, mêmes participations)
   est réuni avec lui : sources cumulées, résultat inconnu complété, contradiction journalisée.
 - Rien n'est effacé : tournoi, participations et matchs absorbés restent dans `meta/db` avec
   `status: "merged"` et `merged_into`, et chaque enregistrement déplacé reçoit une ligne `history`.
   Les analyses ne liront que les enregistrements `status: "active"`.
-- Le journal `merges` garde le niveau, le score, les raisons, l'auteur et tous les conflits.
+- Le journal `merges` garde le niveau, le score, les raisons, l'auteur, tous les conflits, et
+  le journal de restauration : état exact « avant » de chaque enregistrement touché, empreinte
+  de son état « après » (hors historique), champs du tournoi cible avant / après.
+
+### Annulation d'une fusion (correction C2)
+
+`merge.unmerge(store, merge_id, by=, reason=, integrity=check)` ou
+`python3 -m meta.engine.cli unmerge g_xxx --by ctk --reason "…"`.
+
+- Les enregistrements touchés retrouvent leur état exact d'avant la fusion ; leur historique
+  est conservé et reçoit un événement `unmerge`. Le tournoi absorbé redevient actif et séparé.
+  Les sources ajoutées par la fusion sont retirées du tournoi cible, les champs qu'elle avait
+  remplis sont rétablis. Les demandes de doublon créées par la fusion et encore en attente
+  sont annulées (`cancelled`) ; les équivalences d'identité qu'elle a créées sont révoquées.
+- Les données ajoutées au tournoi cible **après** la fusion, sans lien avec elle, restent en place.
+- L'annulation est **refusée**, avec la liste des raisons, si : un enregistrement touché a été
+  modifié depuis (import ultérieur, décision, autre fusion) ; un match ou une demande créés
+  depuis référencent une participation à déplacer ; le tournoi cible a lui-même été fusionné
+  depuis (annuler d'abord cette fusion : les annulations se font dans l'ordre inverse) ; un
+  champ du tournoi cible posé par la fusion a changé ; la fusion n'a pas de journal.
+- L'intégrité complète est vérifiée avant et après ; toute anomalie annule l'opération.
+- Rien n'est supprimé : la fusion reste dans `merges` avec `status: "undone"`, l'auteur,
+  la date et le motif.
 
 Les decklists sont adressées par leur contenu : une liste identique n'est stockée qu'une fois.
 Un fichier déjà importé est reconnu (empreinte du contenu) et ignoré.
@@ -153,6 +198,16 @@ Les sources des deux enregistrements sont toujours cumulées.
 
 `player_id = "p_" + HMAC-SHA256(META_PSEUDO_KEY, nom normalisé)[:16]`.
 
+**Normalisation (schéma `pseudo-v2`, correction C4).** Forme Unicode, casse, accents, espaces,
+ponctuation et symboles sont neutralisés : « Alice Martin », « alice.martin »,
+« ALICE_MARTIN », « Alice-Martin », « Alicé Martin » donnent le même pseudonyme. Ne sont pas
+réunis automatiquement : inversion prénom/nom, initiales, surnoms, fautes de frappe, étiquettes
+d'équipe. Ces cas passent par la **table d'équivalences** `identity_links`, validée à la main
+(`link` / `unlink`, ou décision `same` sur une demande de doublon). Les participations gardent
+leur pseudonyme d'origine ; l'identité commune est calculée à la lecture, donc révoquer une
+équivalence ne réécrit rien. Les équivalences révoquées restent avec leur historique.
+`import_runs.pseudo_scheme` indique le schéma utilisé.
+
 Le nom du fichier importé n'est jamais enregistré (il peut contenir un nom de joueur ou de
 boutique) : `import_runs` garde l'identifiant de l'import et `input_sha256`, l'empreinte du
 contenu. Les tests vérifient qu'aucun nom de joueur n'apparaît dans les enregistrements,
@@ -168,6 +223,12 @@ export META_PSEUDO_KEY='…'                     # secret, 16 caractères minimu
 python3 -m meta.engine.cli import tournoi.json --cards www/data/cards.json [--en en.json] [--dry-run]
 python3 -m meta.engine.cli reviews             # rapprochements en attente
 python3 -m meta.engine.cli decide v_xxx merge --by ctk [--target t_xxx] --note "même tournoi, nom différent"
+python3 -m meta.engine.cli decide v_yyy same|distinct --by ctk [--target e_xxx]   # doublon de participation
+python3 -m meta.engine.cli merges              # fusions appliquées / annulées
+python3 -m meta.engine.cli unmerge g_xxx --by ctk --reason "tournois différents"
+python3 -m meta.engine.cli pseudo "Nom du joueur"   # affiche le pseudonyme, n'écrit rien
+python3 -m meta.engine.cli link p_aaa p_bbb --by ctk --note "même joueur (vérifié)"
+python3 -m meta.engine.cli unlink i_xxx --by ctk --reason "erreur"
 python3 -m meta.engine.cli check --cards www/data/cards.json   # intégrité de meta/db
 ```
 

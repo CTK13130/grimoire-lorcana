@@ -2,7 +2,12 @@
 
   python3 -m meta.engine.cli import FICHIER.json --cards www/data/cards.json [--en en.json] [--dry-run] [--anonymous]
   python3 -m meta.engine.cli reviews
-  python3 -m meta.engine.cli decide REVIEW_ID merge|distinct --by NOM [--target TOURNOI] [--note TEXTE]
+  python3 -m meta.engine.cli decide REVIEW_ID merge|same|distinct --by NOM [--target ID] [--note TEXTE]
+  python3 -m meta.engine.cli merges                      # fusions appliquées / annulées
+  python3 -m meta.engine.cli unmerge MERGE_ID --by NOM --reason TEXTE
+  python3 -m meta.engine.cli pseudo "Nom du joueur"      # affiche le pseudonyme (rien n'est écrit)
+  python3 -m meta.engine.cli link P_A P_B --by NOM [--note TEXTE]
+  python3 -m meta.engine.cli unlink LINK_ID --by NOM --reason TEXTE
   python3 -m meta.engine.cli check --cards www/data/cards.json
 
 Options communes : --db meta/db (dossier des données brutes)
@@ -11,59 +16,16 @@ import argparse
 import json
 import sys
 
+from . import identities
 from .cards import CardIndex
+from .identities import IdentityError
 from .importer import ImportError_, run_import
-from .pseudo import PseudoKeyMissing
+from .integrity import check  # noqa: F401 (réexporté)
+from .merge import MergeError, UnmergeRefused, unmerge
+from .pseudo import PseudoKeyMissing, get_key, pseudonym
 from .review import ReviewError, decide, pending
-from .sources import SourceRefused, validate_source
+from .sources import SourceRefused
 from .store import Store
-
-
-def check(store, index):
-    """Contrôle d'intégrité de meta/db/ (références, cartes, sources)."""
-    errs = []
-    for s in store.all("sources"):
-        errs += validate_source(s)
-    T = store.t
-    for e in store.all("entries"):
-        if e["tournament_id"] not in T["tournaments"]:
-            errs.append(f"{e['id']} : tournoi inconnu")
-        if e.get("decklist_id") and e["decklist_id"] not in T["decklists"]:
-            errs.append(f"{e['id']} : decklist inconnue")
-    for d in store.all("decklists"):
-        for c in d["cards"]:
-            if c["card_id"] not in index.by_id:
-                errs.append(f"{d['id']} : carte {c['card_id']} absente de la base")
-    for m in store.all("matches"):
-        for k in ("entry_a", "entry_b"):
-            if m.get(k) and m[k] not in T["entries"]:
-                errs.append(f"{m['id']} : {k} inconnu")
-    for t in store.all("tournaments"):
-        for p in t["sources"]:
-            if p["source_id"] not in T["sources"]:
-                errs.append(f"{t['id']} : source inconnue {p['source_id']}")
-        if t.get("status") == "merged" and t.get("merged_into") not in T["tournaments"]:
-            errs.append(f"{t['id']} : fusionné dans un tournoi inconnu")
-    for name in ("entries", "matches"):
-        for r in store.all(name):
-            if r.get("status", "active") == "merged" and r.get("merged_into") not in T[name]:
-                errs.append(f"{r['id']} : fusionné dans un enregistrement inconnu")
-            if r.get("status", "active") == "active":
-                t = T["tournaments"].get(r["tournament_id"])
-                if t and t.get("status") == "merged":
-                    errs.append(f"{r['id']} : actif mais rattaché au tournoi fusionné {t['id']}")
-    seen = {}
-    for m in store.all("matches"):
-        if m.get("status", "active") != "active":
-            continue
-        k = (m["tournament_id"], m.get("phase"), m.get("round"), m["entry_a"], m.get("entry_b"))
-        if k in seen:
-            errs.append(f"{m['id']} : doublon actif de {seen[k]}")
-        seen[k] = m["id"]
-    for r in store.all("reviews"):
-        if r["tournament_id"] not in T["tournaments"]:
-            errs.append(f"{r['id']} : tournoi inconnu")
-    return errs
 
 
 def main(argv=None):
@@ -79,10 +41,26 @@ def main(argv=None):
     sub.add_parser("reviews")
     pd = sub.add_parser("decide")
     pd.add_argument("review_id")
-    pd.add_argument("decision", choices=["merge", "distinct"])
+    pd.add_argument("decision", choices=["merge", "same", "distinct"])
     pd.add_argument("--by", required=True)
     pd.add_argument("--target")
     pd.add_argument("--note")
+    sub.add_parser("merges")
+    pu = sub.add_parser("unmerge")
+    pu.add_argument("merge_id")
+    pu.add_argument("--by", required=True)
+    pu.add_argument("--reason", required=True)
+    pp = sub.add_parser("pseudo")
+    pp.add_argument("name")
+    pl = sub.add_parser("link")
+    pl.add_argument("a")
+    pl.add_argument("b")
+    pl.add_argument("--by", required=True)
+    pl.add_argument("--note")
+    pn = sub.add_parser("unlink")
+    pn.add_argument("link_id")
+    pn.add_argument("--by", required=True)
+    pn.add_argument("--reason", required=True)
     pc = sub.add_parser("check")
     pc.add_argument("--cards", required=True)
     a = ap.parse_args(argv)
@@ -101,11 +79,36 @@ def main(argv=None):
         elif a.cmd == "decide":
             print(json.dumps(decide(store, a.review_id, a.decision, by=a.by, target=a.target, note=a.note), ensure_ascii=False, indent=2))
             store.save()
+        elif a.cmd == "merges":
+            print(json.dumps([{k: g.get(k) for k in ("id", "kind", "status", "level", "target", "merged", "at", "by",
+                                                     "to_confirm", "undone_at")} for g in store.all("merges")],
+                             ensure_ascii=False, indent=2))
+        elif a.cmd == "unmerge":
+            g = unmerge(store, a.merge_id, by=a.by, reason=a.reason, integrity=check)
+            print(json.dumps({"undone": g["id"], "status": g["status"]}, ensure_ascii=False))
+            store.save()
+        elif a.cmd == "pseudo":
+            print(pseudonym(a.name, get_key()))
+        elif a.cmd == "link":
+            with store.transaction():
+                print(json.dumps(identities.link(store, a.a, a.b, by=a.by, note=a.note), ensure_ascii=False, indent=2))
+                errs = check(store)
+                if errs:
+                    raise IdentityError("; ".join(errs))
+            store.save()
+        elif a.cmd == "unlink":
+            with store.transaction():
+                print(json.dumps(identities.revoke(store, a.link_id, by=a.by, reason=a.reason), ensure_ascii=False, indent=2))
+                errs = check(store)
+                if errs:
+                    raise IdentityError("; ".join(errs))
+            store.save()
         elif a.cmd == "check":
             errs = check(store, CardIndex.load(a.cards))
             print("\n".join(errs) or "OK")
             return 1 if errs else 0
-    except (ImportError_, SourceRefused, PseudoKeyMissing, ReviewError, ValueError) as e:
+    except (ImportError_, SourceRefused, PseudoKeyMissing, ReviewError, MergeError, UnmergeRefused,
+            IdentityError, ValueError) as e:
         print("ERREUR :", e, file=sys.stderr)
         return 2
     return 0

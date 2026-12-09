@@ -6,14 +6,25 @@
 - La clé vient de la variable d'environnement META_PSEUDO_KEY (secret GitHub en CI).
   Elle doit rester la même dans le temps pour qu'un joueur garde le même pseudonyme.
 - Sans clé, l'import refuse les noms de joueurs (option --anonymous pour les ignorer).
+
+Normalisation (schéma « pseudo-v2 », correction C4)
+---------------------------------------------------
+Seules des variantes de présentation sont réunies, jamais des noms simplement ressemblants :
+  - forme Unicode (NFKC), casse, accents ;
+  - espaces et ponctuation supprimés (« Alice Martin », « alice.martin », « ALICE_MARTIN »,
+    « Alice-Martin », « alice  martin » -> même pseudonyme) ;
+  - symboles et émojis supprimés.
+Ne sont PAS réunis automatiquement : inversion prénom/nom, initiales, surnoms, fautes de frappe,
+étiquettes d'équipe. Ces cas passent par la table d'équivalences validée à la main
+(identities.py, meta/db/identity_links.jsonl).
 """
 import hashlib
 import hmac
 import os
-import re
 import unicodedata
 
 ENV = "META_PSEUDO_KEY"
+SCHEME = "pseudo-v2"
 
 
 class PseudoKeyMissing(Exception):
@@ -22,7 +33,8 @@ class PseudoKeyMissing(Exception):
 
 def normalize_player(name):
     s = unicodedata.normalize("NFKC", str(name or "")).casefold()
-    return re.sub(r"\s+", " ", s).strip()
+    s = unicodedata.normalize("NFD", s)
+    return "".join(c for c in s if c.isalnum() and not unicodedata.combining(c))
 
 
 def get_key():

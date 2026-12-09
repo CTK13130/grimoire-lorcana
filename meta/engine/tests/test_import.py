@@ -111,7 +111,8 @@ class ImportTests(TmpMixin, unittest.TestCase):
         rep = run_import(self.store, self.index, d2)
         self.assertEqual(rep["counts"]["tournaments_merged"], 1)
         self.assertEqual(rep["counts"]["entries_merged"], 1)
-        self.assertIn({"field": "entry.rank", "entry": rep["conflicts"][0]["entry"], "kept": 2, "incoming": 3}, rep["conflicts"])
+        c = next(c for c in rep["conflicts"] if c["field"] == "entry.rank")
+        self.assertEqual((c["kept"], c["incoming"]), (2, 3))
         bob = [e for e in self.store.all("entries") if e["rank"] == 2]
         self.assertEqual(len(bob), 1)
         self.assertEqual(len(bob[0]["sources"]), 2)

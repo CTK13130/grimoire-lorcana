@@ -5,7 +5,8 @@ import os
 import unittest
 from unittest import mock
 
-from meta.engine import review as R
+from meta.engine import merge as MG
+from meta.engine import review as R  # noqa: F401
 from meta.engine import store as S
 from meta.engine.cli import check
 from meta.engine.dedup import AMBIGUITY_MARGIN, best_match
@@ -49,8 +50,8 @@ class AmbiguiteTests(unittest.TestCase):
         self.assertEqual(r["level"], "ambiguous")
 
     def test_probable_et_incertain_proches_ambigu(self):
-        new = dict(NEW, name="Lanternes Cup", date="2026-12-07")
-        cands = [T("t_a", name="Lanternes Cup Noel"), T("t_b", name="Lanternes Cup Noel", date="2026-12-09")]
+        new = dict(NEW, name="Coupe des Lanternes Etoilees", date="2026-12-07")
+        cands = [T("t_a", name="Coupe des Lanternes Etoilees"), T("t_b", name="Coupe des Lanternes Etoilees", date="2026-12-10")]
         r = best_match(new, cands)
         lv = {c["id"]: (c["level"], c["score"]) for c in r["candidates"]}
         self.assertEqual(lv["t_a"][0], "probable")
@@ -79,9 +80,9 @@ class AmbiguiteTests(unittest.TestCase):
 
 class AmbiguiteImportTests(TmpMixin, unittest.TestCase):
     def _two_targets(self):
-        run_import(self.store, self.index, doc(matches=[]), now="2026-12-09")
+        run_import(self.store, self.index, doc(matches=[], tournament={"name": "Coupe des Lanternes Etoilees"}), now="2026-12-09")
         run_import(self.store, self.index, doc(collected_at="2026-12-09", matches=[],
-                   tournament={"date": "2026-12-08", "name": "Tournoi des Lanternes Noël"}), now="2026-12-09")
+                   tournament={"date": "2026-12-08", "name": "Coupe des Lanternes Etoilees"}), now="2026-12-09")
         # le second est incertain (2 jours) -> séparé
         rid = pending(self.store)[0]["id"]
         decide(self.store, rid, "distinct", by="ctk")
@@ -89,7 +90,7 @@ class AmbiguiteImportTests(TmpMixin, unittest.TestCase):
     def test_import_ambigu_demande_validation(self):
         self._two_targets()
         rep = run_import(self.store, self.index, doc(collected_at="2026-12-10", matches=[],
-                         tournament={"date": "2026-12-07", "name": "Tournoi des Lanternes Noël"}))
+                         tournament={"date": "2026-12-07", "name": "Coupe des Lanternes Etoilees"}))
         self.assertEqual(rep["review"]["level"], "ambiguous")
         self.assertEqual(rep["tournament_status"], "pending_review")
         self.assertEqual(len(rep["review"]["candidates"]), 2)
@@ -138,7 +139,7 @@ class FusionManuelleTests(TmpMixin, unittest.TestCase):
         r = decide(self.store, rep["review"]["id"], "merge", by="ctk")
         mc = [c for c in r["conflicts"] if c["field"] == "match.result"]
         self.assertEqual(len(mc), 1)
-        g = self.store.get("merges", "g_" + rep["review"]["id"][2:])
+        g = self.store.get("merges", r["merge_id"])
         self.assertIn(mc[0], g["conflicts"])
         alice = next(e for e in self._active("entries", dst) if e["rank"] == 1)
         m = next(m for m in self._active("matches", dst) if m["round"] == 1)
@@ -236,7 +237,7 @@ class TransactionTests(TmpMixin, unittest.TestCase):
         run_import(self.store, self.index, doc())
         rep = run_import(self.store, self.index, doc(collected_at="2026-12-10", tournament={"date": "2026-12-09"}))
         before = state(self.store)
-        with mock.patch.object(R, "merge_match_into", side_effect=RuntimeError("panne simulée")):
+        with mock.patch.object(MG, "merge_match_into", side_effect=RuntimeError("panne simulée")):
             with self.assertRaises(RuntimeError):
                 decide(self.store, rep["review"]["id"], "merge", by="ctk")
         self.assertEqual(state(self.store), before)

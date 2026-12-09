@@ -10,9 +10,13 @@ Modules :
   pseudo    pseudonymisation des joueurs
   dedup     rapprochement des tournois (certain / probable / incertain) et empreintes de decks
   matches   modèle des résultats de matchs
+  records   opérations élémentaires partagées (matchs, empreintes)
+  identities équivalences de pseudonymes validées à la main
+  merge     fusions journalisées et annulation
+  integrity contrôle d'intégrité de meta/db
   importer  import normalisé d'un fichier de tournoi
   review    file de validation manuelle
   cli       ligne de commande (python3 -m meta.engine.cli)
 """
 
-ENGINE_VERSION = "0.1.0"
+ENGINE_VERSION = "0.2.0"

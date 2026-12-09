@@ -149,7 +149,7 @@ class ScoreImportTests(Base):
                          matches=[{"round": 1, "a": "Alice Martin", "b": "Bob", "result": "win", "games": [2, 0]}]))
         r = decide(self.store, rep["review"]["id"], "merge", by="ctk")
         self.assertEqual([c["field"] for c in r["conflicts"]], ["match.games"])
-        self.assertIn(r["conflicts"][0], self.store.get("merges", "g_" + rep["review"]["id"][2:])["conflicts"])
+        self.assertIn(r["conflicts"][0], self.store.get("merges", r["merge_id"])["conflicts"])
 
 
 # ------------------------------------------------------- 4. confidentialité ----------

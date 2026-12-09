@@ -1,24 +1,35 @@
 """Dédoublonnage.
 
-Tournois — trois niveaux de correspondance entre un tournoi importé et un tournoi existant :
+Tournois — niveaux de correspondance entre un tournoi importé et un tournoi existant :
 
-  certain   même identifiant d'événement dans la même source,
-            ou même nom normalisé + même date + même format + même nombre de joueurs connu
-            (et pas d'organisateur contradictoire)
+  certain   même identifiant d'événement chez la même source,
+            ou, avec un organisateur commun clairement identifié : même nom informatif,
+            même date, même format, même nombre de joueurs connu, pas de pays différent
             -> fusion automatique
-  probable  dates à 1 jour près, même format, noms très proches (similarité >= 0,80),
-            nombres de joueurs compatibles (écart <= max(2, 5 %) ou l'un inconnu),
-            pas d'organisateur contradictoire
+  probable  organisateur commun clairement identifié, pas de pays différent, noms informatifs
+            très proches (>= 0,80) sans élément contradictoire, dates à 1 jour près, même format,
+            nombres de joueurs compatibles (écart <= max(2, 5 %) ou l'un inconnu)
             -> fusion automatique, signalée « à confirmer » dans le journal des fusions
-  incertain dates à 3 jours près, format compatible, et noms proches (>= 0,55)
-            ou même organisateur le même jour
-            -> aucune fusion : le tournoi est mis « en attente » et une demande de validation
-               manuelle est créée (meta/db/reviews.jsonl)
+  incertain dates à 3 jours près, format compatible, et noms informatifs proches (>= 0,55)
+            ou même organisateur le même jour ; c'est aussi le niveau maximal quand il manque
+            un organisateur commun, quand les pays diffèrent ou quand les noms se contredisent
+            -> aucune fusion : tournoi « en attente » et demande de validation manuelle
   ambigu    plusieurs candidats plausibles impossibles à départager (voir best_match)
             -> aucune fusion, validation manuelle avec la liste des candidats
 
+Règles de prudence sur les noms (correction C1) :
+  - les mots génériques (tournoi, weekly, cup, boutique, store, ligue…), les mots vides,
+    les nombres et les lettres isolées ne sont pas « informatifs » ;
+  - un nom sans mot informatif (« Tournoi Lorcana », « Weekly », « Boutique A ») ne constitue
+    jamais une preuve de correspondance ;
+  - l'inclusion d'un nom dans l'autre ne compte que si le plus court a au moins deux mots
+    informatifs ;
+  - deux noms qui ont chacun un élément absent de l'autre (« Boutique A » / « Boutique B »,
+    « … Paris » / « … Lyon ») se contredisent : pas de fusion automatique.
+
 Un indice contradictoire fort (formats différents, nombres de joueurs très différents,
-dates à plus de 3 jours) exclut toute correspondance.
+dates à plus de 3 jours) exclut toute correspondance. Chaque candidat garde ses raisons
+(noms, organisateur, pays, dates, joueurs) dans la demande de validation ou le journal.
 
 Decklists — adressées par leur contenu : empreinte SHA-1 des couples (identifiant, quantité) triés.
 Deux joueurs avec exactement la même liste partagent le même enregistrement.
@@ -32,26 +43,68 @@ import re
 
 from .cards import strip_accents
 
-STOP = {"lorcana", "disney", "tournament", "tournoi", "the", "de", "du", "la", "le", "les", "des", "at", "a", "@", "tcg"}
+# mots vides : ignorés partout
+# (les lettres isolées ne sont pas des mots vides : « Boutique A » / « Boutique B » doivent se contredire)
+STOP = {"the", "de", "du", "la", "le", "les", "des", "at", "au", "aux", "of", "en", "et", "and", "chez", "by", "par"}
+# mots génériques : gardés pour détecter les contradictions, jamais comptés comme preuve
+GENERIC = {
+    "lorcana", "disney", "tcg", "tournament", "tournaments", "tournoi", "tournois", "weekly", "hebdo",
+    "hebdomadaire", "monthly", "mensuel", "mensuelle", "daily", "cup", "coupe", "league", "ligue",
+    "challenge", "championship", "championnat", "championnats", "set", "store", "boutique", "magasin",
+    "shop", "open", "event", "evenement", "casual", "competitif", "competitive", "local", "locale",
+    "night", "soiree", "saison", "season", "core", "infinity", "constructed", "construit", "draft",
+    "sealed", "scelle", "game", "games", "jeu", "jeux", "qualifier", "qualif", "top", "final", "finale",
+    "edition", "special", "speciale", "play", "hub", "ravensburger", "official", "officiel", "officielle",
+    "premier", "regional", "regionals", "national", "nationals", "lundi", "mardi", "mercredi", "jeudi",
+    "vendredi", "samedi", "dimanche", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday",
+    "sunday",
+}
+MIN_TOKENS_FOR_INCLUSION = 2
+
+
+def _tokens(s):
+    s = strip_accents(str(s or "").lower())
+    return [w for w in re.sub(r"[^a-z0-9]+", " ", s).split() if w not in STOP]
 
 
 def norm_title(s):
-    s = strip_accents(str(s or "").lower())
-    s = re.sub(r"[^a-z0-9]+", " ", s)
-    return " ".join(w for w in s.split() if w not in STOP)
+    return " ".join(_tokens(s))
+
+
+def informative(tokens):
+    return [w for w in tokens if w not in GENERIC and not w.isdigit() and len(w) >= 3]
+
+
+def name_analysis(a, b):
+    """Analyse de deux noms de tournoi.
+    Retourne {"similarity", "evidence" (bool), "conflict" (bool), "reasons" [..]}."""
+    ta, tb = _tokens(a), _tokens(b)
+    ia, ib = informative(ta), informative(tb)
+    reasons = []
+    conflict = bool(set(ta) - set(tb)) and bool(set(tb) - set(ta))
+    if conflict:
+        reasons.append("noms contradictoires : " + ", ".join(sorted(set(ta) ^ set(tb))))
+    if not ia or not ib:
+        reasons.append("nom générique ou trop court : aucune preuve par le nom")
+        return {"similarity": 0.0, "evidence": False, "conflict": conflict, "reasons": reasons}
+    sa, sb = " ".join(ia), " ".join(ib)
+    if sa == sb:
+        sim = 1.0
+    else:
+        seq = difflib.SequenceMatcher(None, sa, sb).ratio()
+        A, B = set(ia), set(ib)
+        jac = len(A & B) / len(A | B)
+        inc = 0.0
+        small, big = (A, B) if len(A) <= len(B) else (B, A)
+        if len(small) >= MIN_TOKENS_FOR_INCLUSION and small <= big:
+            inc = 0.9   # le nom le plus court (au moins deux mots informatifs) est contenu dans l'autre
+        sim = round(max(seq, jac, inc), 4)
+    reasons.append(f"similarité des noms {sim:.2f}")
+    return {"similarity": sim, "evidence": True, "conflict": conflict, "reasons": reasons}
 
 
 def name_similarity(a, b):
-    a, b = norm_title(a), norm_title(b)
-    if not a or not b:
-        return 0.0
-    if a == b:
-        return 1.0
-    seq = difflib.SequenceMatcher(None, a, b).ratio()
-    ta, tb = set(a.split()), set(b.split())
-    jac = len(ta & tb) / len(ta | tb)
-    inc = 0.9 * len(ta & tb) / min(len(ta), len(tb))  # un nom contenu dans l'autre (« … 2026 », « … Top 8 »)
-    return round(max(seq, jac, inc), 4)
+    return name_analysis(a, b)["similarity"]
 
 
 def _days(a, b):
@@ -68,14 +121,27 @@ def _players_ok(pa, pb, strict):
     return abs(pa - pb) <= max(2, round(0.05 * max(pa, pb)))
 
 
-def _org_conflict(a, b):
-    oa, ob = norm_title(a.get("organizer")), norm_title(b.get("organizer"))
-    return bool(oa and ob and oa != ob and name_similarity(oa, ob) < 0.8)
+def _key(s):
+    return re.sub(r"[^a-z0-9]", "", strip_accents(str(s or "").lower()))
+
+
+def organizer_relation(a, b):
+    """common (même organisateur, clairement identifié des deux côtés) | different | missing."""
+    oa, ob = _key(a.get("organizer")), _key(b.get("organizer"))
+    if not oa or not ob:
+        return "missing"
+    return "common" if oa == ob else "different"
+
+
+def country_relation(a, b):
+    ca, cb = _key(a.get("country")), _key(b.get("country"))
+    if not ca or not cb:
+        return "unknown"
+    return "same" if ca == cb else "different"
 
 
 def match_level(new, old):
     """Retourne (niveau, score, raisons). niveau : certain | probable | uncertain | None."""
-    reasons = []
     for sid, eid in (new.get("external_ids") or {}).items():
         if eid and (old.get("external_ids") or {}).get(sid) == eid:
             return "certain", 1.0, [f"même identifiant {sid}:{eid}"]
@@ -84,26 +150,40 @@ def match_level(new, old):
         return None, 0.0, ["formats différents"]
     try:
         d = _days(new["date"], old["date"])
-    except (KeyError, ValueError):
+    except (KeyError, ValueError, TypeError):
         return None, 0.0, ["date manquante"]
     if d > 3:
         return None, 0.0, ["dates éloignées"]
     pa, pb = new.get("players"), old.get("players")
     if pa and pb and abs(pa - pb) > max(8, 0.25 * max(pa, pb)):
         return None, 0.0, ["nombres de joueurs très différents"]
-    sim = name_similarity(new.get("name"), old.get("name"))
-    org_conflict = _org_conflict(new, old)
-    reasons.append(f"similarité des noms {sim:.2f}, écart {d} j")
-    if (norm_title(new.get("name")) == norm_title(old.get("name")) and d == 0 and fa == fb
-            and _players_ok(pa, pb, strict=True) and not org_conflict):
-        return "certain", 1.0, reasons + ["nom, date, format et joueurs identiques"]
-    if d <= 1 and fa == fb and sim >= 0.80 and _players_ok(pa, pb, strict=False) and not org_conflict:
+    na = name_analysis(new.get("name"), old.get("name"))
+    org = organizer_relation(new, old)
+    country = country_relation(new, old)
+    sim = na["similarity"]
+    reasons = na["reasons"] + [f"écart {d} j", f"organisateur : {org}", f"pays : {country}",
+                               f"joueurs : {pa if pa is not None else '?'} / {pb if pb is not None else '?'}"]
+    auto_ok = org == "common" and country != "different" and na["evidence"] and not na["conflict"]
+    if not auto_ok:
+        why = []
+        if org != "common":
+            why.append("pas d'organisateur commun identifié")
+        if country == "different":
+            why.append("pays différents")
+        if na["conflict"]:
+            why.append("noms contradictoires")
+        if not na["evidence"]:
+            why.append("nom insuffisant")
+        reasons.append("fusion automatique exclue : " + ", ".join(why))
+    if auto_ok and sim == 1.0 and set(_tokens(new.get("name"))) == set(_tokens(old.get("name"))) \
+            and d == 0 and _players_ok(pa, pb, strict=True):
+        return "certain", 1.0, reasons + ["nom, date, format, organisateur et joueurs identiques"]
+    if auto_ok and d <= 1 and sim >= 0.80 and _players_ok(pa, pb, strict=False):
         return "probable", sim, reasons
-    same_org_day = d == 0 and norm_title(new.get("organizer")) and norm_title(new.get("organizer")) == norm_title(old.get("organizer"))
-    if sim >= 0.55 or same_org_day:
-        if org_conflict:
-            reasons.append("organisateurs différents")
+    if na["evidence"] and sim >= 0.55:
         return "uncertain", sim, reasons
+    if org == "common" and d == 0:
+        return "uncertain", max(sim, 0.5), reasons + ["même organisateur le même jour"]
     return None, sim, reasons
 
 
@@ -124,6 +204,7 @@ def best_match(new, candidates):
       - deux candidats « probables » ou plus                           -> ambiguous
       - un « probable » et un « incertain » de score quasi égal        -> ambiguous
       - seulement des « incertains »                                   -> uncertain
+      - un candidat encore en attente de validation est toujours ramené à « incertain »
     « ambiguous » et « uncertain » exigent une validation manuelle.
     """
     found = []
@@ -131,6 +212,9 @@ def best_match(new, candidates):
         if old.get("status") == "merged":
             continue
         lvl, score, why = match_level(new, old)
+        if lvl and old.get("status") == "pending_review":
+            # un tournoi lui-même en attente de décision ne peut pas recevoir de fusion automatique
+            lvl, why = "uncertain", why + ["candidat en attente de validation : fusion automatique impossible"]
         if lvl:
             found.append({"id": old["id"], "level": lvl, "score": score, "reasons": why, "_t": old})
     if not found:

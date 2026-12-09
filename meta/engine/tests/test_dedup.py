@@ -39,7 +39,9 @@ class NiveauxTests(unittest.TestCase):
         self.assertIsNone(match_level(T(name="Coupe de Noël", organizer="Autre"), T())[0])
 
     def test_similarite(self):
-        self.assertEqual(name_similarity("Disney Lorcana Tournoi X", "x"), 1.0)
+        # C1 : un nom fait uniquement de mots génériques ou trop courts n'est jamais une preuve
+        self.assertEqual(name_similarity("Disney Lorcana Tournoi X", "x"), 0.0)
+        self.assertEqual(name_similarity("Tournoi des Lanternes", "Lanternes"), 1.0)
         self.assertLess(name_similarity("Coupe de Noël", "Tournoi des Lanternes"), 0.55)
 
 
@@ -49,7 +51,8 @@ class FusionTests(TmpMixin, unittest.TestCase):
         rep = run_import(self.store, self.index, doc(collected_at="2026-12-10",
                          tournament={"name": "Tournoi Lanternes 2026", "date": "2026-12-07", "players": 17}, matches=[]))
         self.assertEqual(rep["counts"]["tournaments_merged"], 1)
-        self.assertEqual(len(self.store.all("tournaments")), 1)
+        # le tournoi importé est gardé (statut « merged ») pour pouvoir annuler la fusion
+        self.assertEqual(len([t for t in self.store.all("tournaments") if t["status"] == "active"]), 1)
         g = self.store.all("merges")[0]
         self.assertEqual((g["level"], g["to_confirm"]), ("probable", True))
         self.assertEqual(rep["counts"]["entries_new"], 0)  # mêmes joueurs : participations réunies
