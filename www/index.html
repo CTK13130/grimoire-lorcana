@@ -391,7 +391,6 @@ textarea.in{min-height:120px;font-family:ui-monospace,monospace;font-size:14px}
 <button data-a="go" data-v="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>Recherche</button>
 <button data-a="go" data-v="decks"><svg viewBox="0 0 24 24"><path d="M7 4h10l3 4-8 12L4 8z"/><path d="M4 8h16M12 20 9 8l3-4 3 4z"/></svg>Decks</button>
 <button data-a="go" data-v="mkt"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>Souhaits</button>
-<button data-a="go" data-v="cfg"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Réglages</button>
 </nav>
 
 <style>
@@ -777,6 +776,8 @@ html.lowfx .oke svg{animation:none}
 #main .btn,#main .btn.sm,#main .seg button,#main .seg2 button,.top button{min-height:44px!important}
 .top button{min-width:44px!important}
 .rfr{width:44px!important;height:44px!important}.lmenu{min-height:44px}.lnk.ctr{min-height:44px}
+.rfr.rrf{right:auto;left:62px}
+.cfgh{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px}.cfgh .ptitle{margin:0}.cfgh .btn{width:44px;padding:0;justify-content:center}
 </style>
 <div class="ov" id="ov" data-a="close"></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true"></section>
@@ -1388,7 +1389,7 @@ function vHome(){
   const mrow=x=>{const c=BY[x.id];return `<div class="it"><span class="dot" style="background:${dotBg(c||{})}"></span><div><button class="nm" data-a="card" data-id="${esc(x.id)}">${esc(c?full(c):x.id)}</button><div class="sub">×${owned(x.id)} · ${esc(x.id)}</div></div><b class="num ${x.d>0?'up':'dn'}">${x.d>0?'+':''}${E(x.d)}</b></div>`};
   const sets=SETS.map(s=>{const all=CARDS.filter(c=>c.set===s.code),own=all.filter(c=>owned(c.id)).length;return {s,all:all.length,own}}).filter(x=>x.all);
   const src=online===true||PRICES?'Cotes Cardmarket (moyenne 30 jours)':online===false?'Cotes en ligne indisponibles ici : prix manuels et forfaits utilisés':'Cotes du dernier relevé';
-  return `<section class="hero"><button class="rfr rsc" data-a="scan" aria-label="Scanner une carte"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><rect x="8" y="7" width="8" height="10" rx="1.5"/></svg></button><button class="rfr${RFR?' on':''}" data-a="refresh" aria-label="Rafraîchir les cotes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 21v-5h-5"/></svg></button>${(()=>{return carHTML()})()}<div class="bigv"><span class="gico" aria-hidden="true"><svg viewBox="0 0 48 48"><defs><linearGradient id="gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe7a3"/><stop offset=".5" stop-color="#e2a93b"/><stop offset="1" stop-color="#9b6514"/></linearGradient></defs><path d="M10 6h26a4 4 0 0 1 4 4v30a2 2 0 0 1-2 2H12a4 4 0 0 1-4-4V8a2 2 0 0 1 2-2z" fill="url(#gg)"/><path d="M12 36h27M12 36a2 2 0 0 0 0 4" fill="none" stroke="#5a3a0a" stroke-width="1.6" opacity=".55"/><path d="M24 13l2.2 5.3 5.6.4-4.3 3.6 1.4 5.5L24 24.8l-4.9 3 1.4-5.5-4.3-3.6 5.6-.4z" fill="#fff8e1" opacity=".95"/><rect x="11" y="9" width="2" height="25" rx="1" fill="#fff" opacity=".35"/></svg></span><div class="big num">${E(t.v)}</div></div>
+  return `<section class="hero"><button class="rfr rsc" data-a="scan" aria-label="Scanner une carte"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><rect x="8" y="7" width="8" height="10" rx="1.5"/></svg></button><button class="rfr rcfg" data-a="go" data-v="cfg" aria-label="Réglages"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button><button class="rfr rrf${RFR?' on':''}" data-a="refresh" aria-label="Rafraîchir les cotes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 21v-5h-5"/></svg></button>${(()=>{return carHTML()})()}<div class="bigv"><span class="gico" aria-hidden="true"><svg viewBox="0 0 48 48"><defs><linearGradient id="gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe7a3"/><stop offset=".5" stop-color="#e2a93b"/><stop offset="1" stop-color="#9b6514"/></linearGradient></defs><path d="M10 6h26a4 4 0 0 1 4 4v30a2 2 0 0 1-2 2H12a4 4 0 0 1-4-4V8a2 2 0 0 1 2-2z" fill="url(#gg)"/><path d="M12 36h27M12 36a2 2 0 0 0 0 4" fill="none" stroke="#5a3a0a" stroke-width="1.6" opacity=".55"/><path d="M24 13l2.2 5.3 5.6.4-4.3 3.6 1.4 5.5L24 24.8l-4.9 3 1.4-5.5-4.3-3.6 5.6-.4z" fill="#fff8e1" opacity=".95"/><rect x="11" y="9" width="2" height="25" rx="1" fill="#fff" opacity=".35"/></svg></span><div class="big num">${E(t.v)}</div></div>
   ${mv.length?`<div class="tick ${day>0?'up':day<0?'dn':'eq'}"><span class="tarr" aria-hidden="true">${day>0?'<svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>':day<0?'<svg viewBox="0 0 24 24"><path d="M3 7l6 6 4-4 8 8"/><path d="M15 17h6v-6"/></svg>':'<svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg>'}</span><b class="num">${day>0?'+':''}${E(day)}</b><small>${day>0?'en hausse':day<0?'en baisse':'stable'} depuis le ${esc(mv[0].since.split('-').reverse().join('/'))}</small></div>`:''}
   <div class="gprog">${(()=>{const lj=CARDS.some(c=>c.lj);return progRows(CARDS.filter(c=>c.name&&!c.stub&&!(lj&&!c.lj&&!/^\d+$/.test(c.set))),true)})()}</div></section>`+`<div class="sec">${vChapters(true)}</div>`;
 }
@@ -1746,7 +1747,7 @@ function vMktColl(){
 }
 function vCfg(){
   const cf=ST.cfg;
-  return `<h2 class="ptitle">Réglages</h2>
+  return `<div class="cfgh"><button class="btn sm" data-a="go" data-v="home" aria-label="Retour à l'accueil">←</button><h2 class="ptitle">Réglages</h2><span></span></div>
   <div class="sec"><h2>Ma collection ${infB('Fichier CSV avec les colonnes Set Number, Card Number, Variant, Count, Name, Color, Rarity (export Dreamborn / Lorcana).')}</h2><div class="card">
   <label class="btn pri" for="csvf">Choisir collection.csv</label><input id="csvf" type="file" accept=".csv,text/csv,text/plain" hidden>
   <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:16px"><input type="checkbox" id="repl" checked style="width:20px;height:20px"> Remplacer la collection actuelle</label>
