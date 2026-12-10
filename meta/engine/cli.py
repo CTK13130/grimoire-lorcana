@@ -19,6 +19,7 @@
   python3 -m meta.engine.cli init-db DOSSIER --dataset test|simulation   # dossier de données hors meta/db
   python3 -m meta.engine.cli divergences --cards www/data/cards.json
   python3 -m meta.engine.cli check --cards www/data/cards.json
+  python3 -m meta.engine.cli version                     # numéro, canal et empreinte du code du moteur
 
 Options communes : --db meta/db (dossier des données brutes)
 """
@@ -40,6 +41,7 @@ from .integrity import warnings as integrity_warnings
 from . import periods as P
 from .dataset import DatasetError, inside_real_db, write_marker
 from .upgrade import UpgradeError, upgrade_file
+from .version import info as version_info
 from .population import population, summary
 from .merge import MergeError, UnmergeRefused, unmerge
 from .pseudo import PseudoKeyMissing, get_key, pseudonym
@@ -110,7 +112,11 @@ def main(argv=None):
     pv.add_argument("--cards", required=True)
     pc = sub.add_parser("check")
     pc.add_argument("--cards", required=True)
+    sub.add_parser("version")
     a = ap.parse_args(argv)
+    if a.cmd == "version":                 # n'ouvre aucun dossier de données
+        print(json.dumps(version_info(), ensure_ascii=False, indent=2, sort_keys=True))
+        return 0
     try:
         if a.cmd == "upgrade-import":   # n'ouvre aucun dossier de données
             upgrade_file(a.file, a.out, dataset=a.dataset, best_of=a.best_of, best_of_top=a.best_of_top, draws=a.draws)

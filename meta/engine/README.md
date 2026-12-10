@@ -7,20 +7,27 @@ Il ne modifie ni la base de cartes, ni l'interface de l'appli.
 meta/
   db/                 données brutes (source de vérité, historisées par Git)
   engine/             moteur (Python 3.10+, bibliothèque standard uniquement)
+    stats/            socle statistique commun (étape 1 du cahier)
     tests/            tests automatisés + extraits de la base de cartes
-meta-stats.json       statistiques générées, entièrement reconstructibles (étape 2)
+meta-stats.json       statistiques générées, entièrement reconstructibles (à partir de l'étape 1)
 ```
 
 ## Avancement
 
+Numérotation du cahier des charges (révision 84, section « Ordre de développement »).
+
 | Étape | Contenu | État |
 |---|---|---|
-| 1 | Stockage, sources, cartes, pseudonymisation, import, doublons, matchs ; lots de corrections 1 (C1 à C4) et 2 (C5, C6, C7, S5) | **fait, à valider** |
-| 1 bis | Étape 0 du cahier des charges : jeux de données, périodes, BO1 / BO3, types de nuls, rondes, format `lme-import/2` | **fait, à valider** |
-| 2 | Calculs statistiques, fiabilité, traçabilité, génération de `meta-stats.json` | à faire |
-| 3 | Identification des archétypes (signatures, regroupement, corrections manuelles) | à faire |
-| 4 | Connecteurs vers les sources (après vérification de leurs conditions) | à faire |
-| 5 | Points de connexion avec le Coach Lorcana | à faire |
+| Base | Stockage, sources, cartes, pseudonymisation, import, doublons, matchs ; lots de corrections 1 (C1 à C4) et 2 (C5, C6, C7, S5) ; annulation des fusions et rejet des imports | fait (commits locaux de `meta-engine/lot-2`) |
+| 0 | Prérequis de données : jeux de données, périodes, BO1 / BO3, types de nuls, rondes, format `lme-import/2` | fait (commits locaux de `meta-engine/lot-2`) |
+| 1 | Socle : population et exclusions, dimensions, format d'indicateur, deux fichiers de sortie, listes blanches, fiabilité et refus, écriture reproductible | **en cours** (branche `meta-engine/etape-1`) : palier A (versions, clés, périmètres) à valider ; paliers B et C à faire |
+| 2 | Simulateur et protocole de simulation | à faire |
+| 3 | Variance et intervalles | à faire |
+| 4 à 9 | Deck Analytics, Archetype Intelligence, Meta Overview, Performance Engine, Matchup Engine, Meta Evolution | à faire |
+| 10 | Interface Coach | à faire |
+
+Les connecteurs vers les sources externes attendent la vérification de leurs conditions
+(prérequis S1, S2) ; aucune donnée réelle n'est importée.
 
 ## Principes
 
@@ -439,6 +446,56 @@ La clé est un secret (variable d'environnement, secret GitHub en CI). Elle doit
 identique dans le temps. Sans clé, l'import est refusé ; `--anonymous` importe sans joueurs
 (et donc sans matchs). Aucun pays, club ou autre donnée sur le joueur n'est stocké.
 
+## Socle statistique (étape 1)
+
+Paquet `meta/engine/stats/`. Il ne calcule aucune statistique de module : il prépare des données
+contrôlées, identifiées et découpées, que les modules utiliseront.
+
+**Clés d'identification** (`stats/keys.py`) — aucune clé ne contient de nom de joueur :
+
+| Objet | Clé |
+|---|---|
+| Personne | pseudonyme résolu par les équivalences **actives** (deux pseudonymes liés = une personne ; une équivalence révoquée ne lie plus) ; participation sans pseudonyme = personne distincte `sans_pseudonyme:<id>`, marquée `anonymous` |
+| Liste | `exact` = `decklist_id` ; `functional` = empreinte fonctionnelle (réimpressions regroupées par ckey) |
+| Archétype | version des définitions + identifiant ; à l'étape 1, toujours `non_classe` / `aucune`. « Non classé » n'est jamais un archétype |
+| Tournoi, match | identifiants internes |
+
+**Périmètres** (`stats/scope.py`) — dimensions : jeu, format, période, phase (`swiss`, `top`,
+ou `-` pour une participation), nombre de manches (BO du tournoi pour une participation, BO de la
+phase pour un match), version des définitions. Identifiant lisible :
+`test|core|test-core-p1|swiss|3|aucune`. `mixing()` rend les dimensions mélangées d'un ensemble
+de périmètres (`melange_formats`, `melange_periodes`, `melange_phases`, `melange_manches`,
+`melange_definitions`, `melange_jeux`) : tout mélange non pondéré est refusé ; aucun regroupement
+pondéré n'est produit à l'étape 1. La source n'est pas une dimension : chaque périmètre liste ses
+sources et signale une source unique (`single_source`).
+
+**Contrôle avant calcul** (`prepare(store, dataset, index=, policy=)`) : refus complet
+(`PrepareRefused`, rien n'est calculé) si le jeu demandé n'est pas celui du dossier, si le
+contrôle d'intégrité signale une erreur, ou si la table des périodes est invalide. Ensuite,
+seuls les enregistrements comptés par la population reçoivent leurs clés et leur périmètre ; la
+période d'un match est celle de son tournoi (`periods.assignments`, la fonction de la
+population). `prepare` ne modifie rien.
+
+**Période inconnue** (refus obligatoire du cahier : « période de méta inconnue pour plus de 10 %
+des données ») : par format, parmi les participations (et, séparément, les matchs) qui seraient
+comptées si leur période était connue, part de celles dont la période est inconnue (`no_period`
+ou `period_unverified`). Comparaison exacte en fractions : 10 % exactement est admis, au-delà
+tous les périmètres du format portent le refus `periode_inconnue`.
+
+## Versions
+
+| Niveau | Où | Passage |
+|---|---|---|
+| Développement | branche locale `meta-engine/etape-1` | travail tâche par tâche |
+| Tests | suite complète et contrôle d'intégrité, en local | automatique : un seul échec bloque |
+| Prévisualisation | rapport HTML autonome remis pour essai ; commit local après validation du palier | validation explicite |
+| Stable | `main`, après validation de l'étape et push autorisé | validation explicite |
+
+Numéro (`meta/engine/version.py`) : `0.2.0-dev`, `0.2.0-preview.N`, `0.2.0` ; le canal (`dev`,
+`preview`, `stable`) est déduit du numéro. Empreinte du code : SHA-256 des fichiers Python du
+moteur, tests exclus. `python3 -m meta.engine.cli version` affiche les trois. Journal :
+`meta/engine/CHANGELOG.md`.
+
 ## Ligne de commande
 
 ```bash
@@ -462,6 +519,7 @@ python3 -m meta.engine.cli upgrade-import ancien.json --out nouveau.json --datas
 python3 -m meta.engine.cli init-db /tmp/essai --dataset test   # dossier de test, jamais meta/db
 python3 -m meta.engine.cli divergences --cards www/data/cards.json
 python3 -m meta.engine.cli check --cards www/data/cards.json   # intégrité de meta/db
+python3 -m meta.engine.cli version                             # version, canal, empreinte du code
 ```
 
 ## Tests
@@ -479,7 +537,9 @@ tous les résultats de matchs, doublons de matchs, reproductibilité octet pour 
 ambiguïtés de rapprochement, fusion manuelle (remappage, doublons, contradictions, historique),
 annulation complète d'un import ou d'une fusion qui échoue, reprise après interruption de
 `save()`, phases Swiss / Top Cut, annulation d'une fusion (statut d'avant restauré, demande
-rouverte), rejet d'un import erroné (motif, refus, exclusion, non-réactivation, intégrité).
+rouverte), rejet d'un import erroné (motif, refus, exclusion, non-réactivation, intégrité), version et
+empreinte du moteur, clés d'identification, périmètres, mélanges refusés, contrôle avant calcul,
+règle de la période inconnue à ses bornes exactes.
 
 La CI (`.github/workflows/meta-engine.yml`) télécharge la vraie base de cartes et **échoue** si
 elle est indisponible ; avec `META_REQUIRE_REAL=1`, le test sur la vraie base ne peut pas être
