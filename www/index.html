@@ -1680,7 +1680,7 @@ function sMatch(c){
 }
 function sResults(){const lj=CARDS.some(c=>c.lj);return CARDS.filter(c=>!(lj&&!c.lj&&!/^\d+$/.test(c.set))&&sMatch(c))}
 function sActive(){const f=SF,d=SF0();let n=0;for(const k in d){if(k==='q')continue;const v=f[k];if(Array.isArray(v)?v.length:v!==d[k])n++}return n}
-const goTxt=n=>(n===1?'Afficher le résultat · ':'Afficher les résultats · ')+n.toLocaleString('fr-FR');
+const goTxt=n=>(n===1?'Résultat : ':'Résultats : ')+n.toLocaleString('fr-FR');
 function updCount(){const b=document.querySelector('.sgo');if(b)b.textContent=goTxt(sResults().length)}
 function vSearch(){
   const res=sResults();
