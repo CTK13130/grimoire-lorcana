@@ -154,6 +154,17 @@ def layout_issues(p, label):
     if wide: bad.append(f"{label} : éléments qui sortent de l'écran : " + "; ".join(map(str, wide[:5])))
     tiny = p.ev("""()=>[...document.querySelectorAll('#main button,#main [data-a],nav button,nav a')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&(r.width<24||r.height<24)&&getComputedStyle(e).visibility!=='hidden'}).slice(0,5).map(e=>(e.getAttribute('aria-label')||e.textContent||e.dataset.a||'').trim().slice(0,20)+' '+Math.round(e.getBoundingClientRect().width)+'x'+Math.round(e.getBoundingClientRect().height))""")
     if tiny: bad.append(f"{label} : boutons trop petits pour le doigt (<24px) : " + "; ".join(tiny))
+    nav = p.ev("""()=>{const n=document.querySelector('#nav');if(!n||getComputedStyle(n).display==='none')return null;const b=[...n.querySelectorAll('button')].filter(x=>x.offsetWidth);
+      const r=b.map(x=>x.getBoundingClientRect()),W=innerWidth,o=[];
+      const w=r.map(x=>x.width);if(Math.max(...w)-Math.min(...w)>1)o.push('onglets de largeurs différentes ('+w.map(Math.round).join('/')+')');
+      const c=r.map(x=>x.left+x.width/2),st=c.slice(1).map((x,i)=>x-c[i]);if(st.length&&Math.max(...st)-Math.min(...st)>1)o.push('onglets pas espacés également');
+      if(r.length&&(Math.abs(r[0].left-(W-r[r.length-1].right))>2))o.push('barre décentrée (marges '+Math.round(r[0].left)+' / '+Math.round(W-r[r.length-1].right)+' px)');
+      if(r.length&&r[r.length-1].right<W*0.85)o.push('vide à droite de la barre');
+      b.forEach(x=>{if(x.scrollWidth>x.clientWidth+1)o.push('libellé coupé : '+x.textContent.trim())});
+      const lab=b.map(x=>{const g=document.createRange();const t=[...x.childNodes].find(n=>n.nodeType===3&&n.textContent.trim());if(!t)return null;g.selectNodeContents(t);return g.getBoundingClientRect()}).filter(Boolean);
+      for(let i=1;i<lab.length;i++)if(lab[i].left-lab[i-1].right<4)o.push('libellés trop proches : '+b[i-1].textContent.trim()+' / '+b[i].textContent.trim());
+      return o}""")
+    if nav: bad.append(f"{label} : barre du bas : " + "; ".join(nav))
     empty = p.ev("(document.querySelector('#main')||{}).children ? document.querySelector('#main').children.length : 0")
     if not empty: bad.append(f"{label} : écran vide")
     return bad
