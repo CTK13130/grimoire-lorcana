@@ -16,7 +16,7 @@ import hashlib
 import os
 import re
 
-ENGINE_VERSION = "0.2.0-preview.1"
+ENGINE_VERSION = "0.2.0-preview.2"
 
 VERSION_RE = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(dev|preview\.([1-9]\d*)))?$")
 ENGINE_DIR = os.path.dirname(os.path.abspath(__file__))

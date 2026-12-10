@@ -20,7 +20,7 @@ Numérotation du cahier des charges (révision 84, section « Ordre de développ
 |---|---|---|
 | Base | Stockage, sources, cartes, pseudonymisation, import, doublons, matchs ; lots de corrections 1 (C1 à C4) et 2 (C5, C6, C7, S5) ; annulation des fusions et rejet des imports | fait (commits locaux de `meta-engine/lot-2`) |
 | 0 | Prérequis de données : jeux de données, périodes, BO1 / BO3, types de nuls, rondes, format `lme-import/2` | fait (commits locaux de `meta-engine/lot-2`) |
-| 1 | Socle : population et exclusions, dimensions, format d'indicateur, deux fichiers de sortie, listes blanches, fiabilité et refus, écriture reproductible | **en cours** (branche `meta-engine/etape-1`) : palier A (versions, clés, périmètres) à valider ; paliers B et C à faire |
+| 1 | Socle : population et exclusions, dimensions, format d'indicateur, deux fichiers de sortie, listes blanches, fiabilité et refus, écriture reproductible | **en cours** (branche `meta-engine/etape-1`) : palier A (versions, clés, périmètres) validé ; palier B (format, fiabilité, registre, listes blanches) validé, ligne 20 bloquée en attente d’interprétation ; palier C à faire |
 | 2 | Simulateur et protocole de simulation | à faire |
 | 3 | Variance et intervalles | à faire |
 | 4 à 9 | Deck Analytics, Archetype Intelligence, Meta Overview, Performance Engine, Matchup Engine, Meta Evolution | à faire |
@@ -481,6 +481,101 @@ des données ») : par format, parmi les participations (et, séparément, les m
 comptées si leur période était connue, part de celles dont la période est inconnue (`no_period`
 ou `period_unverified`). Comparaison exacte en fractions : 10 % exactement est admis, au-delà
 tous les périmètres du format portent le refus `periode_inconnue`.
+
+**Contrôle des listes** (palier B, décision A9) : une troisième unité, calculée à part, jamais
+mélangée aux participations et aux matchs. Seules les listes conformes comptent (cahier :
+« listes : uniquement les listes conformes pour toute analyse de deck ») ; même seuil, même
+comparaison exacte, même refus du format entier. Chaque périmètre porte un effectif `lists`.
+
+**Exclusions par jeu, format et unité** (`prepare()["excluded"]`, décision A6) : participations
+et matchs avec les motifs de la population, listes avec `no_deck`, `deck_incomplete`,
+`deck_not_conform`. Une exclusion à plusieurs motifs est comptée sous chacun d'eux.
+
+## Indicateurs, fiabilité et registre (étape 1, palier B)
+
+Aucun indicateur de module n'est encore calculé : ces fichiers fixent ce qu'un résultat doit
+respecter avant toute publication. Référence : cahier rev 84, exports figés dans
+`stats/sources/cahier-rev84-grille.json` et `cahier-rev84-listes.json` (textes recopiés, jamais
+modifiés). `python3 -m meta.engine.stats.build` reconstruit `grille-v1.json` et
+`registre-v1.json` à partir de ces exports ; `--check` vérifie sans rien écrire que les fichiers
+du dépôt sont identiques octet pour octet (test `test_construction.py`).
+
+| Fichier | Rôle |
+|---|---|
+| `stats/indicator.py` | Format commun : champs du cahier (`id` … `inputs`) ; refus au même format, avec `value: null` et `refusal` (motif obligatoire) ; validation |
+| `stats/sample.py` | Échantillon : effectifs par unité, G^eff = (Σ m_g)² / Σ m_g² en fractions exactes, G_T^eff, G_P^eff par rôle, part de la première personne, listes, part sans pseudonyme |
+| `stats/grid.py`, `stats/grille-v1.json` | Les 22 lignes de la grille, textes recopiés mot pour mot, seuils et conditions codés |
+| `stats/build.py`, `stats/sources/` | Construction reproductible de la grille et du registre depuis les exports figés |
+| `stats/reliability.py` | Décision : conditions de refus, statut, niveau, critères déterminants, destination |
+| `stats/registry.py`, `stats/registre-v1.json` | 41 identifiants des modules, listes blanches, liste « jamais » |
+| `stats/whitelist.py` | Lectures autorisées du Coach et de Meta Evolution |
+
+**Ordre de priorité** (décision P1) : refus obligatoires ; identifiant sans ligne de grille ;
+conditions « Refus si » de la ligne, toutes évaluées ; méthode non disponible ; exploratoire ;
+ligne à interprétation non validée ; anecdotique ; niveau F, M ou B puis plafonds. Une condition
+explicite de la grille n'est jamais remplacée par un classement anecdotique.
+
+**Conditions « Refus si »** : toutes évaluées avant tout classement. Huit sont évaluées par le
+moteur à partir de l'indicateur : valeur 0 ou 1 et grappes effectives < 5 (lignes 1 et 11 par
+renvoi), moins de 15 matchs hors A (2), moins de 5 personnes effectives d'un côté (5, deux côtés
+exigés), attendu < 5 (8), moins de 5 listes conformes de A (13), moins de 10 listes (15), moins
+de 4 périodes (19). Les autres sont évaluées par le module : vrai, faux ou non calculable. Une
+condition vraie refuse (`condition_de_ligne`) ; sans réponse (`condition_non_evaluee`) ou non
+calculable (`condition_non_calculable`), elle bloque aussi : jamais tenue pour fausse.
+
+**Ligne 20** (`matchup.ev_observed`) : « Toutes les cases utilisées au moins F » et « Celle des
+cases » ne sont pas encore interprétées ; après les conditions et la remarque exploratoire, la
+ligne est refusée (`regle_non_validee`) : aucune publication automatique.
+
+**Statuts** (A2, A3, P2) : publiable, exploratoire, refus — les trois du cahier. Un refus a une
+valeur vide, un motif et pas de niveau. Un anecdotique est un publiable de niveau
+« anecdotique » (sous le minimum ou la diversité de F, ou « moins de 5 nuls ») : valeur en
+effectifs `{"effectif", "sur"}`, sans pourcentage ni intervalle, seulement dans
+`meta-stats-expert.json`, jamais au Coach.
+
+**Niveau** : le plus bas des critères (minimums ≥, diversité ≥), puis plafonds : statut de
+couverture `non_demontree` (aucun protocole passé : « faible » au plus, largeur non évaluée),
+source unique (« moyenne » au plus), plus de 10 % sans pseudonyme (« faible » ; part inconnue :
+refus `condition_non_calculable`), une personne
+au-delà de 25 % des observations sur les lignes qui ont un critère de diversité (A4 : lignes 1
+à 5, 7 à 9, 11 à 17, 18 et 20), remarque « au plus F » remplie. Aucun indicateur ne dépasse
+« faible » à l'étape 1.
+
+**Méthode non disponible** (A8) : `perf.compare` et `evo.delta` exigent la sélection de
+Benjamini–Yekutieli (étape 3) : refusés jusqu'à ce qu'elle soit disponible et validée.
+
+**Sans ligne de grille** : 20 identifiants, dont `deck.core` et `evo.emergence`, inscrits sur
+la liste blanche du Coach mais toujours refusés. Aucun seuil ni identifiant n'est créé.
+
+**Listes blanches** : lecture seulement d'un identifiant de la liste du lecteur, publiable de
+niveau faible à bonne. `perf.pilot_level` n'est pas un indicateur autorisé du Coach (il n'est
+pas sur sa liste, `access` le refuse) : c'est le complément obligatoire de `perf.wr` (« toujours
+avec perf.pilot_level »). `select()` rend `autorises`, `complements` (complément rattaché à son
+`perf.wr`, même sujet et même périmètre) et `refus` ; un `perf.wr` sans complément lisible est
+refusé (`complement_obligatoire_absent`). Inaccessibles
+pour l'instant : `deck.core`, `evo.emergence`, `perf.compare`, `evo.delta`, `evo.slope`.
+
+**Mot « garanti »** (A7, P3) : « garanti », « garantie », « garantis », « garanties », mots
+entiers, interdits dans les textes destinés à l'utilisateur (nom, estimand, description de la
+méthode, mentions, motif de refus, libellés des critères). Les champs techniques sont validés
+par vocabulaire ou par format ; un identifiant de source qui contient un de ces mots est signalé,
+sans blocage.
+
+**Échantillon** (A5) : ajoute le nombre de listes et la part de participations sans pseudonyme
+aux champs du cahier. Aucun nom, aucun pseudonyme, aucune clé de personne dans un indicateur.
+Part sans pseudonyme, définition unique (cahier : « dans le périmètre ») : sur toutes les
+participations comptées du périmètre de participations de l'indicateur (même jeu, format,
+période, BO et définitions, phase ignorée), avec ou sans liste, tous archétypes et non classés ;
+hors participations écartées par la population et autres périmètres.
+
+**Emplacements** : `reliability` = `{level, criteria}` (« avec les critères qui ont fixé le
+niveau ») ; chaque critère porte `determinant`. Sans intervalle à l'étape 1, le statut de
+couverture `non_demontree` est porté par le critère « largeur » (`statut_couverture`) et la
+mention « Couverture non démontrée » figure dans `method.mentions` (effet prévu par le cahier).
+Quand un intervalle existera, son statut sera dans `interval`.
+
+**Dépendance du palier C** : à l'écriture de `meta-stats.json`, refuser tout indicateur d'un
+jeu non réel (`public_problems(ind, "real")`, déjà testé pour test, simulation et reference).
 
 ## Versions
 

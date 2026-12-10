@@ -1,0 +1,70 @@
+{
+ "document": "Cahier des charges — Meta Engine statistique Lorcana",
+ "modules": [
+  {
+   "lines": [
+    "Indicateurs : meta.tournaments, meta.players, meta.coverage, meta.share[A], meta.unclassified_share, meta.diversity, meta.ink_share[i]."
+   ],
+   "module": 1,
+   "section": "Module 1 — Meta Overview"
+  },
+  {
+   "lines": [
+    "Indicateurs : deck.inclusion[A][c], deck.copies[A][c], deck.core[A], deck.flex[A], deck.consensus[A], deck.variants[A], deck.curve[A], deck.lift[A][c1][c2]."
+   ],
+   "module": 2,
+   "section": "Module 2 — Deck Analytics"
+  },
+  {
+   "lines": [
+    "Indicateurs : arch.assignment[liste] (archétype, score, confiance, version), arch.definition[A][version], arch.unclassified, arch.proposals, arch.stability."
+   ],
+   "module": 3,
+   "section": "Module 3 — Archetype Intelligence"
+  },
+  {
+   "lines": [
+    "Indicateurs : matchup.observed[A][B] (publiable), matchup.games[A][B], matchup.ev_observed[A] (publiable si u ≤ 0,10), matchup.estimated[A][B] et matchup.ev_modeled[A] (exploratoires), matchup.coverage[A]."
+   ],
+   "module": 4,
+   "section": "Module 4 — Matchup Engine"
+  },
+  {
+   "lines": [
+    "Indicateurs publiables : perf.wr[A], perf.pilot_level[A], perf.draw_rate[A], perf.top_conversion[A], perf.percentile[A], perf.variant_wr[A][v] (taux d'une variante seule), perf.compare[A][B].",
+    "Indicateurs exploratoires (meta-stats-expert.json) : perf.top_cut[A] (effectifs bruts), comparaisons entre variantes, perf.card_association[A][c] (C7). Le taux en manches perf.gwr[A] est publiable mais jamais transmis au Coach."
+   ],
+   "module": 5,
+   "section": "Module 5 — Performance Engine"
+  },
+  {
+   "lines": [
+    "Indicateurs : evo.delta[X][p1→p2], evo.slope[X], evo.emergence[p], evo.retired[p], evo.core_drift[A] ; séries à l'intérieur d'une période en exploratoire."
+   ],
+   "module": 6,
+   "section": "Module 6 — Meta Evolution"
+  }
+ ],
+ "never": "Jamais sur une liste blanche : perf.card_association (C7), comparaisons de variantes, matchup.estimated, espérance modélisée, résultats du Top Cut, séries à l'intérieur d'une période, taux en manches, tout indicateur anecdotique.",
+ "revision": 84,
+ "sections": {
+  "listes_blanches": "Alimentation du Coach > Listes blanches",
+  "modules": "Modules 1 à 6, lignes « Indicateurs »"
+ },
+ "whitelists": {
+  "header": [
+   "Lecteur",
+   "Indicateurs autorisés"
+  ],
+  "rows": [
+   [
+    "Coach",
+    "perf.wr (toujours avec perf.pilot_level), perf.top_conversion, perf.percentile, perf.compare, matchup.observed, matchup.ev_observed (u ≤ 0,10), meta.share, meta.diversity, deck.inclusion, deck.core, deck.lift, evo.delta, evo.slope, evo.emergence"
+   ],
+   [
+    "Meta Evolution",
+    "meta.share, meta.diversity, perf.wr, perf.top_conversion, matchup.observed"
+   ]
+  ]
+ }
+}

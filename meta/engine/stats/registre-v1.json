@@ -1,0 +1,492 @@
+{
+ "categories": [
+  {
+   "code": "comparaisons_variantes",
+   "module": 5,
+   "status_module": "exploratoire",
+   "texte": "comparaisons entre variantes"
+  },
+  {
+   "code": "series_intra_periode",
+   "module": 6,
+   "status_module": "exploratoire",
+   "texte": "séries à l'intérieur d'une période"
+  }
+ ],
+ "document": "Cahier des charges — Meta Engine statistique Lorcana",
+ "export": "stats/sources/cahier-rev84-listes.json",
+ "export_sha256": "e01f264866a949bc22e4a839e1ba387f860b6c9ed433931aaabb32da8fffba58",
+ "indicators": [
+  {
+   "forme": "meta.tournaments",
+   "grid_row": null,
+   "id": "meta.tournaments",
+   "module": 1,
+   "section": "Module 1 — Meta Overview",
+   "status_module": null
+  },
+  {
+   "forme": "meta.players",
+   "grid_row": null,
+   "id": "meta.players",
+   "module": 1,
+   "section": "Module 1 — Meta Overview",
+   "status_module": null
+  },
+  {
+   "forme": "meta.coverage",
+   "grid_row": null,
+   "id": "meta.coverage",
+   "module": 1,
+   "section": "Module 1 — Meta Overview",
+   "status_module": null
+  },
+  {
+   "forme": "meta.share[A]",
+   "grid_row": 7,
+   "id": "meta.share",
+   "module": 1,
+   "section": "Module 1 — Meta Overview",
+   "status_module": null
+  },
+  {
+   "forme": "meta.unclassified_share",
+   "grid_row": null,
+   "id": "meta.unclassified_share",
+   "module": 1,
+   "section": "Module 1 — Meta Overview",
+   "status_module": null
+  },
+  {
+   "forme": "meta.diversity",
+   "grid_row": 16,
+   "id": "meta.diversity",
+   "module": 1,
+   "section": "Module 1 — Meta Overview",
+   "status_module": null
+  },
+  {
+   "forme": "meta.ink_share[i]",
+   "grid_row": null,
+   "id": "meta.ink_share",
+   "module": 1,
+   "section": "Module 1 — Meta Overview",
+   "status_module": null
+  },
+  {
+   "forme": "deck.inclusion[A][c]",
+   "grid_row": 13,
+   "id": "deck.inclusion",
+   "module": 2,
+   "section": "Module 2 — Deck Analytics",
+   "status_module": null
+  },
+  {
+   "forme": "deck.copies[A][c]",
+   "grid_row": null,
+   "id": "deck.copies",
+   "module": 2,
+   "section": "Module 2 — Deck Analytics",
+   "status_module": null
+  },
+  {
+   "forme": "deck.core[A]",
+   "grid_row": null,
+   "id": "deck.core",
+   "module": 2,
+   "section": "Module 2 — Deck Analytics",
+   "status_module": null
+  },
+  {
+   "forme": "deck.flex[A]",
+   "grid_row": null,
+   "id": "deck.flex",
+   "module": 2,
+   "section": "Module 2 — Deck Analytics",
+   "status_module": null
+  },
+  {
+   "forme": "deck.consensus[A]",
+   "grid_row": 15,
+   "id": "deck.consensus",
+   "module": 2,
+   "section": "Module 2 — Deck Analytics",
+   "status_module": null
+  },
+  {
+   "forme": "deck.variants[A]",
+   "grid_row": null,
+   "id": "deck.variants",
+   "module": 2,
+   "section": "Module 2 — Deck Analytics",
+   "status_module": null
+  },
+  {
+   "forme": "deck.curve[A]",
+   "grid_row": null,
+   "id": "deck.curve",
+   "module": 2,
+   "section": "Module 2 — Deck Analytics",
+   "status_module": null
+  },
+  {
+   "forme": "deck.lift[A][c1][c2]",
+   "grid_row": 14,
+   "id": "deck.lift",
+   "module": 2,
+   "section": "Module 2 — Deck Analytics",
+   "status_module": null
+  },
+  {
+   "forme": "arch.assignment[liste]",
+   "grid_row": null,
+   "id": "arch.assignment",
+   "module": 3,
+   "section": "Module 3 — Archetype Intelligence",
+   "status_module": null
+  },
+  {
+   "forme": "arch.definition[A][version]",
+   "grid_row": null,
+   "id": "arch.definition",
+   "module": 3,
+   "section": "Module 3 — Archetype Intelligence",
+   "status_module": null
+  },
+  {
+   "forme": "arch.unclassified",
+   "grid_row": null,
+   "id": "arch.unclassified",
+   "module": 3,
+   "section": "Module 3 — Archetype Intelligence",
+   "status_module": null
+  },
+  {
+   "forme": "arch.proposals",
+   "grid_row": null,
+   "id": "arch.proposals",
+   "module": 3,
+   "section": "Module 3 — Archetype Intelligence",
+   "status_module": null
+  },
+  {
+   "forme": "arch.stability",
+   "grid_row": null,
+   "id": "arch.stability",
+   "module": 3,
+   "section": "Module 3 — Archetype Intelligence",
+   "status_module": null
+  },
+  {
+   "forme": "matchup.observed[A][B]",
+   "grid_row": 5,
+   "id": "matchup.observed",
+   "module": 4,
+   "section": "Module 4 — Matchup Engine",
+   "status_module": "publiable"
+  },
+  {
+   "forme": "matchup.games[A][B]",
+   "grid_row": null,
+   "id": "matchup.games",
+   "module": 4,
+   "section": "Module 4 — Matchup Engine",
+   "status_module": null
+  },
+  {
+   "forme": "matchup.ev_observed[A]",
+   "grid_row": 20,
+   "id": "matchup.ev_observed",
+   "module": 4,
+   "section": "Module 4 — Matchup Engine",
+   "status_module": "publiable"
+  },
+  {
+   "forme": "matchup.estimated[A][B]",
+   "grid_row": 6,
+   "id": "matchup.estimated",
+   "module": 4,
+   "section": "Module 4 — Matchup Engine",
+   "status_module": "exploratoire"
+  },
+  {
+   "forme": "matchup.ev_modeled[A]",
+   "grid_row": 21,
+   "id": "matchup.ev_modeled",
+   "module": 4,
+   "section": "Module 4 — Matchup Engine",
+   "status_module": "exploratoire"
+  },
+  {
+   "forme": "matchup.coverage[A]",
+   "grid_row": null,
+   "id": "matchup.coverage",
+   "module": 4,
+   "section": "Module 4 — Matchup Engine",
+   "status_module": null
+  },
+  {
+   "forme": "perf.wr[A]",
+   "grid_row": 1,
+   "id": "perf.wr",
+   "module": 5,
+   "section": "Module 5 — Performance Engine",
+   "status_module": "publiable"
+  },
+  {
+   "forme": "perf.pilot_level[A]",
+   "grid_row": 2,
+   "id": "perf.pilot_level",
+   "module": 5,
+   "section": "Module 5 — Performance Engine",
+   "status_module": "publiable"
+  },
+  {
+   "forme": "perf.draw_rate[A]",
+   "grid_row": 4,
+   "id": "perf.draw_rate",
+   "module": 5,
+   "section": "Module 5 — Performance Engine",
+   "status_module": "publiable"
+  },
+  {
+   "forme": "perf.top_conversion[A]",
+   "grid_row": 8,
+   "id": "perf.top_conversion",
+   "module": 5,
+   "section": "Module 5 — Performance Engine",
+   "status_module": "publiable"
+  },
+  {
+   "forme": "perf.percentile[A]",
+   "grid_row": 9,
+   "id": "perf.percentile",
+   "module": 5,
+   "section": "Module 5 — Performance Engine",
+   "status_module": "publiable"
+  },
+  {
+   "forme": "perf.variant_wr[A][v]",
+   "grid_row": 11,
+   "id": "perf.variant_wr",
+   "module": 5,
+   "section": "Module 5 — Performance Engine",
+   "status_module": "publiable"
+  },
+  {
+   "forme": "perf.compare[A][B]",
+   "grid_row": 12,
+   "id": "perf.compare",
+   "module": 5,
+   "section": "Module 5 — Performance Engine",
+   "status_module": "publiable"
+  },
+  {
+   "forme": "perf.top_cut[A]",
+   "grid_row": 10,
+   "id": "perf.top_cut",
+   "module": 5,
+   "section": "Module 5 — Performance Engine",
+   "status_module": "exploratoire"
+  },
+  {
+   "forme": "perf.card_association[A][c]",
+   "grid_row": 22,
+   "id": "perf.card_association",
+   "module": 5,
+   "section": "Module 5 — Performance Engine",
+   "status_module": "exploratoire"
+  },
+  {
+   "forme": "perf.gwr[A]",
+   "grid_row": 3,
+   "id": "perf.gwr",
+   "module": 5,
+   "section": "Module 5 — Performance Engine",
+   "status_module": "publiable"
+  },
+  {
+   "forme": "evo.delta[X][p1→p2]",
+   "grid_row": 18,
+   "id": "evo.delta",
+   "module": 6,
+   "section": "Module 6 — Meta Evolution",
+   "status_module": null
+  },
+  {
+   "forme": "evo.slope[X]",
+   "grid_row": 19,
+   "id": "evo.slope",
+   "module": 6,
+   "section": "Module 6 — Meta Evolution",
+   "status_module": null
+  },
+  {
+   "forme": "evo.emergence[p]",
+   "grid_row": null,
+   "id": "evo.emergence",
+   "module": 6,
+   "section": "Module 6 — Meta Evolution",
+   "status_module": null
+  },
+  {
+   "forme": "evo.retired[p]",
+   "grid_row": null,
+   "id": "evo.retired",
+   "module": 6,
+   "section": "Module 6 — Meta Evolution",
+   "status_module": null
+  },
+  {
+   "forme": "evo.core_drift[A]",
+   "grid_row": null,
+   "id": "evo.core_drift",
+   "module": 6,
+   "section": "Module 6 — Meta Evolution",
+   "status_module": null
+  }
+ ],
+ "never": [
+  {
+   "id": "perf.card_association",
+   "texte": "perf.card_association (C7)"
+  },
+  {
+   "categorie": "comparaisons_variantes",
+   "texte": "comparaisons de variantes"
+  },
+  {
+   "id": "matchup.estimated",
+   "texte": "matchup.estimated"
+  },
+  {
+   "id": "matchup.ev_modeled",
+   "texte": "espérance modélisée"
+  },
+  {
+   "id": "perf.top_cut",
+   "texte": "résultats du Top Cut"
+  },
+  {
+   "categorie": "series_intra_periode",
+   "texte": "séries à l'intérieur d'une période"
+  },
+  {
+   "id": "perf.gwr",
+   "texte": "taux en manches"
+  },
+  {
+   "niveau": "anecdotique",
+   "texte": "tout indicateur anecdotique"
+  }
+ ],
+ "revision": 84,
+ "version": "registre-v1",
+ "whitelists": {
+  "coach": {
+   "items": [
+    {
+     "condition": "toujours avec perf.pilot_level",
+     "id": "perf.wr",
+     "texte": "perf.wr (toujours avec perf.pilot_level)"
+    },
+    {
+     "condition": null,
+     "id": "perf.top_conversion",
+     "texte": "perf.top_conversion"
+    },
+    {
+     "condition": null,
+     "id": "perf.percentile",
+     "texte": "perf.percentile"
+    },
+    {
+     "condition": null,
+     "id": "perf.compare",
+     "texte": "perf.compare"
+    },
+    {
+     "condition": null,
+     "id": "matchup.observed",
+     "texte": "matchup.observed"
+    },
+    {
+     "condition": "u ≤ 0,10",
+     "id": "matchup.ev_observed",
+     "texte": "matchup.ev_observed (u ≤ 0,10)"
+    },
+    {
+     "condition": null,
+     "id": "meta.share",
+     "texte": "meta.share"
+    },
+    {
+     "condition": null,
+     "id": "meta.diversity",
+     "texte": "meta.diversity"
+    },
+    {
+     "condition": null,
+     "id": "deck.inclusion",
+     "texte": "deck.inclusion"
+    },
+    {
+     "condition": null,
+     "id": "deck.core",
+     "texte": "deck.core"
+    },
+    {
+     "condition": null,
+     "id": "deck.lift",
+     "texte": "deck.lift"
+    },
+    {
+     "condition": null,
+     "id": "evo.delta",
+     "texte": "evo.delta"
+    },
+    {
+     "condition": null,
+     "id": "evo.slope",
+     "texte": "evo.slope"
+    },
+    {
+     "condition": null,
+     "id": "evo.emergence",
+     "texte": "evo.emergence"
+    }
+   ],
+   "lecteur": "Coach"
+  },
+  "meta_evolution": {
+   "items": [
+    {
+     "condition": null,
+     "id": "meta.share",
+     "texte": "meta.share"
+    },
+    {
+     "condition": null,
+     "id": "meta.diversity",
+     "texte": "meta.diversity"
+    },
+    {
+     "condition": null,
+     "id": "perf.wr",
+     "texte": "perf.wr"
+    },
+    {
+     "condition": null,
+     "id": "perf.top_conversion",
+     "texte": "perf.top_conversion"
+    },
+    {
+     "condition": null,
+     "id": "matchup.observed",
+     "texte": "matchup.observed"
+    }
+   ],
+   "lecteur": "Meta Evolution"
+  }
+ }
+}

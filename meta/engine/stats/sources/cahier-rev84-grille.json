@@ -1,0 +1,238 @@
+{
+ "document": "Cahier des charges — Meta Engine statistique Lorcana",
+ "format_protocole": "Le statut est attribué par famille d'indicateurs, par méthode et par niveau d'effectif, à partir du dernier passage enregistré du protocole. Il ne dépend jamais des données réelles du jour. Le mot « garanti » n'apparaît dans aucun champ. Tant que le protocole n'a pas été passé, aucun indicateur ne dépasse « faible », et le Coach ne peut rien recommander.",
+ "format_refus": "Un refus suit le même format, avec value: null, son motif et les effectifs qui manquaient.",
+ "header": [
+  "Indicateur",
+  "Unité et estimateur",
+  "Refus si",
+  "Minimums F / M / B",
+  "Largeur max F / M / B",
+  "Diversité",
+  "Remarques"
+ ],
+ "intervalle_refus": "Refus d'intervalle (effectifs seuls) : G_T^eff < 5, G_P^eff < 5, ou valeur observée de 0 ou 1.",
+ "population_pseudonymes": "identifiant de personne : chaque participation porte un pseudonyme stable d'une source à l'autre et d'une période à l'autre. Une participation sans pseudonyme stable compte comme une personne distincte, et l'indicateur le mentionne. Au-delà de 10 % de participations sans pseudonyme stable dans le périmètre, la dépendance par personne est jugée incomplète : statut de couverture non_demontree et niveau plafonné à « faible » ;",
+ "regles_generales": [
+  "Statut d'abord. Un indicateur exploratoire n'a pas de niveau : il va dans meta-stats-expert.json avec son avertissement. Un indicateur publiable reçoit un niveau.",
+  "Niveau. Refus, anecdotique, faible (F), moyenne (M) ou bonne (B) : le plus bas de ceux atteints sur chaque critère de sa ligne.",
+  "Trois critères par ligne : effectif minimum, demi-largeur maximum, diversité.",
+  "Diversité par défaut : G_T^eff et G_P^eff (règle par rôle) au moins 5 pour F, 10 pour M, 20 pour B ; pour M et B, aucune personne au-delà de 25 % des observations (C4).",
+  "Largeur : critère appliqué seulement si le statut de couverture est verifiee_scenarios ; sinon niveau plafonné à F.",
+  "Anecdotique : effectifs seuls, sans pourcentage ni intervalle, en vue experte seulement (C10).",
+  "Source unique : au plus M.",
+  "Nature : observé, modélisé et hypothèse sont toujours étiquetés différemment.",
+  "Sans ligne dans ce tableau, un indicateur n'est pas publié.",
+  "Refus obligatoires : données test ou reference dans un indicateur publié ; formats, périodes, phases, BO1 et BO3 ou versions de définitions mélangés sans pondération explicite ; archétype « non classé » présenté comme un archétype ; période de méta inconnue pour plus de 10 % des données.",
+  "Unités. Les « observations » d'une ligne sont l'unité de son estimateur : matchs pour les taux et les matchups, participations pour la part, la conversion et le rang, listes pour l'inclusion et le lift. La règle des 25 % compte, pour chaque personne, ses observations dans le rôle étudié (pilote pour un taux, l'un ou l'autre côté pour un matchup).",
+  "Exception des pentes. Une pente (evo.slope) reste exploratoire, exclusivement dans meta-stats-expert.json, tant que SC8 étendu ne lui a pas attribué verifiee_scenarios ou prudente pour le nombre de périodes concerné (module 6). Les règles qui publient un indicateur non_demontree plafonné à « faible » (statut de couverture, critère de largeur, repli gradué) ne s'appliquent pas aux pentes."
+ ],
+ "revision": 84,
+ "rows": [
+  [
+   "Taux de victoire",
+   "Match suisse décisif hors miroir ; rapport ; logit",
+   "Valeur 0 ou 1 ; grappes effectives < 5",
+   "15 / 30 / 60 participations de A ayant au moins un match suisse décisif hors miroir",
+   "12 / 8 / 5 pts",
+   "Défaut",
+   "Libellé « taux obtenu par les joueurs de A »"
+  ],
+  [
+   "Niveau des pilotes",
+   "Taux des pilotes de A avec d'autres archétypes (module 5)",
+   "Moins de 15 matchs hors A",
+   "15 / 30 / 60 matchs hors A",
+   "12 / 8 / 5 pts",
+   "Défaut",
+   "Diagnostic, toujours affiché avec le taux de A"
+  ],
+  [
+   "Taux en manches",
+   "Manches de BO3 ; rapport ; logit",
+   "Scores connus pour moins de 90 % des BO3",
+   "30 / 60 / 120 matchs BO3",
+   "12 / 8 / 5 pts",
+   "Défaut",
+   "Secondaire, jamais au Coach"
+  ],
+  [
+   "Taux d'égalité",
+   "Match ; rapport",
+   "Source qui ne distingue pas nul volontaire et nul joué",
+   "30 / 60 / 120 matchs",
+   "5 / 3 / 2 pts",
+   "Défaut",
+   "Moins de 5 nuls : effectifs seuls, niveau anecdotique"
+  ],
+  [
+   "Matchup observé",
+   "Match A–B ; rapport ; logit",
+   "Moins de 5 personnes effectives d'un côté",
+   "20 / 40 / 80 matchs",
+   "12 / 8 / 5 pts",
+   "Défaut, de chaque côté",
+   "Variance : V_pub, ou V_pub' au niveau d'effectif où le repli s'applique (« Granularité du repli ») ; sinon non_demontree, au plus F"
+  ],
+  [
+   "Matchup modélisé",
+   "Module 4",
+   "Hors composante éligible ; aucun match direct ; A et B plus dans une même composante éligible après retrait des matchs A–B ; moins de 3 800 tirages exploitables sur 4 000",
+   "—",
+   "—",
+   "—",
+   "Exploratoire ; aucun intervalle, donc pas de repli de variance"
+  ],
+  [
+   "Part du méta",
+   "Participation ; non classés au dénominateur ; logit",
+   "Plus de 35 % de non classés ; plusieurs versions de définitions",
+   "50 / 100 / 200 participations",
+   "Part ≥ 10 % : 5 / 3 / 2 pts ; part < 10 % : 60 / 40 / 25 % de la part",
+   "Tournois effectifs 5 / 10 / 20",
+   "Plus de 20 % de non classés : au plus F"
+  ],
+  [
+   "Conversion en Top Cut",
+   "Participation ; O/E ; log",
+   "Attendu < 5 ; N_t ou K_t inconnu ; bornes dans un rapport > 2",
+   "Attendu 5 / 10 / 20",
+   "En log : 0,60 / 0,40 / 0,25",
+   "Défaut",
+   "Couverture hors Top Cut < 90 % : bornes seules, au plus F"
+  ],
+  [
+   "Rang relatif",
+   "Percentile moyen par participation",
+   "Tournoi < 8 joueurs ou abandons inconnus (tournoi exclu)",
+   "15 / 30 / 60 participations",
+   "12 / 8 / 5 pts",
+   "Défaut",
+   "Rang suisse"
+  ],
+  [
+   "Résultats du Top Cut",
+   "Effectifs bruts",
+   "—",
+   "—",
+   "—",
+   "—",
+   "Exploratoire"
+  ],
+  [
+   "Performance d'une variante",
+   "Comme le taux de victoire",
+   "Comme le taux de victoire",
+   "15 / 30 / 60 participations",
+   "12 / 8 / 5 pts",
+   "Défaut",
+   "Toute comparaison entre variantes : exploratoire (régime C7)"
+  ],
+  [
+   "Comparaison entre archétypes",
+   "Différence de taux, résidus empilés",
+   "Un des deux taux sous F",
+   "Les deux taux au moins F",
+   "Retenue par BY, intervalle ajusté",
+   "Défaut",
+   "Sinon : « pas de différence établie »"
+  ],
+  [
+   "Inclusion d'une carte",
+   "Liste de A",
+   "Couverture des listes < 70 % ; moins de 5 listes conformes de A (seuil d'analyse de l'inclusion, module 2)",
+   "15 / 30 / 60 listes",
+   "12 / 8 / 5 pts",
+   "Défaut",
+   "70 à 90 % : « parmi les listes connues », au plus F"
+  ],
+  [
+   "Lift",
+   "Rapport de taux d'inclusion ; log",
+   "Couverture hors Top Cut < 90 % ; moins de 10 listes de A (seuil d'analyse du lift, module 2) ; moins de 5 listes avec la carte",
+   "15 / 30 / 60 listes par groupe",
+   "En log : 0,60 / 0,40 / 0,25",
+   "Défaut",
+   "Co-occurrence, jamais synergie prouvée"
+  ],
+  [
+   "Liste consensus",
+   "Cartes à ≥ 50 % d'inclusion, quantité médiane",
+   "Moins de 10 listes ; couverture < 70 %",
+   "10 / 20 / 40 listes",
+   "Sans objet",
+   "Personnes effectives 5 / 10 / 20",
+   "Description, pas une liste optimale"
+  ],
+  [
+   "Diversité du méta",
+   "Inverse de Simpson sans biais ; méthode delta",
+   "Plus de 20 % de non classés",
+   "50 / 100 / 200 participations",
+   "30 / 20 / 10 % de la valeur",
+   "Tournois effectifs 5 / 10 / 20",
+   ""
+  ],
+  [
+   "Classement des archétypes",
+   "Exactitude sur échantillon étiqueté à part",
+   "Exactitude < 85 %",
+   "30 / 50 / 100 listes étiquetées",
+   "Borne basse ≥ 85 / 90 / 95 %",
+   "Personnes effectives 5 / 10 / 20",
+   "Plafonne parts, diversité et espérance"
+  ],
+  [
+   "Écart entre périodes",
+   "Module 6",
+   "Couverture qui varie de plus de 20 points ; définitions différentes sans vue reclassée",
+   "Chaque période au moins F",
+   "Celle de l'indicateur",
+   "Celle de l'indicateur",
+   "Énoncé seulement si retenu par BY"
+  ],
+  [
+   "Pente",
+   "Module 6",
+   "Moins de 4 périodes",
+   "4 / 5 / 6 périodes",
+   "Demi-largeur de l'intervalle de β × (t_dernier − t_premier), comparée à la largeur max F / M / B de l'indicateur d'origine (exemple : 12 / 8 / 5 pts pour un taux). Unité : celle de l'indicateur d'origine ; β est en unité de l'indicateur par unité de temps, et l'unité de temps s'annule dans le produit. Si la largeur de l'indicateur d'origine est relative ou en log, aucune conversion n'est fixée : pas de critère de largeur, F au plus. Convention provisoire, pas un seuil validé statistiquement ; aucun seuil de largeur n'est fixé pour ces indicateurs",
+   "—",
+   "Exploratoire, dans meta-stats-expert.json seulement, tant que SC8 étendu n'a pas donné verifiee_scenarios ou prudente (règles générales)"
+  ],
+  [
+   "Espérance observée",
+   "Module 4",
+   "u > 0,30 ; méta cible non indiqué",
+   "Toutes les cases utilisées au moins F",
+   "12 / 8 / 5 pts, si u ≤ 0,10",
+   "Celle des cases",
+   "0,10 < u ≤ 0,30 : exploratoire"
+  ],
+  [
+   "Espérance modélisée",
+   "Module 4",
+   "Comme l'observée",
+   "—",
+   "—",
+   "—",
+   "Exploratoire"
+  ],
+  [
+   "Association carte et victoire (C7)",
+   "Section C7",
+   "Section C7",
+   "—",
+   "—",
+   "Section C7",
+   "Exploratoire, mode normal désactivé"
+  ]
+ ],
+ "sections": {
+  "format": "Format standard d'un indicateur",
+  "intervalle": "Formules statistiques > Intervalle",
+  "population": "Socle commun > Population analysable",
+  "regles_generales": "Règles de fiabilité > Règles générales",
+  "tableau": "Règles de fiabilité > Tableau"
+ }
+}

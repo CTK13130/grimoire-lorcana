@@ -1,0 +1,1095 @@
+{
+ "document": "Cahier des charges — Meta Engine statistique Lorcana",
+ "export": "stats/sources/cahier-rev84-grille.json",
+ "export_sha256": "f4d8db3b181d38fe5f138f8d5969adb658d694a6ea1d5b4ce76437ebacfa661e",
+ "general": {
+  "concentration_max": "1/4",
+  "diversite_defaut": {
+   "B": 20,
+   "F": 5,
+   "M": 10
+  },
+  "intervalle_refus_G_eff": 5,
+  "periode_inconnue_max": "1/10",
+  "plafond_sans_protocole": "faible",
+  "plafond_source_unique": "moyenne",
+  "sans_pseudonyme_max": "1/10"
+ },
+ "provisoire": "seuils provisoires C5",
+ "revision": 84,
+ "rows": [
+  {
+   "concentration_25": true,
+   "conditions": [
+    {
+     "code": "L01.refus.1",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "valeur_0_ou_1"
+     },
+     "texte": "Valeur 0 ou 1"
+    },
+    {
+     "code": "L01.refus.2",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "grappes_effectives_lt",
+      "seuil": 5
+     },
+     "texte": "grappes effectives < 5"
+    }
+   ],
+   "diversity": {
+    "B": 20,
+    "F": 5,
+    "M": 10,
+    "kind": "defaut"
+   },
+   "id": "perf.wr",
+   "interpretation_en_attente": null,
+   "label": "Taux de victoire",
+   "method_required": null,
+   "minimums": {
+    "B": 60,
+    "F": 15,
+    "M": 30,
+    "kind": "effectif",
+    "unit": "participations de A ayant au moins un match suisse décisif hors miroir"
+   },
+   "n": 1,
+   "refusal_ref": null,
+   "status": "publiable",
+   "texte": {
+    "diversite": "Défaut",
+    "largeur": "12 / 8 / 5 pts",
+    "minimums": "15 / 30 / 60 participations de A ayant au moins un match suisse décisif hors miroir",
+    "refus_si": "Valeur 0 ou 1 ; grappes effectives < 5",
+    "remarques": "Libellé « taux obtenu par les joueurs de A »",
+    "unite": "Match suisse décisif hors miroir ; rapport ; logit"
+   },
+   "width": {
+    "B": 5,
+    "F": 12,
+    "M": 8,
+    "kind": "points"
+   }
+  },
+  {
+   "concentration_25": true,
+   "conditions": [
+    {
+     "code": "L02.refus.1",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "effectif_lt",
+      "seuil": 15
+     },
+     "texte": "Moins de 15 matchs hors A"
+    }
+   ],
+   "diversity": {
+    "B": 20,
+    "F": 5,
+    "M": 10,
+    "kind": "defaut"
+   },
+   "id": "perf.pilot_level",
+   "interpretation_en_attente": null,
+   "label": "Niveau des pilotes",
+   "method_required": null,
+   "minimums": {
+    "B": 60,
+    "F": 15,
+    "M": 30,
+    "kind": "effectif",
+    "unit": "matchs hors A"
+   },
+   "n": 2,
+   "refusal_ref": null,
+   "status": "publiable",
+   "texte": {
+    "diversite": "Défaut",
+    "largeur": "12 / 8 / 5 pts",
+    "minimums": "15 / 30 / 60 matchs hors A",
+    "refus_si": "Moins de 15 matchs hors A",
+    "remarques": "Diagnostic, toujours affiché avec le taux de A",
+    "unite": "Taux des pilotes de A avec d'autres archétypes (module 5)"
+   },
+   "width": {
+    "B": 5,
+    "F": 12,
+    "M": 8,
+    "kind": "points"
+   }
+  },
+  {
+   "concentration_25": true,
+   "conditions": [
+    {
+     "code": "L03.refus.1",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "module"
+     },
+     "texte": "Scores connus pour moins de 90 % des BO3"
+    }
+   ],
+   "diversity": {
+    "B": 20,
+    "F": 5,
+    "M": 10,
+    "kind": "defaut"
+   },
+   "id": "perf.gwr",
+   "interpretation_en_attente": null,
+   "label": "Taux en manches",
+   "method_required": null,
+   "minimums": {
+    "B": 120,
+    "F": 30,
+    "M": 60,
+    "kind": "effectif",
+    "unit": "matchs BO3"
+   },
+   "n": 3,
+   "refusal_ref": null,
+   "status": "publiable",
+   "texte": {
+    "diversite": "Défaut",
+    "largeur": "12 / 8 / 5 pts",
+    "minimums": "30 / 60 / 120 matchs BO3",
+    "refus_si": "Scores connus pour moins de 90 % des BO3",
+    "remarques": "Secondaire, jamais au Coach",
+    "unite": "Manches de BO3 ; rapport ; logit"
+   },
+   "width": {
+    "B": 5,
+    "F": 12,
+    "M": 8,
+    "kind": "points"
+   }
+  },
+  {
+   "concentration_25": true,
+   "conditions": [
+    {
+     "code": "L04.refus.1",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "module"
+     },
+     "texte": "Source qui ne distingue pas nul volontaire et nul joué"
+    },
+    {
+     "code": "L04.remarque",
+     "effet": "anecdotique",
+     "evaluation": {
+      "kind": "module"
+     },
+     "texte": "Moins de 5 nuls : effectifs seuls, niveau anecdotique"
+    }
+   ],
+   "diversity": {
+    "B": 20,
+    "F": 5,
+    "M": 10,
+    "kind": "defaut"
+   },
+   "id": "perf.draw_rate",
+   "interpretation_en_attente": null,
+   "label": "Taux d'égalité",
+   "method_required": null,
+   "minimums": {
+    "B": 120,
+    "F": 30,
+    "M": 60,
+    "kind": "effectif",
+    "unit": "matchs"
+   },
+   "n": 4,
+   "refusal_ref": null,
+   "status": "publiable",
+   "texte": {
+    "diversite": "Défaut",
+    "largeur": "5 / 3 / 2 pts",
+    "minimums": "30 / 60 / 120 matchs",
+    "refus_si": "Source qui ne distingue pas nul volontaire et nul joué",
+    "remarques": "Moins de 5 nuls : effectifs seuls, niveau anecdotique",
+    "unite": "Match ; rapport"
+   },
+   "width": {
+    "B": 2,
+    "F": 5,
+    "M": 3,
+    "kind": "points"
+   }
+  },
+  {
+   "concentration_25": true,
+   "conditions": [
+    {
+     "code": "L05.refus.1",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "personnes_par_cote_lt",
+      "seuil": 5
+     },
+     "texte": "Moins de 5 personnes effectives d'un côté"
+    }
+   ],
+   "diversity": {
+    "B": 20,
+    "F": 5,
+    "M": 10,
+    "kind": "defaut"
+   },
+   "id": "matchup.observed",
+   "interpretation_en_attente": null,
+   "label": "Matchup observé",
+   "method_required": null,
+   "minimums": {
+    "B": 80,
+    "F": 20,
+    "M": 40,
+    "kind": "effectif",
+    "unit": "matchs"
+   },
+   "n": 5,
+   "refusal_ref": null,
+   "status": "publiable",
+   "texte": {
+    "diversite": "Défaut, de chaque côté",
+    "largeur": "12 / 8 / 5 pts",
+    "minimums": "20 / 40 / 80 matchs",
+    "refus_si": "Moins de 5 personnes effectives d'un côté",
+    "remarques": "Variance : V_pub, ou V_pub' au niveau d'effectif où le repli s'applique (« Granularité du repli ») ; sinon non_demontree, au plus F",
+    "unite": "Match A–B ; rapport ; logit"
+   },
+   "width": {
+    "B": 5,
+    "F": 12,
+    "M": 8,
+    "kind": "points"
+   }
+  },
+  {
+   "concentration_25": false,
+   "conditions": [
+    {
+     "code": "L06.refus.1",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "module"
+     },
+     "texte": "Hors composante éligible"
+    },
+    {
+     "code": "L06.refus.2",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "module"
+     },
+     "texte": "aucun match direct"
+    },
+    {
+     "code": "L06.refus.3",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "module"
+     },
+     "texte": "A et B plus dans une même composante éligible après retrait des matchs A–B"
+    },
+    {
+     "code": "L06.refus.4",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "module"
+     },
+     "texte": "moins de 3 800 tirages exploitables sur 4 000"
+    }
+   ],
+   "diversity": null,
+   "id": "matchup.estimated",
+   "interpretation_en_attente": null,
+   "label": "Matchup modélisé",
+   "method_required": null,
+   "minimums": null,
+   "n": 6,
+   "refusal_ref": null,
+   "status": "exploratoire",
+   "texte": {
+    "diversite": "—",
+    "largeur": "—",
+    "minimums": "—",
+    "refus_si": "Hors composante éligible ; aucun match direct ; A et B plus dans une même composante éligible après retrait des matchs A–B ; moins de 3 800 tirages exploitables sur 4 000",
+    "remarques": "Exploratoire ; aucun intervalle, donc pas de repli de variance",
+    "unite": "Module 4"
+   },
+   "width": null
+  },
+  {
+   "concentration_25": true,
+   "conditions": [
+    {
+     "code": "L07.refus.1",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "module"
+     },
+     "texte": "Plus de 35 % de non classés"
+    },
+    {
+     "code": "L07.refus.2",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "module"
+     },
+     "texte": "plusieurs versions de définitions"
+    },
+    {
+     "code": "L07.remarque",
+     "effet": "plafond_F",
+     "evaluation": {
+      "kind": "module"
+     },
+     "texte": "Plus de 20 % de non classés : au plus F"
+    }
+   ],
+   "diversity": {
+    "B": 20,
+    "F": 5,
+    "M": 10,
+    "kind": "tournois"
+   },
+   "id": "meta.share",
+   "interpretation_en_attente": null,
+   "label": "Part du méta",
+   "method_required": null,
+   "minimums": {
+    "B": 200,
+    "F": 50,
+    "M": 100,
+    "kind": "effectif",
+    "unit": "participations"
+   },
+   "n": 7,
+   "refusal_ref": null,
+   "status": "publiable",
+   "texte": {
+    "diversite": "Tournois effectifs 5 / 10 / 20",
+    "largeur": "Part ≥ 10 % : 5 / 3 / 2 pts ; part < 10 % : 60 / 40 / 25 % de la part",
+    "minimums": "50 / 100 / 200 participations",
+    "refus_si": "Plus de 35 % de non classés ; plusieurs versions de définitions",
+    "remarques": "Plus de 20 % de non classés : au plus F",
+    "unite": "Participation ; non classés au dénominateur ; logit"
+   },
+   "width": {
+    "kind": "selon_la_part",
+    "part_basse": {
+     "B": 25,
+     "F": 60,
+     "M": 40,
+     "kind": "relative"
+    },
+    "part_haute": {
+     "B": 2,
+     "F": 5,
+     "M": 3,
+     "kind": "points"
+    },
+    "seuil_part": "10"
+   }
+  },
+  {
+   "concentration_25": true,
+   "conditions": [
+    {
+     "code": "L08.refus.1",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "effectif_lt",
+      "seuil": 5
+     },
+     "texte": "Attendu < 5"
+    },
+    {
+     "code": "L08.refus.2",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "module"
+     },
+     "texte": "N_t ou K_t inconnu"
+    },
+    {
+     "code": "L08.refus.3",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "module"
+     },
+     "texte": "bornes dans un rapport > 2"
+    },
+    {
+     "code": "L08.remarque",
+     "effet": "plafond_F",
+     "evaluation": {
+      "kind": "module"
+     },
+     "texte": "Couverture hors Top Cut < 90 % : bornes seules, au plus F"
+    }
+   ],
+   "diversity": {
+    "B": 20,
+    "F": 5,
+    "M": 10,
+    "kind": "defaut"
+   },
+   "id": "perf.top_conversion",
+   "interpretation_en_attente": null,
+   "label": "Conversion en Top Cut",
+   "method_required": null,
+   "minimums": {
+    "B": 20,
+    "F": 5,
+    "M": 10,
+    "kind": "effectif",
+    "unit": "Attendu"
+   },
+   "n": 8,
+   "refusal_ref": null,
+   "status": "publiable",
+   "texte": {
+    "diversite": "Défaut",
+    "largeur": "En log : 0,60 / 0,40 / 0,25",
+    "minimums": "Attendu 5 / 10 / 20",
+    "refus_si": "Attendu < 5 ; N_t ou K_t inconnu ; bornes dans un rapport > 2",
+    "remarques": "Couverture hors Top Cut < 90 % : bornes seules, au plus F",
+    "unite": "Participation ; O/E ; log"
+   },
+   "width": {
+    "B": "0,25",
+    "F": "0,60",
+    "M": "0,40",
+    "kind": "log"
+   }
+  },
+  {
+   "concentration_25": true,
+   "conditions": [
+    {
+     "code": "L09.refus.1",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "module"
+     },
+     "texte": "Tournoi < 8 joueurs ou abandons inconnus (tournoi exclu)"
+    }
+   ],
+   "diversity": {
+    "B": 20,
+    "F": 5,
+    "M": 10,
+    "kind": "defaut"
+   },
+   "id": "perf.percentile",
+   "interpretation_en_attente": null,
+   "label": "Rang relatif",
+   "method_required": null,
+   "minimums": {
+    "B": 60,
+    "F": 15,
+    "M": 30,
+    "kind": "effectif",
+    "unit": "participations"
+   },
+   "n": 9,
+   "refusal_ref": null,
+   "status": "publiable",
+   "texte": {
+    "diversite": "Défaut",
+    "largeur": "12 / 8 / 5 pts",
+    "minimums": "15 / 30 / 60 participations",
+    "refus_si": "Tournoi < 8 joueurs ou abandons inconnus (tournoi exclu)",
+    "remarques": "Rang suisse",
+    "unite": "Percentile moyen par participation"
+   },
+   "width": {
+    "B": 5,
+    "F": 12,
+    "M": 8,
+    "kind": "points"
+   }
+  },
+  {
+   "concentration_25": false,
+   "conditions": [],
+   "diversity": null,
+   "id": "perf.top_cut",
+   "interpretation_en_attente": null,
+   "label": "Résultats du Top Cut",
+   "method_required": null,
+   "minimums": null,
+   "n": 10,
+   "refusal_ref": null,
+   "status": "exploratoire",
+   "texte": {
+    "diversite": "—",
+    "largeur": "—",
+    "minimums": "—",
+    "refus_si": "—",
+    "remarques": "Exploratoire",
+    "unite": "Effectifs bruts"
+   },
+   "width": null
+  },
+  {
+   "concentration_25": true,
+   "conditions": [],
+   "diversity": {
+    "B": 20,
+    "F": 5,
+    "M": 10,
+    "kind": "defaut"
+   },
+   "id": "perf.variant_wr",
+   "interpretation_en_attente": null,
+   "label": "Performance d'une variante",
+   "method_required": null,
+   "minimums": {
+    "B": 60,
+    "F": 15,
+    "M": 30,
+    "kind": "effectif",
+    "unit": "participations"
+   },
+   "n": 11,
+   "refusal_ref": 1,
+   "status": "publiable",
+   "texte": {
+    "diversite": "Défaut",
+    "largeur": "12 / 8 / 5 pts",
+    "minimums": "15 / 30 / 60 participations",
+    "refus_si": "Comme le taux de victoire",
+    "remarques": "Toute comparaison entre variantes : exploratoire (régime C7)",
+    "unite": "Comme le taux de victoire"
+   },
+   "width": {
+    "B": 5,
+    "F": 12,
+    "M": 8,
+    "kind": "points"
+   }
+  },
+  {
+   "concentration_25": true,
+   "conditions": [
+    {
+     "code": "L12.refus.1",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "module"
+     },
+     "texte": "Un des deux taux sous F"
+    }
+   ],
+   "diversity": {
+    "B": 20,
+    "F": 5,
+    "M": 10,
+    "kind": "defaut"
+   },
+   "id": "perf.compare",
+   "interpretation_en_attente": null,
+   "label": "Comparaison entre archétypes",
+   "method_required": "BY",
+   "minimums": {
+    "kind": "composants_au_moins_F"
+   },
+   "n": 12,
+   "refusal_ref": null,
+   "status": "publiable",
+   "texte": {
+    "diversite": "Défaut",
+    "largeur": "Retenue par BY, intervalle ajusté",
+    "minimums": "Les deux taux au moins F",
+    "refus_si": "Un des deux taux sous F",
+    "remarques": "Sinon : « pas de différence établie »",
+    "unite": "Différence de taux, résidus empilés"
+   },
+   "width": {
+    "kind": "selection_BY"
+   }
+  },
+  {
+   "concentration_25": true,
+   "conditions": [
+    {
+     "code": "L13.refus.1",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "module"
+     },
+     "texte": "Couverture des listes < 70 %"
+    },
+    {
+     "code": "L13.refus.2",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "effectif_lt",
+      "seuil": 5
+     },
+     "texte": "moins de 5 listes conformes de A (seuil d'analyse de l'inclusion, module 2)"
+    },
+    {
+     "code": "L13.remarque",
+     "effet": "plafond_F",
+     "evaluation": {
+      "kind": "module"
+     },
+     "texte": "70 à 90 % : « parmi les listes connues », au plus F"
+    }
+   ],
+   "diversity": {
+    "B": 20,
+    "F": 5,
+    "M": 10,
+    "kind": "defaut"
+   },
+   "id": "deck.inclusion",
+   "interpretation_en_attente": null,
+   "label": "Inclusion d'une carte",
+   "method_required": null,
+   "minimums": {
+    "B": 60,
+    "F": 15,
+    "M": 30,
+    "kind": "effectif",
+    "unit": "listes"
+   },
+   "n": 13,
+   "refusal_ref": null,
+   "status": "publiable",
+   "texte": {
+    "diversite": "Défaut",
+    "largeur": "12 / 8 / 5 pts",
+    "minimums": "15 / 30 / 60 listes",
+    "refus_si": "Couverture des listes < 70 % ; moins de 5 listes conformes de A (seuil d'analyse de l'inclusion, module 2)",
+    "remarques": "70 à 90 % : « parmi les listes connues », au plus F",
+    "unite": "Liste de A"
+   },
+   "width": {
+    "B": 5,
+    "F": 12,
+    "M": 8,
+    "kind": "points"
+   }
+  },
+  {
+   "concentration_25": true,
+   "conditions": [
+    {
+     "code": "L14.refus.1",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "module"
+     },
+     "texte": "Couverture hors Top Cut < 90 %"
+    },
+    {
+     "code": "L14.refus.2",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "module"
+     },
+     "texte": "moins de 10 listes de A (seuil d'analyse du lift, module 2)"
+    },
+    {
+     "code": "L14.refus.3",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "module"
+     },
+     "texte": "moins de 5 listes avec la carte"
+    }
+   ],
+   "diversity": {
+    "B": 20,
+    "F": 5,
+    "M": 10,
+    "kind": "defaut"
+   },
+   "id": "deck.lift",
+   "interpretation_en_attente": null,
+   "label": "Lift",
+   "method_required": null,
+   "minimums": {
+    "B": 60,
+    "F": 15,
+    "M": 30,
+    "kind": "effectif",
+    "unit": "listes par groupe"
+   },
+   "n": 14,
+   "refusal_ref": null,
+   "status": "publiable",
+   "texte": {
+    "diversite": "Défaut",
+    "largeur": "En log : 0,60 / 0,40 / 0,25",
+    "minimums": "15 / 30 / 60 listes par groupe",
+    "refus_si": "Couverture hors Top Cut < 90 % ; moins de 10 listes de A (seuil d'analyse du lift, module 2) ; moins de 5 listes avec la carte",
+    "remarques": "Co-occurrence, jamais synergie prouvée",
+    "unite": "Rapport de taux d'inclusion ; log"
+   },
+   "width": {
+    "B": "0,25",
+    "F": "0,60",
+    "M": "0,40",
+    "kind": "log"
+   }
+  },
+  {
+   "concentration_25": true,
+   "conditions": [
+    {
+     "code": "L15.refus.1",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "effectif_lt",
+      "seuil": 10
+     },
+     "texte": "Moins de 10 listes"
+    },
+    {
+     "code": "L15.refus.2",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "module"
+     },
+     "texte": "couverture < 70 %"
+    }
+   ],
+   "diversity": {
+    "B": 20,
+    "F": 5,
+    "M": 10,
+    "kind": "personnes"
+   },
+   "id": "deck.consensus",
+   "interpretation_en_attente": null,
+   "label": "Liste consensus",
+   "method_required": null,
+   "minimums": {
+    "B": 40,
+    "F": 10,
+    "M": 20,
+    "kind": "effectif",
+    "unit": "listes"
+   },
+   "n": 15,
+   "refusal_ref": null,
+   "status": "publiable",
+   "texte": {
+    "diversite": "Personnes effectives 5 / 10 / 20",
+    "largeur": "Sans objet",
+    "minimums": "10 / 20 / 40 listes",
+    "refus_si": "Moins de 10 listes ; couverture < 70 %",
+    "remarques": "Description, pas une liste optimale",
+    "unite": "Cartes à ≥ 50 % d'inclusion, quantité médiane"
+   },
+   "width": {
+    "kind": "sans_objet"
+   }
+  },
+  {
+   "concentration_25": true,
+   "conditions": [
+    {
+     "code": "L16.refus.1",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "module"
+     },
+     "texte": "Plus de 20 % de non classés"
+    }
+   ],
+   "diversity": {
+    "B": 20,
+    "F": 5,
+    "M": 10,
+    "kind": "tournois"
+   },
+   "id": "meta.diversity",
+   "interpretation_en_attente": null,
+   "label": "Diversité du méta",
+   "method_required": null,
+   "minimums": {
+    "B": 200,
+    "F": 50,
+    "M": 100,
+    "kind": "effectif",
+    "unit": "participations"
+   },
+   "n": 16,
+   "refusal_ref": null,
+   "status": "publiable",
+   "texte": {
+    "diversite": "Tournois effectifs 5 / 10 / 20",
+    "largeur": "30 / 20 / 10 % de la valeur",
+    "minimums": "50 / 100 / 200 participations",
+    "refus_si": "Plus de 20 % de non classés",
+    "remarques": "",
+    "unite": "Inverse de Simpson sans biais ; méthode delta"
+   },
+   "width": {
+    "B": 10,
+    "F": 30,
+    "M": 20,
+    "kind": "relative"
+   }
+  },
+  {
+   "concentration_25": true,
+   "conditions": [
+    {
+     "code": "L17.refus.1",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "module"
+     },
+     "texte": "Exactitude < 85 %"
+    }
+   ],
+   "diversity": {
+    "B": 20,
+    "F": 5,
+    "M": 10,
+    "kind": "personnes"
+   },
+   "id": null,
+   "interpretation_en_attente": null,
+   "label": "Classement des archétypes",
+   "method_required": null,
+   "minimums": {
+    "B": 100,
+    "F": 30,
+    "M": 50,
+    "kind": "effectif",
+    "unit": "listes étiquetées"
+   },
+   "n": 17,
+   "refusal_ref": null,
+   "status": "controle",
+   "texte": {
+    "diversite": "Personnes effectives 5 / 10 / 20",
+    "largeur": "Borne basse ≥ 85 / 90 / 95 %",
+    "minimums": "30 / 50 / 100 listes étiquetées",
+    "refus_si": "Exactitude < 85 %",
+    "remarques": "Plafonne parts, diversité et espérance",
+    "unite": "Exactitude sur échantillon étiqueté à part"
+   },
+   "width": {
+    "B": 95,
+    "F": 85,
+    "M": 90,
+    "kind": "borne_basse"
+   }
+  },
+  {
+   "concentration_25": true,
+   "conditions": [
+    {
+     "code": "L18.refus.1",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "module"
+     },
+     "texte": "Couverture qui varie de plus de 20 points"
+    },
+    {
+     "code": "L18.refus.2",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "module"
+     },
+     "texte": "définitions différentes sans vue reclassée"
+    }
+   ],
+   "diversity": {
+    "kind": "renvoi"
+   },
+   "id": "evo.delta",
+   "interpretation_en_attente": null,
+   "label": "Écart entre périodes",
+   "method_required": "BY",
+   "minimums": {
+    "kind": "composants_au_moins_F"
+   },
+   "n": 18,
+   "refusal_ref": null,
+   "status": "publiable",
+   "texte": {
+    "diversite": "Celle de l'indicateur",
+    "largeur": "Celle de l'indicateur",
+    "minimums": "Chaque période au moins F",
+    "refus_si": "Couverture qui varie de plus de 20 points ; définitions différentes sans vue reclassée",
+    "remarques": "Énoncé seulement si retenu par BY",
+    "unite": "Module 6"
+   },
+   "width": {
+    "kind": "renvoi"
+   }
+  },
+  {
+   "concentration_25": false,
+   "conditions": [
+    {
+     "code": "L19.refus.1",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "effectif_lt",
+      "seuil": 4
+     },
+     "texte": "Moins de 4 périodes"
+    }
+   ],
+   "diversity": null,
+   "id": "evo.slope",
+   "interpretation_en_attente": null,
+   "label": "Pente",
+   "method_required": null,
+   "minimums": {
+    "B": 6,
+    "F": 4,
+    "M": 5,
+    "kind": "effectif",
+    "unit": "périodes"
+   },
+   "n": 19,
+   "refusal_ref": null,
+   "status": "exploratoire",
+   "texte": {
+    "diversite": "—",
+    "largeur": "Demi-largeur de l'intervalle de β × (t_dernier − t_premier), comparée à la largeur max F / M / B de l'indicateur d'origine (exemple : 12 / 8 / 5 pts pour un taux). Unité : celle de l'indicateur d'origine ; β est en unité de l'indicateur par unité de temps, et l'unité de temps s'annule dans le produit. Si la largeur de l'indicateur d'origine est relative ou en log, aucune conversion n'est fixée : pas de critère de largeur, F au plus. Convention provisoire, pas un seuil validé statistiquement ; aucun seuil de largeur n'est fixé pour ces indicateurs",
+    "minimums": "4 / 5 / 6 périodes",
+    "refus_si": "Moins de 4 périodes",
+    "remarques": "Exploratoire, dans meta-stats-expert.json seulement, tant que SC8 étendu n'a pas donné verifiee_scenarios ou prudente (règles générales)",
+    "unite": "Module 6"
+   },
+   "width": {
+    "kind": "convention_provisoire"
+   }
+  },
+  {
+   "concentration_25": true,
+   "conditions": [
+    {
+     "code": "L20.refus.1",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "module"
+     },
+     "texte": "u > 0,30"
+    },
+    {
+     "code": "L20.refus.2",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "module"
+     },
+     "texte": "méta cible non indiqué"
+    },
+    {
+     "code": "L20.remarque",
+     "effet": "exploratoire",
+     "evaluation": {
+      "kind": "module"
+     },
+     "texte": "0,10 < u ≤ 0,30 : exploratoire"
+    }
+   ],
+   "diversity": {
+    "kind": "renvoi"
+   },
+   "id": "matchup.ev_observed",
+   "interpretation_en_attente": "Toutes les cases utilisées au moins F ; Celle des cases",
+   "label": "Espérance observée",
+   "method_required": null,
+   "minimums": {
+    "kind": "composants_au_moins_F"
+   },
+   "n": 20,
+   "refusal_ref": null,
+   "status": "publiable",
+   "texte": {
+    "diversite": "Celle des cases",
+    "largeur": "12 / 8 / 5 pts, si u ≤ 0,10",
+    "minimums": "Toutes les cases utilisées au moins F",
+    "refus_si": "u > 0,30 ; méta cible non indiqué",
+    "remarques": "0,10 < u ≤ 0,30 : exploratoire",
+    "unite": "Module 4"
+   },
+   "width": {
+    "B": 5,
+    "F": 12,
+    "M": 8,
+    "condition": "u ≤ 0,10",
+    "kind": "points"
+   }
+  },
+  {
+   "concentration_25": false,
+   "conditions": [],
+   "diversity": null,
+   "id": "matchup.ev_modeled",
+   "interpretation_en_attente": null,
+   "label": "Espérance modélisée",
+   "method_required": null,
+   "minimums": null,
+   "n": 21,
+   "refusal_ref": 20,
+   "status": "exploratoire",
+   "texte": {
+    "diversite": "—",
+    "largeur": "—",
+    "minimums": "—",
+    "refus_si": "Comme l'observée",
+    "remarques": "Exploratoire",
+    "unite": "Module 4"
+   },
+   "width": null
+  },
+  {
+   "concentration_25": false,
+   "conditions": [
+    {
+     "code": "L22.refus.1",
+     "effet": "refus",
+     "evaluation": {
+      "kind": "module"
+     },
+     "texte": "Section C7"
+    }
+   ],
+   "diversity": {
+    "kind": "section_C7"
+   },
+   "id": "perf.card_association",
+   "interpretation_en_attente": null,
+   "label": "Association carte et victoire (C7)",
+   "method_required": null,
+   "minimums": null,
+   "n": 22,
+   "refusal_ref": null,
+   "status": "exploratoire",
+   "texte": {
+    "diversite": "Section C7",
+    "largeur": "—",
+    "minimums": "—",
+    "refus_si": "Section C7",
+    "remarques": "Exploratoire, mode normal désactivé",
+    "unite": "Section C7"
+   },
+   "width": null
+  }
+ ],
+ "version": "grille-v1"
+}
