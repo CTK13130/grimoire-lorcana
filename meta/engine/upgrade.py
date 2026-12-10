@@ -8,7 +8,10 @@ fichier d'origine est refusée.
   - `best_of` (et `best_of_top`) : refus si le fichier en donne déjà une valeur différente ;
   - `draws` : « distinguished » ou « undistinguished ». Le format 1 ne sait pas exprimer un nul
     volontaire : un fichier qui contient des nuls n'est convertible qu'en « undistinguished »
-    (ses nuls deviennent « non précisés »), sauf correction manuelle du fichier par l'utilisateur.
+    (ses nuls deviennent « non précisés »), sauf correction manuelle du fichier par l'utilisateur ;
+  - un champ `dataset` ou `draws_distinguished` déjà présent dans le fichier doit être identique
+    à l'option donnée, sinon la conversion est refusée (jamais remplacé en silence) ;
+  - seuls les motifs du format 1 (played, abandon, forfeit) sont admis : un autre motif est refusé.
 
 Le fichier d'origine n'est jamais modifié ; la sortie ne peut pas être écrite dans meta/db ni
 remplacer un fichier existant.
@@ -21,6 +24,7 @@ from .dataset import STORABLE, inside_real_db
 
 V1, V2 = "lme-import/1", "lme-import/2"
 DRAWS = ("distinguished", "undistinguished")
+V1_REASONS = ("played", "abandon", "forfeit")   # seuls motifs du format 1
 
 
 class UpgradeError(ValueError):
@@ -36,6 +40,16 @@ def upgrade(doc, *, dataset, best_of, best_of_top=None, draws):
         raise UpgradeError("best_of et best_of_top valent 1 ou 3")
     if draws not in DRAWS:
         raise UpgradeError(f"draws vaut {' ou '.join(DRAWS)}")
+    want = {"dataset": dataset, "draws_distinguished": draws == "distinguished"}
+    for k, v in want.items():
+        if k in doc and doc[k] != v:
+            raise UpgradeError(f"le fichier contient déjà {k} = {doc[k]!r}, {v!r} demandé : contradiction, "
+                               "rien n'est converti")
+    for m in doc.get("matches") or []:
+        r = m.get("reason") if isinstance(m, dict) else None
+        if r is not None and str(r).lower() not in V1_REASONS:
+            raise UpgradeError(f"motif {r!r} inconnu du format 1 (admis : {', '.join(V1_REASONS)}) : "
+                               "rien n'est converti")
     out = copy.deepcopy(doc)
     t = out.get("tournament")
     if not isinstance(t, dict):

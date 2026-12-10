@@ -16,6 +16,11 @@ Deux sortes de lignes :
     verified_until est la dernière date jusqu'à laquelle les sorties et interdictions officielles
     du format ont été vérifiées.
 
+Contrôles communs : checked_by est un nom d'au moins deux caractères, sans espaces en début ou en
+fin ; source_checked_at et verified_until ne peuvent pas être postérieurs à la date du contrôle
+(une vérification ne peut pas avoir eu lieu dans le futur). L'historique Git de la table donne en
+plus l'auteur et la date de chaque modification.
+
 Attribution calculée à la lecture (rien n'est écrit dans les tournois ; modifier la table ou la
 limite ne réécrit aucun enregistrement). Pour un tournoi de date d :
   - format « other »                                   -> exclu, motif format_other ;
@@ -48,7 +53,11 @@ def _iso(v):
         return False
 
 
-def _common(p, required):
+def _today(today):
+    return today or datetime.date.today().isoformat()
+
+
+def _common(p, required, today):
     errs = []
     pid = p.get("id")
     for k in required:
@@ -57,21 +66,30 @@ def _common(p, required):
             errs.append(f"période {pid} : champ {k} manquant")
     if p.get("format") and p["format"] not in FORMATS:
         errs.append(f"période {pid} : format invalide {p['format']!r}")
-    if p.get("checked_by") is not None and not isinstance(p["checked_by"], str):
+    cb = p.get("checked_by")
+    if cb is not None and not isinstance(cb, str):
         errs.append(f"période {pid} : checked_by doit être un nom (texte)")
+    elif isinstance(cb, str) and cb.strip():
+        if cb != cb.strip():
+            errs.append(f"période {pid} : checked_by avec des espaces en début ou en fin")
+        if len(cb.strip()) < 2:
+            errs.append(f"période {pid} : checked_by trop court (au moins deux caractères)")
     if p.get("source_url") and not (isinstance(p["source_url"], str) and p["source_url"].startswith("https://")
                                     and len(p["source_url"]) > len("https://")):
         errs.append(f"période {pid} : source_url doit être une adresse https")
     if p.get("source_checked_at") and not _iso(p["source_checked_at"]):
         errs.append(f"période {pid} : source_checked_at invalide {p['source_checked_at']!r} (AAAA-MM-JJ attendu)")
+    elif p.get("source_checked_at") and p["source_checked_at"] > _today(today):
+        errs.append(f"période {pid} : source_checked_at dans le futur ({p['source_checked_at']})")
     return errs
 
 
-def validate_period(p):
-    """Erreurs d'une ligne de la table (période ou limite de vérification)."""
+def validate_period(p, today=None):
+    """Erreurs d'une ligne de la table (période ou limite de vérification).
+    `today` (AAAA-MM-JJ) : date du contrôle, par défaut aujourd'hui."""
     pid = p.get("id")
     if p.get("kind") == COVERAGE:
-        errs = _common(p, REQUIRED_COVERAGE)
+        errs = _common(p, REQUIRED_COVERAGE, today)
         if "start" in p:
             errs.append(f"période {pid} : une limite de vérification n'a pas de start")
         vu = p.get("verified_until")
@@ -79,8 +97,10 @@ def validate_period(p):
             errs.append(f"période {pid} : verified_until invalide {vu!r} (AAAA-MM-JJ attendu)")
         elif vu and _iso(p.get("source_checked_at")) and vu > p["source_checked_at"]:
             errs.append(f"période {pid} : verified_until postérieure à la date de vérification")
+        elif vu and vu > _today(today):
+            errs.append(f"période {pid} : verified_until dans le futur ({vu})")
         return errs
-    errs = _common(p, REQUIRED)
+    errs = _common(p, REQUIRED, today)
     if p.get("kind") and p["kind"] not in KINDS:
         errs.append(f"période {pid} : kind invalide {p['kind']!r}")
     if "verified_until" in p:
@@ -90,11 +110,11 @@ def validate_period(p):
     return errs
 
 
-def validate_table(store):
+def validate_table(store, today=None):
     errs = []
     seen, cov = {}, {}
     for p in store.all("periods"):
-        errs += validate_period(p)
+        errs += validate_period(p, today)
         if p.get("kind") == COVERAGE:
             if p.get("format") in cov:
                 errs.append(f"période {p.get('id')} : deuxième limite de vérification pour {p.get('format')} "

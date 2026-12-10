@@ -8,6 +8,8 @@ from meta.engine import cli
 from meta.engine.importer import ImportError_, run_import
 from meta.engine.integrity import check
 from meta.engine.matches import MatchError
+from meta.engine.merge import MergeError
+from meta.engine.review import decide
 from meta.engine.tests.helpers import FIX, FakeRealDb, TmpMixin, doc
 from meta.engine.upgrade import UpgradeError, upgrade, upgrade_file
 
@@ -67,6 +69,20 @@ class FormatTests(TmpMixin, unittest.TestCase):
         self.assertEqual(rep["status"], "imported")
         self.assertEqual(check(self.store, self.index), [])
 
+    def test_bo3_deux_partout_impossible(self):
+        for result, reason in (("draw", "played"), ("draw", "intentional")):
+            self.assertRefused(doc(matches=[{"round": 1, "a": "Alice Martin", "b": "Bob", "result": result,
+                                             "reason": reason, "games": [2, 2]}]), exc=MatchError)
+        self.assertRefused(doc(draws_distinguished=False, matches=[
+            {"round": 1, "a": "Alice Martin", "b": "Bob", "result": "draw", "games": [2, 2, 1]}]), exc=MatchError)
+        rep = run_import(self.store, self.index, doc(matches=[
+            {"round": 1, "a": "Alice Martin", "b": "Bob", "result": "draw", "reason": "played", "games": [1, 1]},
+            {"round": 2, "a": "Alice Martin", "b": "Chloé", "result": "win", "games": [1, 0]}]))
+        self.assertEqual(rep["status"], "imported")
+        m = next(x for x in self.store.all("matches") if x["winner"] == "draw")
+        m["games"] = {"a": 2, "b": 2, "draws": 0}                  # forcé à la main
+        self.assertTrue(any("2-2" in e or "deux manches gagnées" in e for e in check(self.store, self.index)))
+
     def test_best_of_top_pour_le_top_cut(self):
         st = {"structure": struct(best_of=1, best_of_top=3)}
         top = {"round": 1, "phase": "top", "a": "Alice Martin", "b": "Bob", "result": "win", "games": [2, 1]}
@@ -76,13 +92,32 @@ class FormatTests(TmpMixin, unittest.TestCase):
         self.assertEqual(rep["status"], "imported")
         self.assertEqual(check(self.store, self.index), [])
 
-    def test_bo1_et_bo3_jamais_rapproches(self):
+    def test_bo1_et_bo3_validation_obligatoire(self):
+        """P5, option A : jamais de fusion automatique ni de séparation silencieuse."""
         run_import(self.store, self.index, doc())
         rep = run_import(self.store, self.index, doc(collected_at="2026-12-10",
                                                      tournament={"structure": struct(best_of=1)}, matches=[]))
         self.assertIsNone(rep["merge_id"])
-        self.assertIsNone(rep["review"])
+        self.assertIsNotNone(rep["review"])                                  # demande de validation créée
+        self.assertEqual(rep["tournament_status"], "pending_review")        # exclu tant que non tranché
+        self.assertTrue(any("BO3 / BO1" in x or "BO1 / BO3" in x for x in rep["review"]["candidates"][0]["reasons"]))
+        before = state(self.store)
+        with self.assertRaises(MergeError) as cm:
+            decide(self.store, rep["review"]["id"], "merge", by="ctk")
+        self.assertIn("Corriger le fichier", str(cm.exception))
+        self.assertEqual(state(self.store), before)
+        decide(self.store, rep["review"]["id"], "distinct", by="ctk", note="deux événements le même jour")
         self.assertEqual(len([t for t in self.store.all("tournaments") if t["status"] == "active"]), 2)
+
+    def test_bo_different_avec_le_meme_identifiant(self):
+        # même identifiant d'événement, mais nom et date sans rapport : seul l'identifiant rapproche
+        run_import(self.store, self.index, doc(source_event_id="evt-42"))
+        rep = run_import(self.store, self.index, doc(collected_at="2026-12-10", matches=[], source_event_id="evt-42",
+                                                     tournament={"name": "Autre libellé", "date": "2026-12-01",
+                                                                 "structure": struct(best_of=1)}))
+        self.assertEqual(rep["review"]["level"], "uncertain")                # plus d'échec d'import
+        self.assertTrue(any("même identifiant" in x for x in rep["review"]["candidates"][0]["reasons"]))
+        self.assertEqual(rep["tournament_status"], "pending_review")
 
     def test_integrite_best_of_absent(self):
         run_import(self.store, self.index, doc())
@@ -148,6 +183,24 @@ class ConversionTests(TmpMixin, unittest.TestCase):
             upgrade_file(V1, existing, dataset="test", best_of=3, draws="undistinguished")
         with open(existing) as f:
             self.assertEqual(f.read(), "{}")
+
+    def test_champs_deja_presents(self):
+        for k, good, bad in (("dataset", "test", "real"), ("draws_distinguished", False, True)):
+            d = dict(self.v1, **{k: bad})
+            with self.assertRaises(UpgradeError) as cm:
+                upgrade(d, dataset="test", best_of=3, draws="undistinguished")
+            self.assertIn(k, str(cm.exception))
+            ok = upgrade(dict(self.v1, **{k: good}), dataset="test", best_of=3, draws="undistinguished")
+            self.assertEqual(ok[k], good)
+
+    def test_motifs_inconnus_du_format_1(self):
+        for reason in ("penalty", "intentional", "PENALTY"):
+            ms = [dict(self.v1["matches"][0], reason=reason)]
+            with self.assertRaises(UpgradeError):
+                upgrade(dict(self.v1, matches=ms), dataset="test", best_of=3, draws="undistinguished")
+        ms = [dict(self.v1["matches"][0], result="loss", reason="Abandon")]
+        self.assertEqual(upgrade(dict(self.v1, matches=ms), dataset="test", best_of=3,
+                                 draws="undistinguished")["matches"][0]["reason"], "Abandon")
 
     def test_cli(self):
         out = os.path.join(self.tmp, "cli.json")

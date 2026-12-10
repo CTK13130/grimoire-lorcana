@@ -87,6 +87,10 @@ pages officielles vérifiées** ; livrée vide. Deux sortes de lignes :
   `verified_until` (dernière date jusqu'à laquelle les sorties et interdictions officielles ont été
   vérifiées), `source_url`, `source_checked_at` (pas antérieure à `verified_until`), `checked_by`.
 
+`checked_by` : nom d'au moins deux caractères, sans espaces en début ou en fin ; `source_checked_at`
+et `verified_until` ne peuvent pas être dans le futur. L'historique Git de la table donne en plus
+l'auteur et la date de chaque modification.
+
 La période d'un tournoi est **calculée à la lecture** : la période de son format dont le début est
 le plus récent sans dépasser la date du tournoi (le jour de sortie appartient à la nouvelle période,
 C9). Un tournoi postérieur à `verified_until` est exclu (`period_unverified`) ; sans limite pour son
@@ -120,15 +124,19 @@ n'est jamais utilisée à moitié.
 Obligatoires en plus du format 1 : `dataset` (real / test / simulation, celui du dossier),
 `draws_distinguished` (la source distingue-t-elle nul joué et nul volontaire ?) et
 `tournament.structure.best_of` (1 ou 3 ; `best_of_top` facultatif pour le Top Cut, par défaut égal).
+`structure` n'admet que `rounds` (entier > 0), `best_of`, `best_of_top` et `top_cut` (entier ≥ 0 ;
+0 = pas de Top Cut, absent = inconnu) ; toute autre clé est refusée.
 Les manches sont contrôlées selon le format : BO1, une manche au plus ; BO3, deux manches gagnées
-au plus par joueur. Deux tournois de `best_of` différents ne sont jamais rapprochés ni fusionnés.
+au plus par joueur, jamais 2-2. Deux tournois de `best_of` différents ne sont jamais fusionnés
+(demande de validation obligatoire, voir « Dédoublonnage »).
 
 **Format 1 (`lme-import/1`)** : refusé à l'import. Conversion explicite, sans rien deviner :
 `cli upgrade-import ANCIEN.json --out NOUVEAU.json --dataset … --best-of 1|3 [--best-of-top 1|3]
 --draws distinguished|undistinguished`. L'original n'est jamais modifié ; la sortie ne peut être ni
 dans `meta/db` ni un fichier existant ; un `best_of` contraire au fichier est refusé ; un fichier qui
 contient des nuls n'est convertible qu'en `undistinguished` (le format 1 ne sait pas dire si un nul
-était volontaire).
+était volontaire) ; un `dataset` ou un `draws_distinguished` déjà présent et différent de l'option
+est refusé (jamais remplacé) ; un motif inconnu du format 1 (`penalty`, `intentional`) est refusé.
 
 `deck` accepte aussi une liste `[{"name": "…", "card_id": "12-79", "qty": 4}]`.
 
@@ -155,6 +163,13 @@ d'événement identique l'emporte sur les autres candidats.
 
 Un indice contradictoire fort (format différent, plus de 3 jours d'écart, nombre de joueurs
 très différent) exclut toute correspondance.
+
+**BO1 / BO3 différents (P5).** Jamais de fusion automatique ni de séparation silencieuse : si les
+autres indices rapprochent les deux tournois (ou si l'identifiant d'événement est le même), le
+niveau est ramené à « incertain » et une demande de validation est créée (tournoi exclu tant
+qu'elle est en attente). « distinct » enregistre deux événements ; « merge » est refusé tant que
+l'incohérence n'est pas corrigée (fichier erroné à corriger puis réimporter). Même règle pour
+deux formats différents portant le même identifiant d'événement.
 
 **Noms (correction C1).** Les mots génériques (tournoi, weekly, cup, boutique, store, ligue…),
 les mots vides, les nombres et les lettres isolées ne sont pas des preuves. Un nom sans mot
@@ -188,9 +203,16 @@ même façon et toutes sont annulables.
 - Rien n'est effacé : tournoi, participations et matchs absorbés restent dans `meta/db` avec
   `status: "merged"` et `merged_into`, et chaque enregistrement déplacé reçoit une ligne `history`.
   Les analyses ne liront que les enregistrements `status: "active"`.
+- **Tournoi (P5).** Date, nombre de joueurs, pays, organisateur et chaque clé de `structure`
+  (`rounds`, `top_cut`, `best_of_top`) sont comparés : une valeur absente est complétée
+  (journalisée, annulable), une valeur différente ouvre une contestation (`tournament.date`,
+  `tournament.structure.rounds`…), la valeur existante restant en place. Les noms différents ne
+  sont pas contestés : ils sont listés dans `name_variants` du journal, et la variante reste sur
+  le tournoi absorbé. Deux formats ou deux `best_of` différents ne sont jamais fusionnés.
 - Le journal `merges` garde le niveau, le score, les raisons, l'auteur, tous les conflits, et
   le journal de restauration : état exact « avant » de chaque enregistrement touché, empreinte
-  de son état « après » (hors historique), champs du tournoi cible avant / après.
+  de son état « après » (hors historique), champs du tournoi cible avant / après (dont date et
+  structure).
 
 ### Annulation d'une fusion (correction C2)
 
@@ -207,7 +229,9 @@ même façon et toutes sont annulables.
   modifié depuis (import ultérieur, décision, autre fusion) ; un match ou une demande créés
   depuis référencent une participation à déplacer ; le tournoi cible a lui-même été fusionné
   depuis (annuler d'abord cette fusion : les annulations se font dans l'ordre inverse) ; un
-  champ du tournoi cible posé par la fusion a changé ; la fusion n'a pas de journal.
+  champ du tournoi cible posé par la fusion a changé (date et structure comprises) ; la fusion
+  n'a pas de journal. Les contestations du tournoi cible créées par la fusion sont annulées et
+  retirées de sa liste.
 - L'intégrité complète est vérifiée avant et après ; toute anomalie annule l'opération.
 - Rien n'est supprimé : la fusion reste dans `merges` avec `status: "undone"`, l'auteur,
   la date et le motif.
@@ -226,6 +250,17 @@ existante reste en place, la valeur entrante est conservée dans la contestation
   ou `cli resolve`. La valeur appliquée, la valeur précédente, l'auteur, la date et la note sont
   enregistrés ; la contestation passe à `resolved` et reste en base ; la donnée reçoit un
   événement `dispute_resolved` dans son historique.
+- Valeur saisie à la main (`value`) : **note obligatoire** (justification, source consultée) et
+  valeur validée selon le champ avec les règles de l'import (résultat et manches selon le BO,
+  rang, bilan, joueurs, date, rondes, Top Cut, BO du Top Cut, pays, organisateur, identifiant).
+  `keep` et `incoming` reprennent une valeur déjà fournie par une source : note facultative.
+  Un nul précisé par une valeur saisie est tracé sur le match (`manual_result`) et admis par
+  le contrôle d'intégrité même si aucune source ne distingue les nuls.
+- Une résolution qui introduirait une erreur d'intégrité (par exemple garder 5 rondes alors
+  qu'un match a lieu en ronde 6) est refusée et entièrement annulée.
+- Population : une contestation ouverte sur la date, le nombre de joueurs ou la structure d'un
+  tournoi l'exclut entièrement (`tournament_contested`) ; sur le pays, l'organisateur ou un
+  identifiant externe, le tournoi est seulement signalé (`tournament_flagged`).
 - Aucune contestation n'est supprimée. L'annulation de la fusion qui l'a créée la passe à
   `cancelled` ; une fusion dont une contestation a été tranchée depuis ne peut plus être annulée
   sans perdre cette décision (refus motivé).

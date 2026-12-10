@@ -18,6 +18,10 @@ Règles par défaut (DEFAULT_POLICY) :
   liste utilisable pour les analyses de decks / performances par deck si la participation est
   comptée ET sa liste est conforme (C6). Une liste reçue mais non conforme n'est jamais
   utilisée comme deck valide.
+  tournoi contesté (P5) : une contestation ouverte sur la date, le nombre de joueurs ou la
+  structure exclut toutes ses participations et ses matchs (motif tournament_contested, même
+  politique que C5) ; une contestation sur le pays, l'organisateur ou un identifiant externe est
+  seulement signalée (drapeau tournament_flagged).
   match compté si : du jeu du dossier, actif, tournoi actif avec période, résultat joué (`played` :
   ni abandon, ni forfait, ni exemption, ni inconnu, ni pénalité, ni nul volontaire ou non précisé),
   non contesté, et ses deux participations sont comptées. Un nul joué est compté et marqué
@@ -50,8 +54,17 @@ REASONS = {
     "format_other": "tournoi de format « other » (ni Core ni Infinity)",
     "no_period": "tournoi sans période de méta connue",
     "period_unverified": "période non vérifiée (tournoi postérieur à la limite de vérification du format)",
+    "tournament_contested": "tournoi contesté : date, nombre de joueurs ou structure en désaccord entre sources",
 }
-FLAGS = {"draw_played": "nul joué : compté, publié à part, jamais dans un taux de victoire"}
+FLAGS = {"draw_played": "nul joué : compté, publié à part, jamais dans un taux de victoire",
+         "tournament_flagged": "tournoi signalé : pays, organisateur ou identifiant externe contesté (sans exclusion)",
+         "tournament_contested": "tournoi contesté, gardé par la politique (exclude_contested = False)"}
+# champs du tournoi dont la contestation change un calcul (période, dénominateur, structure)
+BLOCKING_TOURNAMENT_FIELDS = ("tournament.date", "tournament.players")
+
+
+def _blocking(field):
+    return field in BLOCKING_TOURNAMENT_FIELDS or field.startswith("tournament.structure.")
 NOT_PLAYED = {"intentional_draw": "intentional_draw", "draw_unspecified": "draw_unspecified", "penalty": "penalty"}
 
 
@@ -61,9 +74,10 @@ def _policy(p):
     return out
 
 
-def _tournament_reasons(store, tid, tinfo):
+def _tournament_reasons(store, tid, tinfo, p):
+    """(motifs d'exclusion, drapeaux) venant du tournoi."""
     t = store.get("tournaments", tid)
-    out = []
+    out, flags = [], []
     if not t or t.get("status") != "active":
         out.append("tournament_not_active")
     if t is not None:
@@ -72,7 +86,12 @@ def _tournament_reasons(store, tid, tinfo):
         _, why = tinfo.get(tid, (None, "no_period"))
         if why:
             out.append(why)
-    return out
+        opened = [d for d in (store.get("disputes", x) for x in t.get("disputes", [])) if d and d["status"] == "open"]
+        if any(_blocking(d["field"]) for d in opened):
+            (out if p["exclude_contested"] else flags).append("tournament_contested")
+        if any(not _blocking(d["field"]) for d in opened):
+            flags.append("tournament_flagged")
+    return out, flags
 
 
 def entry_status(store, e, policy=None, tinfo=None):
@@ -82,7 +101,9 @@ def entry_status(store, e, policy=None, tinfo=None):
         reasons.append("dataset_mismatch")
     if e.get("status", "active") != "active":
         reasons.append("inactive")
-    reasons += _tournament_reasons(store, e["tournament_id"], tinfo)
+    tr, tf = _tournament_reasons(store, e["tournament_id"], tinfo, p)
+    reasons += tr
+    flags += tf
     rid = e.get("possible_duplicate_review")
     if rid:
         r = store.get("reviews", rid)
@@ -112,7 +133,9 @@ def match_status(store, m, policy=None, entry_cache=None, tinfo=None):
         reasons.append("dataset_mismatch")
     if m.get("status", "active") != "active":
         reasons.append("inactive")
-    reasons += _tournament_reasons(store, m["tournament_id"], tinfo)
+    tr, tf = _tournament_reasons(store, m["tournament_id"], tinfo, p)
+    reasons += tr
+    flags += tf
     if m.get("outcome") != "played":
         reasons.append(NOT_PLAYED.get(m.get("outcome"), "not_played"))
     elif m.get("winner") == "draw":

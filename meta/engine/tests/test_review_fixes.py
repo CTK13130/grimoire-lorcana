@@ -150,7 +150,7 @@ class FusionManuelleTests(TmpMixin, unittest.TestCase):
         rep = run_import(self.store, self.index, doc(collected_at="2026-12-10", tournament={"date": "2026-12-09"},
                          matches=[{"round": 1, "a": "Bob", "b": "Alice Martin", "result": "loss", "games": [0, 2]}]))
         r = decide(self.store, rep["review"]["id"], "merge", by="ctk")
-        self.assertEqual(r["conflicts"], [])
+        self.assertEqual([c["field"] for c in r["conflicts"]], ["tournament.date"])   # P5 : dates différentes
         m = self._active("matches", rep["review"]["candidates"][0]["id"])[0]
         self.assertEqual(m["outcome"], "played")
         self.assertEqual(sorted(m["games"].values()), [0, 0, 2])
@@ -161,7 +161,7 @@ class FusionManuelleTests(TmpMixin, unittest.TestCase):
         dst = rep["review"]["candidates"][0]["id"]
         r = decide(self.store, rep["review"]["id"], "merge", by="ctk")
         fields = sorted(c["field"] for c in r["conflicts"])
-        self.assertEqual(fields, ["entry.rank", "entry.record"])
+        self.assertEqual(fields, ["entry.rank", "entry.record", "tournament.date"])   # P5 : dates différentes
         es = self._active("entries", dst)
         self.assertEqual(len(es), 4)
         alice = next(e for e in es if e["rank"] == 1)
@@ -313,7 +313,7 @@ class PhaseTests(TmpMixin, unittest.TestCase):
         rep = run_import(self.store, self.index, doc(collected_at="2026-12-10", tournament={"date": "2026-12-09"},
                          matches=[{"round": 1, "a": "Alice Martin", "b": "Bob", "result": "loss", "phase": "top"}]))
         r = decide(self.store, rep["review"]["id"], "merge", by="ctk")
-        self.assertEqual(r["conflicts"], [])
+        self.assertEqual([c["field"] for c in r["conflicts"]], ["tournament.date"])   # P5 : dates différentes
         act = [m for m in self.store.all("matches") if m["status"] == "active"]
         self.assertEqual(sorted(m["phase"] for m in act), ["swiss", "top"])
 

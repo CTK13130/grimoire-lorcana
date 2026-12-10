@@ -28,7 +28,7 @@ def per(pid, start, fmt="core", **kw):
 
 def cov(pid, until, fmt="core", **kw):
     p = {"id": pid, "format": fmt, "kind": "coverage", "verified_until": until,
-         "source_url": "https://example.test/verification", "source_checked_at": "2026-12-31",
+         "source_url": "https://example.test/verification", "source_checked_at": "2026-12-08",
          "checked_by": "tests", "note": None}
     p.update(kw)
     return p
@@ -114,6 +114,24 @@ class TableTests(TmpMixin, unittest.TestCase):
         self.store.put("periods", cov("vc2", "2026-07-31"))
         self.assertTrue(any("deuxième limite de vérification pour core" in e for e in P.validate_table(self.store)))
 
+    def test_dates_de_verification_futures_et_verificateur(self):
+        today = "2026-12-10"
+        cases = [
+            (per("p1", "2026-01-01", source_checked_at="2026-12-11"), "source_checked_at dans le futur"),
+            (cov("c1", "2026-12-11", source_checked_at="2026-12-11"), "dans le futur"),
+            (per("p2", "2026-01-01", checked_by="x"), "trop court"),
+            (per("p3", "2026-01-01", checked_by=" Ctk "), "espaces"),
+            (per("p4", "2026-01-01", checked_by="   "), "champ checked_by manquant"),
+            (cov("c2", "2026-12-10", checked_by="A"), "trop court"),
+        ]
+        for row, msg in cases:
+            errs = P.validate_period(row, today=today)
+            self.assertTrue(any(msg in e for e in errs), (row["id"], errs))
+        self.assertEqual(P.validate_period(per("ok", "2026-01-01", source_checked_at="2026-12-10", checked_by="Ctk"),
+                                           today=today), [])
+        self.assertEqual(P.validate_period(cov("okc", "2026-12-10", source_checked_at="2026-12-10"), today=today), [])
+        self.assertEqual(P.validate_period(per("fut", "2027-03-01"), today=today), [])   # sortie annoncée : admise
+
     def test_table_vide_et_format_other(self):
         run_import(self.store, self.index, doc())
         run_import(self.store, self.index, doc(collected_at="2026-12-10",
@@ -151,7 +169,7 @@ class TableTests(TmpMixin, unittest.TestCase):
 
     def test_cli_periods(self):
         self.store.put("periods", per("c1", "2026-01-01"))
-        self.store.put("periods", cov("vc", "2026-12-31"))
+        self.store.put("periods", cov("vc", "2026-12-08"))
         run_import(self.store, self.index, doc())
         self.store.save()
         buf = io.StringIO()
@@ -159,7 +177,7 @@ class TableTests(TmpMixin, unittest.TestCase):
             self.assertEqual(cli.main(["--db", self.store.root, "periods"]), 0)
         out = json.loads(buf.getvalue())
         self.assertEqual(out["tournaments_by_period"], {"c1": 1})
-        self.assertEqual(out["verified_until"], {"core": "2026-12-31", "infinity": None})
+        self.assertEqual(out["verified_until"], {"core": "2026-12-08", "infinity": None})
 
 
 class TableReelleTests(unittest.TestCase):

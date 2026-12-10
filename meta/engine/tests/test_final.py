@@ -151,7 +151,8 @@ class ScoreImportTests(Base):
         rep = run_import(self.store, self.index, doc(collected_at="2026-12-10", tournament={"date": "2026-12-09"},
                          matches=[{"round": 1, "a": "Alice Martin", "b": "Bob", "result": "win", "games": [2, 0]}]))
         r = decide(self.store, rep["review"]["id"], "merge", by="ctk")
-        self.assertEqual([c["field"] for c in r["conflicts"]], ["match.games"])
+        # P5 : les dates des deux sources (06 et 09) diffèrent aussi -> contestation tournament.date
+        self.assertEqual([c["field"] for c in r["conflicts"]], ["match.games", "tournament.date"])
         self.assertIn(r["conflicts"][0], self.store.get("merges", r["merge_id"])["conflicts"])
 
 

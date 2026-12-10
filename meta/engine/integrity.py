@@ -136,6 +136,33 @@ def _best_of(t, phase):
     return st.get("best_of_top", st.get("best_of")) if phase == "top" else st.get("best_of")
 
 
+def _contested_values(store, t, key):
+    """Valeurs entrantes des contestations ouvertes sur tournament.structure.<key> (P5)."""
+    out = []
+    for did in (t or {}).get("disputes", []):
+        d = store.get("disputes", did)
+        if d and d["status"] == "open" and d["field"] == f"tournament.structure.{key}":
+            out.append(d.get("incoming"))
+    return out
+
+
+def _games_ok(store, t, m, win, out):
+    """Manches valides pour le BO retenu ou, s'il est contesté, pour l'un des BO en désaccord."""
+    phase = m.get("phase")
+    candidates = [_best_of(t, phase)]
+    if phase == "top":
+        candidates += _contested_values(store, t, "best_of_top")
+    g = m["games"]
+    last = None
+    for bo in candidates:
+        try:
+            M.validate_games([g["a"], g["b"], g.get("draws", 0)], win, out, best_of=bo)
+            return None
+        except (M.MatchError, KeyError, TypeError) as e:
+            last = e
+    return last
+
+
 def _check_step0(store):
     """Nombre de manches, types de nuls et rondes (enregistrements au format 2, porteurs de dataset)."""
     errs = []
@@ -160,19 +187,20 @@ def _check_step0(store):
             errs.append(f"{m['id']} : nul avec une issue incohérente ({out})")
         if out in ("intentional_draw", "draw_unspecified") and win != "draw":
             errs.append(f"{m['id']} : issue {out} sans nul")
-        if win == "draw" and out in ("played", "intentional_draw") and \
+        manual = (m.get("manual_result") or {}).get("outcome") == out     # décision manuelle tracée
+        if win == "draw" and out in ("played", "intentional_draw") and not manual and \
                 not any(p.get("draws_distinguished") is True for p in m.get("sources", [])):
             errs.append(f"{m['id']} : nul précisé ({out}) sans source qui distingue les nuls")
         if m.get("games") is not None:
-            g = m["games"]
-            try:
-                M.validate_games([g["a"], g["b"], g.get("draws", 0)], win, out, best_of=_best_of(t, m.get("phase")))
-            except (M.MatchError, KeyError, TypeError) as e:
+            e = _games_ok(store, t, m, win, out)
+            if e is not None:
                 errs.append(f"{m['id']} : {e}")
         if m.get("status", "active") != "active":
             continue
         rnd = m.get("round")
         rounds = ((t or {}).get("structure") or {}).get("rounds")
+        if isinstance(rounds, int):     # nombre de rondes contesté : la plus grande valeur en désaccord (P5)
+            rounds = max([rounds] + [v for v in _contested_values(store, t, "rounds") if isinstance(v, int)])
         if m.get("phase") == "swiss" and isinstance(rounds, int) and isinstance(rnd, int) and rnd > rounds:
             errs.append(f"{m['id']} : ronde {rnd} au-delà des {rounds} rondes annoncées")
         k = (m["tournament_id"], m.get("phase"), rnd)

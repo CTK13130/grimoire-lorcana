@@ -40,10 +40,10 @@ TEST_PERIODS = [
      "label": "Période fictive de test", "source_url": "https://example.test/periodes",
      "source_checked_at": "2026-12-01", "checked_by": "tests", "note": None},
     # limites de vérification FICTIVES : couvrent les dates des tournois de test
-    {"id": "test-core-verif", "format": "core", "kind": "coverage", "verified_until": "2027-12-31",
-     "source_url": "https://example.test/periodes", "source_checked_at": "2027-12-31", "checked_by": "tests", "note": None},
-    {"id": "test-infinity-verif", "format": "infinity", "kind": "coverage", "verified_until": "2027-12-31",
-     "source_url": "https://example.test/periodes", "source_checked_at": "2027-12-31", "checked_by": "tests", "note": None},
+    {"id": "test-core-verif", "format": "core", "kind": "coverage", "verified_until": "2026-12-09",
+     "source_url": "https://example.test/periodes", "source_checked_at": "2026-12-09", "checked_by": "tests", "note": None},
+    {"id": "test-infinity-verif", "format": "infinity", "kind": "coverage", "verified_until": "2026-12-09",
+     "source_url": "https://example.test/periodes", "source_checked_at": "2026-12-09", "checked_by": "tests", "note": None},
 ]
 
 

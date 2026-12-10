@@ -35,7 +35,8 @@ Pour les analyses : seuls les matchs « played » sont comptés ; les nuls joué
 exemptions et inconnus sont écartés avec leur motif.
 
 Manches selon le nombre de manches du tournoi (best_of) : en BO1, au plus une manche au total ;
-en BO3, au plus deux manches gagnées par joueur.
+en BO3, au plus deux manches gagnées par joueur, et jamais 2-2 (le match s'arrête dès deux
+manches gagnées). Rien d'autre n'est supposé (1-0 au temps reste admis).
 """
 
 RESULTS = {"win", "loss", "draw", "unknown", "bye"}
@@ -109,4 +110,6 @@ def validate_games(games, winner, outcome, best_of=None):
         raise MatchError(f"manches {games} impossibles en BO1 (une seule manche)")
     if best_of == 3 and (a > 2 or b > 2):
         raise MatchError(f"manches {games} impossibles en BO3 (au plus deux manches gagnées)")
+    if best_of == 3 and a == 2 and b == 2:
+        raise MatchError(f"manches {games} impossibles en BO3 (le match s'arrête dès deux manches gagnées)")
     return {"a": a, "b": b, "draws": d}

@@ -38,6 +38,7 @@ from .records import active, canonical_pair, find_match, merge_match_into  # noq
 from .sources import require_allowed
 
 SCHEMA = "lme-import/2"
+STRUCTURE_KEYS = ("rounds", "best_of", "best_of_top", "top_cut")   # toute autre clé est refusée (P5)
 LEGACY_SCHEMA = "lme-import/1"
 FORMATS = {"core", "infinity", "other"}
 
@@ -107,6 +108,12 @@ def validate(doc):
             errs.append(f"tournament.structure.best_of_top invalide : {st['best_of_top']!r} (1 ou 3)")
         if st.get("rounds") is not None and not positive_int(st["rounds"]):
             errs.append(f"tournament.structure.rounds invalide : {st['rounds']!r}")
+        tc = st.get("top_cut")
+        if tc is not None and not (isinstance(tc, int) and not isinstance(tc, bool) and tc >= 0):
+            errs.append(f"tournament.structure.top_cut invalide : {tc!r} (entier ≥ 0 ; 0 = pas de Top Cut, absent = inconnu)")
+        unknown = sorted(set(st) - set(STRUCTURE_KEYS))
+        if unknown:
+            errs.append(f"tournament.structure : clés inconnues {unknown} (admises : {', '.join(STRUCTURE_KEYS)})")
     for k in ("name", "date", "format"):
         if not t.get(k):
             errs.append(f"tournament.{k} manquant")

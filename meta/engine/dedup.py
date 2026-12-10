@@ -141,18 +141,36 @@ def country_relation(a, b):
 
 
 def match_level(new, old):
-    """Retourne (niveau, score, raisons). niveau : certain | probable | uncertain | None."""
+    """Retourne (niveau, score, raisons). niveau : certain | probable | uncertain | None.
+
+    BO1 / BO3 différents (P5) : jamais de rapprochement automatique ni de séparation silencieuse.
+    Si les autres indices rapprochent les deux tournois, le niveau est ramené à « uncertain » :
+    une demande de validation est obligatoire (la fusion elle-même reste refusée tant que
+    l'incohérence n'est pas corrigée). Même règle pour un format différent quand l'identifiant
+    d'événement est le même."""
     if new.get("dataset") != old.get("dataset"):
         return None, 0.0, ["jeux de données différents"]                  # étape 0
+    ba, bb = (new.get("structure") or {}).get("best_of"), (old.get("structure") or {}).get("best_of")
+    fa, fb = new.get("format"), old.get("format")
+    contradictions = []
+    if ba and bb and ba != bb:
+        contradictions.append(f"nombres de manches différents (BO{ba} / BO{bb}) : validation obligatoire")
     for sid, eid in (new.get("external_ids") or {}).items():
         if eid and (old.get("external_ids") or {}).get(sid) == eid:
+            if fa and fb and fa != fb:
+                contradictions.append(f"formats différents ({fa} / {fb}) malgré le même identifiant : validation obligatoire")
+            if contradictions:
+                return "uncertain", 1.0, [f"même identifiant {sid}:{eid}"] + contradictions
             return "certain", 1.0, [f"même identifiant {sid}:{eid}"]
-    fa, fb = new.get("format"), old.get("format")
     if fa and fb and fa != fb:
         return None, 0.0, ["formats différents"]
-    ba, bb = (new.get("structure") or {}).get("best_of"), (old.get("structure") or {}).get("best_of")
-    if ba and bb and ba != bb:
-        return None, 0.0, ["nombres de manches différents (BO1 / BO3)"]  # étape 0
+    level, score, reasons = _match_level_core(new, old)
+    if level and contradictions:
+        return "uncertain", score, reasons + contradictions
+    return level, score, reasons + contradictions
+
+
+def _match_level_core(new, old):
     try:
         d = _days(new["date"], old["date"])
     except (KeyError, ValueError, TypeError):

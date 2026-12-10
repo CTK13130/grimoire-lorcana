@@ -186,7 +186,8 @@ class C5ContestationTests(TmpMixin, unittest.TestCase):
         rep = self.conflict_setup()
         ds = {c["field"]: c["dispute_id"] for c in rep["conflicts"]}
         resolve(self.store, ds["entry.rank"], "keep", by="ctk")
-        resolve(self.store, ds["entry.record"], "value", by="ctk", value={"w": 3, "l": 1, "d": 0})
+        resolve(self.store, ds["entry.record"], "value", by="ctk", value={"w": 3, "l": 1, "d": 0},
+                note="feuille de résultats de l'organisateur")   # note obligatoire pour une valeur saisie
         bob = self.store.get("entries", next(c["entry"] for c in rep["conflicts"] if c["field"] == "entry.rank"))
         self.assertEqual((bob["rank"], bob["record"], bob["disputes"]), (2, {"w": 3, "l": 1, "d": 0}, []))
 

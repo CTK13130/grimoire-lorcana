@@ -14,6 +14,11 @@ concernées portent son identifiant dans leur champ `disputes` (liste des contes
   n'est jamais perdue : elle est dans la contestation.
 - resolve() tranche sans perte : décision (keep | incoming | value), valeur appliquée, valeur
   précédente, auteur, date, note ; la contestation passe à `resolved` et reste en base.
+  Une valeur saisie à la main (« value ») est validée selon le champ, avec les règles de l'import,
+  et exige une note (justification, source consultée). « keep » et « incoming » reprennent une
+  valeur déjà fournie par une source : note facultative ; auteur et décision toujours tracés.
+  La résolution est refusée, et entièrement annulée, si elle introduit une erreur d'intégrité.
+  Un nul précisé par une décision manuelle est tracé sur le match (`manual_result`).
 - Une contestation n'est jamais supprimée. Si la fusion qui l'a créée est annulée, elle passe à
   `cancelled` (avec l'événement dans son historique).
 """
@@ -21,6 +26,9 @@ import copy
 import datetime
 import hashlib
 import json
+
+from . import matches as M
+from .integrity import check as integrity_check
 
 
 class DisputeError(ValueError):
@@ -80,6 +88,92 @@ def open_for(store, rec):
     return [store.get("disputes", d) for d in rec.get("disputes", [])]
 
 
+def _pos_int(v):
+    return isinstance(v, int) and not isinstance(v, bool) and v > 0
+
+
+def _games(value, winner, outcome, best_of):
+    if value is None:
+        return None
+    if isinstance(value, dict):
+        if set(value) - {"a", "b", "draws"} or not {"a", "b"} <= set(value):
+            raise DisputeError(f"manches invalides : {value!r} (attendu : {{a, b, draws}})")
+        value = [value["a"], value["b"], value.get("draws", 0)]
+    try:
+        return M.validate_games(value, winner, outcome, best_of=best_of)
+    except M.MatchError as e:
+        raise DisputeError(str(e))
+
+
+def _best_of(store, rec):
+    t = store.get("tournaments", rec.get("tournament_id")) or {}
+    st = t.get("structure") or {}
+    return st.get("best_of_top", st.get("best_of")) if rec.get("phase") == "top" else st.get("best_of")
+
+
+def validate_value(store, d, rec, value):
+    """Contrôle d'une valeur saisie à la main, selon le champ contesté. Retourne la valeur
+    normalisée ou lève DisputeError. Rien n'est deviné ni complété."""
+    f = d["field"]
+    if f == "match.result":
+        if not isinstance(value, dict) or set(value) - {"outcome", "winner", "games"} or \
+                not {"outcome", "winner"} <= set(value):
+            raise DisputeError("résultat attendu : {outcome, winner, games}")
+        out, win = value["outcome"], value["winner"]
+        if out not in M.OUTCOMES:
+            raise DisputeError(f"issue inconnue : {out!r}")
+        allowed = {"unknown": {None}, "bye": {"a"}, "intentional_draw": {"draw"}, "draw_unspecified": {"draw"},
+                   "played": {"a", "b", "draw"}, "concession": {"a", "b"}, "forfeit": {"a", "b"},
+                   "penalty": {"a", "b"}}[out]
+        if win not in allowed:
+            raise DisputeError(f"vainqueur {win!r} incohérent avec l'issue {out}")
+        if (out == "bye") != (rec.get("entry_b") is None):
+            raise DisputeError("une exemption n'a pas d'adversaire, et un match avec adversaire n'est pas une exemption")
+        return {"outcome": out, "winner": win, "games": _games(value.get("games"), win, out, _best_of(store, rec))}
+    if f == "match.games":
+        return _games(value, rec.get("winner"), rec.get("outcome"), _best_of(store, rec))
+    if f == "entry.rank":
+        if not _pos_int(value):
+            raise DisputeError(f"rang invalide : {value!r} (entier positif)")
+        return value
+    if f == "entry.record":
+        if not (isinstance(value, dict) and set(value) == {"w", "l", "d"} and
+                all(isinstance(x, int) and not isinstance(x, bool) and x >= 0 for x in value.values())):
+            raise DisputeError(f"bilan invalide : {value!r} (attendu : {{w, l, d}} entiers ≥ 0)")
+        return value
+    if f == "entry.decklist_id":
+        return value                                  # contrôlé par _apply (liste d'origine exigée)
+    if f == "tournament.players":
+        if not _pos_int(value):
+            raise DisputeError(f"nombre de joueurs invalide : {value!r}")
+        return value
+    if f == "tournament.date":
+        try:
+            ok = isinstance(value, str) and datetime.date.fromisoformat(value).isoformat() == value
+        except ValueError:
+            ok = False
+        if not ok:
+            raise DisputeError(f"date invalide : {value!r} (AAAA-MM-JJ)")
+        return value
+    if f in ("tournament.country", "tournament.organizer") or f.startswith("tournament.external_ids."):
+        if not (isinstance(value, str) and value.strip()):
+            raise DisputeError(f"valeur invalide pour {f} : {value!r} (texte non vide)")
+        return value
+    if f == "tournament.structure.rounds":
+        if not _pos_int(value):
+            raise DisputeError(f"nombre de rondes invalide : {value!r}")
+        return value
+    if f == "tournament.structure.top_cut":
+        if not (isinstance(value, int) and not isinstance(value, bool) and value >= 0):
+            raise DisputeError(f"taille de Top Cut invalide : {value!r} (entier ≥ 0)")
+        return value
+    if f == "tournament.structure.best_of_top":
+        if value not in M.BEST_OF or isinstance(value, bool):
+            raise DisputeError(f"best_of_top invalide : {value!r} (1 ou 3)")
+        return value
+    raise DisputeError(f"saisie manuelle non prise en charge pour {f}")
+
+
 def _apply(store, d, rec, value):
     """Applique une valeur à la donnée visée. Retourne la valeur précédente."""
     f = d["field"]
@@ -109,6 +203,12 @@ def _apply(store, d, rec, value):
         prev = copy.deepcopy(rec.get("games"))
         rec["games"] = copy.deepcopy(value)
         return prev
+    if f.startswith("tournament.structure."):
+        k = f.split(".", 2)[2]
+        st = rec.setdefault("structure", {})
+        prev = copy.deepcopy(st.get(k))
+        st[k] = copy.deepcopy(value)
+        return prev
     if f.startswith("tournament.external_ids."):
         k = f.split(".", 2)[2]
         prev = rec["external_ids"].get(k)
@@ -135,8 +235,11 @@ def resolve(store, did, decision, *, by, note=None, value=None, now=None):
         raise DisputeError("l'auteur de la décision est obligatoire")
     if decision == "value" and value is None:
         raise DisputeError("la décision « value » exige une valeur")
+    if decision == "value" and not (isinstance(note, str) and note.strip()):
+        raise DisputeError("une valeur saisie à la main exige une note (justification, source consultée)")
     now = now or datetime.date.today().isoformat()
     with store.transaction():
+        before = set(integrity_check(store))
         event = {"event": "dispute_resolved", "dispute": did, "decision": decision, "by": by, "at": now}
         applied = previous = None
         for t in d["records"]:
@@ -144,13 +247,19 @@ def resolve(store, did, decision, *, by, note=None, value=None, now=None):
             if rec is None:
                 raise DisputeError(f"donnée visée introuvable : {t['id']}")
             if decision != "keep":
-                applied = d["incoming"] if decision == "incoming" else value
+                applied = d["incoming"] if decision == "incoming" else validate_value(store, d, rec, value)
                 previous = _apply(store, d, rec, applied)
+                if decision == "value" and d["field"] == "match.result" and applied["winner"] == "draw":
+                    rec["manual_result"] = {"dispute": did, "outcome": applied["outcome"], "by": by, "at": now,
+                                            "note": note}
             rec["disputes"] = [x for x in rec.get("disputes", []) if x != did]
             rec.setdefault("history", []).append(event)
         d.update(status="resolved", resolution={"decision": decision, "applied": copy.deepcopy(applied),
                                                 "previous": previous, "by": by, "at": now, "note": note})
         d["history"].append({"event": "resolved", "decision": decision, "by": by, "at": now, "note": note})
+        new = sorted(set(integrity_check(store)) - before)
+        if new:
+            raise DisputeError("résolution refusée, elle introduirait des erreurs d'intégrité : " + " ; ".join(new))
         return d
 
 
