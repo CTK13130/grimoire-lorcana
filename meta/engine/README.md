@@ -46,7 +46,7 @@ meta-stats.json       statistiques générées, entièrement reconstructibles (�
 | Table | Contenu principal |
 |---|---|
 | `sources` | `id`, `name`, `url`, `kind` (manual/api/recap/community_site), `tos_status` (allowed/unverified/forbidden), `tos_url`, `tos_checked_at`, `tos_notes`, `attribution` |
-| `tournaments` | `id`, `name`, `name_norm`, `date`, `format` (core/infinity/other), `period_id`, `country`, `organizer`, `players`, `structure` {rounds, best_of, top_cut}, `external_ids` {source: id}, `status` (active/pending_review/merged), `merged_into`, `history[]`, `sources[]` |
+| `tournaments` | `id`, `name`, `name_norm`, `date`, `format` (core/infinity/other), `period_id`, `country`, `organizer`, `players`, `structure` {rounds, best_of, top_cut}, `external_ids` {source: id}, `status` (active/pending_review/merged/rejected), `merged_into`, `rejection` {by, at, reason, review, import_runs, cancelled_reviews, cancelled_disputes} (tournoi rejeté seulement), `history[]`, `sources[]` |
 | `entries` | `id`, `tournament_id`, `player_id` (pseudonyme ou null), `rank`, `record` {w,l,d}, `decklist_id`, `deck_validation` {received, complete, conform, total, inks, issues[]}, `deck_complete` (= deck_validation.complete), `archetype_id` (étape 3), `status` (active/merged), `merged_into`, `possible_duplicate_review`, `disputes[]` (contestations ouvertes), `history[]`, `sources[]` |
 | `decklists` | `id` (= empreinte du contenu), `fingerprint`, `functional_fingerprint` (par ckey), `cards[]` {card_id, qty, id_origin, ckey}, `total`, `inks`, `issues[]`, `first_import_run` |
 | `disputes` | données contestées : `field`, `records[]` {table, id}, `kept`, `incoming`, `detail`, `origin` {import_run / merge}, `status` (open/resolved/cancelled), `resolution` {decision, applied, previous, by, at, note}, `history[]` |
@@ -220,7 +220,15 @@ même façon et toutes sont annulables.
 `python3 -m meta.engine.cli unmerge g_xxx --by ctk --reason "…"`.
 
 - Les enregistrements touchés retrouvent leur état exact d'avant la fusion ; leur historique
-  est conservé et reçoit un événement `unmerge`. Le tournoi absorbé redevient actif et séparé.
+  est conservé et reçoit un événement `unmerge`. Le tournoi absorbé retrouve **son statut
+  exact d'avant la fusion** : « en attente » (`pending_review`) après une fusion décidée à la
+  main depuis une demande, « actif » après une fusion automatique à l'import. Le comportement
+  est le même pour les deux : chaque tournoi retrouve son état d'avant, statut et demandes compris.
+- La demande de validation à l'origine de la fusion est **rouverte** (`pending`) : sa décision
+  précédente (décision, cible, auteur, date, note, fusion, conflits) est copiée dans un événement
+  `reopened` de son historique avant d'être effacée des champs courants. Une nouvelle décision
+  est alors possible (`distinct`, `merge` vers un candidat, `reject`). Même mécanisme pour une
+  demande de doublon de participation (`same` annulé).
   Les sources ajoutées par la fusion sont retirées du tournoi cible, les champs qu'elle avait
   remplis sont rétablis. Les demandes de doublon créées par la fusion et encore en attente
   sont annulées (`cancelled`) ; les équivalences d'identité qu'elle a créées sont révoquées.
@@ -230,11 +238,50 @@ même façon et toutes sont annulables.
   depuis référencent une participation à déplacer ; le tournoi cible a lui-même été fusionné
   depuis (annuler d'abord cette fusion : les annulations se font dans l'ordre inverse) ; un
   champ du tournoi cible posé par la fusion a changé (date et structure comprises) ; la fusion
-  n'a pas de journal. Les contestations du tournoi cible créées par la fusion sont annulées et
+  n'a pas de journal ; la demande d'origine a disparu, n'est plus décidée ou ne vise plus cette
+  fusion ; un des deux tournois a été rejeté. Les contestations du tournoi cible créées par la fusion sont annulées et
   retirées de sa liste.
 - L'intégrité complète est vérifiée avant et après ; toute anomalie annule l'opération.
 - Rien n'est supprimé : la fusion reste dans `merges` avec `status: "undone"`, l'auteur,
   la date et le motif.
+
+Un tournoi en attente de validation n'est fusionné que par la décision de sa propre demande
+(`decide … merge`) : une fusion directe par l'API est refusée.
+
+### Rejet d'un import erroné
+
+Un import erroné (mauvais fichier, BO erroné, événement inexistant…) est **rejeté**, jamais
+supprimé : `status: "rejected"`, statut **définitif** (aucune commande ne le réactive).
+
+- Depuis une demande de tournoi en attente : `decide(store, v_xxx, "reject", by=, note=motif)`
+  ou `cli decide v_xxx reject --by ctk --note "BO1 erroné, fichier corrigé importé"`.
+- Sur un tournoi actif et isolé : `review.reject_tournament(store, t_xxx, by=, reason=)` ou
+  `cli reject t_xxx --by ctk --reason "événement inexistant"`.
+- **Motif obligatoire** (texte non vide). Auteur, date, motif, demande et imports concernés sont
+  enregistrés dans `rejection` ; un événement `rejected` est ajouté aux historiques.
+- **Données conservées** : participations, matchs, listes, cartes non reconnues, journaux
+  d'import et historiques restent en base.
+- **Refusé, sans aucune modification**, si le tournoi est fusionné ou déjà rejeté (ou en attente,
+  pour le rejet direct : décider sa demande avec `reject`), s'il est la cible d'une fusion de
+  tournois appliquée ou contient une fusion de participations appliquée (annuler d'abord), ou
+  s'il est candidat d'une autre demande en attente (la décider d'abord).
+- Ses demandes de doublon en attente et ses contestations ouvertes passent à `cancelled`, avec
+  le motif et l'auteur dans leur historique (rien n'est supprimé ni écrasé) ; leurs identifiants
+  sont listés dans `rejection`.
+- **Jamais compté** : toutes ses participations et tous ses matchs sont exclus de la population
+  (`tournament_rejected`), quelle que soit la politique.
+- **Jamais réactivé** : refusé comme source ou cible d'une fusion (tournois ou participations) ;
+  jamais candidat d'un rapprochement — un import qui lui ressemble est enregistré normalement,
+  avec l'avertissement « ressemble au tournoi rejeté … » dans le rapport et le journal d'import ;
+  le même fichier réimporté est reconnu (`already_imported`) ; aucune contestation ne peut être
+  résolue sur ses données ; sa demande, décidée `reject`, est close.
+- Contrôle d'intégrité : bloc `rejection` complet, ni demande en attente, ni contestation ouverte,
+  aucun candidat rejeté dans une demande en attente, aucune fusion appliquée qui le touche, et
+  pas de bloc `rejection` sur un tournoi non rejeté.
+
+Contrôle d'intégrité des demandes : un tournoi en attente a exactement une demande de tournoi en
+attente, une demande en attente vise un tournoi en attente, une demande décidée `merge`
+correspond à une fusion appliquée et une demande décidée `reject` à un tournoi rejeté.
 
 Les decklists sont adressées par leur contenu : une liste identique n'est stockée qu'une fois.
 Un fichier déjà importé est reconnu (empreinte du contenu) et ignoré.
@@ -303,7 +350,9 @@ entièrement reconnue est complète mais non conforme). Pour les analyses, seul 
 `population.population(store, policy)` ne calcule aucune statistique : elle dit quelles données
 peuvent être comptées et pourquoi les autres sont écartées (`summary()` : effectifs par motif).
 
-- **Participation comptée** : active, tournoi actif (ni fusionné, ni en attente), pas de doublon
+- **Tournoi rejeté** : participations et matchs toujours exclus (`tournament_rejected`), aucune
+  politique ne les réintègre.
+- **Participation comptée** : active, tournoi actif (ni fusionné, ni en attente, ni rejeté), pas de doublon
   possible en attente de décision (S5), pas contestée (C5). Politique modifiable :
   `exclude_possible_duplicates` / `exclude_contested` à `False` → gardées mais signalées (`flags`).
 - **Liste utilisable** : participation comptée et liste **conforme**. Une liste reçue mais non
@@ -398,6 +447,8 @@ python3 -m meta.engine.cli import tournoi.json --cards www/data/cards.json [--en
 python3 -m meta.engine.cli reviews             # rapprochements en attente
 python3 -m meta.engine.cli decide v_xxx merge --by ctk [--target t_xxx] --note "même tournoi, nom différent"
 python3 -m meta.engine.cli decide v_yyy same|distinct --by ctk [--target e_xxx]   # doublon de participation
+python3 -m meta.engine.cli decide v_xxx reject --by ctk --note "BO1 erroné"      # import erroné (définitif)
+python3 -m meta.engine.cli reject t_xxx --by ctk --reason "événement inexistant"  # tournoi actif isolé
 python3 -m meta.engine.cli merges              # fusions appliquées / annulées
 python3 -m meta.engine.cli unmerge g_xxx --by ctk --reason "tournois différents"
 python3 -m meta.engine.cli pseudo "Nom du joueur"   # affiche le pseudonyme, n'écrit rien
@@ -427,7 +478,8 @@ sources, pseudonymisation (aucun nom dans `meta/db`), import complet, réimport,
 tous les résultats de matchs, doublons de matchs, reproductibilité octet pour octet de `meta/db`,
 ambiguïtés de rapprochement, fusion manuelle (remappage, doublons, contradictions, historique),
 annulation complète d'un import ou d'une fusion qui échoue, reprise après interruption de
-`save()`, phases Swiss / Top Cut.
+`save()`, phases Swiss / Top Cut, annulation d'une fusion (statut d'avant restauré, demande
+rouverte), rejet d'un import erroné (motif, refus, exclusion, non-réactivation, intégrité).
 
 La CI (`.github/workflows/meta-engine.yml`) télécharge la vraie base de cartes et **échoue** si
 elle est indisponible ; avec `META_REQUIRE_REAL=1`, le test sur la vraie base ne peut pas être

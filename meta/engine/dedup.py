@@ -214,7 +214,8 @@ AMBIGUITY_MARGIN = 0.05   # écart de score en dessous duquel deux candidats son
 
 
 def best_match(new, candidates):
-    """Rapprochement d'un tournoi importé avec les tournois existants (hors tournois fusionnés).
+    """Rapprochement d'un tournoi importé avec les tournois existants (hors tournois fusionnés
+    et rejetés : un tournoi rejeté n'est jamais candidat, voir rejected_lookalikes).
 
     Retourne None (aucun candidat) ou un dict :
       {"level": "certain" | "probable" | "uncertain" | "ambiguous",
@@ -232,7 +233,7 @@ def best_match(new, candidates):
     """
     found = []
     for old in candidates:
-        if old.get("status") == "merged":
+        if old.get("status") in ("merged", "rejected"):
             continue
         lvl, score, why = match_level(new, old)
         if lvl and old.get("status") == "pending_review":
@@ -266,6 +267,22 @@ def best_match(new, candidates):
         rivals = [u for u in uncs if u["score"] >= p["score"] - AMBIGUITY_MARGIN]
         return res("ambiguous") if rivals else res("probable", p)
     return res("uncertain")
+
+
+def rejected_lookalikes(new, candidates):
+    """Tournois rejetés qui ressembleraient au tournoi importé (même règles que best_match).
+    Ils ne sont jamais rapprochés ni réactivés : l'import les signale seulement par un
+    avertissement. Retourne [{"id", "level", "score", "reason"}] du plus au moins proche."""
+    out = []
+    for old in candidates:
+        if old.get("status") != "rejected":
+            continue
+        lvl, score, _ = match_level(new, old)
+        if lvl:
+            out.append({"id": old["id"], "level": lvl, "score": score,
+                        "reason": (old.get("rejection") or {}).get("reason")})
+    rank = {"certain": 0, "probable": 1, "uncertain": 2}
+    return sorted(out, key=lambda f: (rank[f["level"]], -f["score"], f["id"]))
 
 
 def deck_fingerprint(cards):

@@ -2,7 +2,9 @@
 
   python3 -m meta.engine.cli import FICHIER.json --cards www/data/cards.json [--en en.json] [--dry-run] [--anonymous]
   python3 -m meta.engine.cli reviews
-  python3 -m meta.engine.cli decide REVIEW_ID merge|same|distinct --by NOM [--target ID] [--note TEXTE]
+  python3 -m meta.engine.cli decide REVIEW_ID merge|same|distinct|reject --by NOM [--target ID] [--note TEXTE]
+        (reject : demande de tournoi seulement, --note = motif obligatoire)
+  python3 -m meta.engine.cli reject TOURNAMENT_ID --by NOM --reason TEXTE   # import erroné, définitif
   python3 -m meta.engine.cli merges                      # fusions appliquées / annulées
   python3 -m meta.engine.cli unmerge MERGE_ID --by NOM --reason TEXTE
   python3 -m meta.engine.cli pseudo "Nom du joueur"      # affiche le pseudonyme (rien n'est écrit)
@@ -41,7 +43,7 @@ from .upgrade import UpgradeError, upgrade_file
 from .population import population, summary
 from .merge import MergeError, UnmergeRefused, unmerge
 from .pseudo import PseudoKeyMissing, get_key, pseudonym
-from .review import ReviewError, decide, pending
+from .review import ReviewError, decide, pending, reject_tournament
 from .sources import SourceRefused
 from .store import Store
 
@@ -59,10 +61,14 @@ def main(argv=None):
     sub.add_parser("reviews")
     pd = sub.add_parser("decide")
     pd.add_argument("review_id")
-    pd.add_argument("decision", choices=["merge", "same", "distinct"])
+    pd.add_argument("decision", choices=["merge", "same", "distinct", "reject"])
     pd.add_argument("--by", required=True)
     pd.add_argument("--target")
     pd.add_argument("--note")
+    prj = sub.add_parser("reject")
+    prj.add_argument("tournament_id")
+    prj.add_argument("--by", required=True)
+    prj.add_argument("--reason", required=True)
     sub.add_parser("merges")
     pu = sub.add_parser("unmerge")
     pu.add_argument("merge_id")
@@ -136,6 +142,11 @@ def main(argv=None):
             print(json.dumps(pending(store), ensure_ascii=False, indent=2))
         elif a.cmd == "decide":
             print(json.dumps(decide(store, a.review_id, a.decision, by=a.by, target=a.target, note=a.note), ensure_ascii=False, indent=2))
+            store.save()
+        elif a.cmd == "reject":
+            t = reject_tournament(store, a.tournament_id, by=a.by, reason=a.reason)
+            print(json.dumps({"rejected": t["id"], "status": t["status"], "rejection": t["rejection"]},
+                             ensure_ascii=False, indent=2))
             store.save()
         elif a.cmd == "merges":
             print(json.dumps([{k: g.get(k) for k in ("id", "kind", "status", "level", "target", "merged", "at", "by",

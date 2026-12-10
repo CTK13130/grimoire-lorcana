@@ -12,19 +12,27 @@ merge_entries(). Chaque fusion écrit dans `merges` :
   - created_reviews[] : demandes de validation créées par la fusion ;
   - status : applied | undone.
 
-unmerge() restaure les états « avant » enregistrés. Il refuse, avec la liste des raisons,
+unmerge() restaure les états « avant » enregistrés, y compris le statut exact du tournoi absorbé
+(« en attente » s'il l'était avant une fusion décidée à la main, « actif » après une fusion
+automatique à l'import). La demande de validation à l'origine de la fusion est rouverte : sa
+décision précédente est copiée dans un événement « reopened » de son historique. Il refuse, avec
+la liste des raisons,
 toute annulation qui pourrait perdre ou corrompre des données :
   - un enregistrement touché par la fusion a été modifié depuis (import, décision, autre fusion) ;
   - un enregistrement ajouté après la fusion référence une participation qu'il faudrait déplacer ;
   - le tournoi cible a lui-même été fusionné depuis (annuler d'abord cette fusion-là) ;
   - un champ du tournoi cible posé par la fusion a été modifié depuis ;
-  - la fusion n'a pas de journal (fusion antérieure au mécanisme d'annulation).
+  - la fusion n'a pas de journal (fusion antérieure au mécanisme d'annulation) ;
+  - la demande de validation d'origine a disparu, n'est plus décidée ou ne vise plus cette fusion ;
+  - un des deux tournois a été rejeté depuis (statut définitif).
 Les données ajoutées au tournoi cible après la fusion, sans lien avec elle, restent en place.
 Divergences entre sources (P5) : date, joueurs, pays, organisateur et chaque clé de structure
 (rounds, top_cut, best_of_top) sont comparés ; une valeur absente est complétée (journalisée,
 annulable), une valeur différente ouvre une contestation (valeur existante conservée, valeur
 entrante dans la contestation) ; aucune n'est choisie automatiquement. Deux formats ou deux
-best_of différents ne sont jamais fusionnés.
+best_of différents ne sont jamais fusionnés. Un tournoi rejeté n'est jamais fusionné, ni comme
+source ni comme cible. Un tournoi en attente de validation n'est fusionné que par la décision de
+sa propre demande (review_id).
 Rien n'est supprimé : chaque enregistrement restauré garde son historique, complété d'un
 événement « unmerge », et la fusion annulée reste dans `merges` avec status = "undone".
 L'intégrité complète est vérifiée après l'opération ; en cas d'échec tout est annulé.
@@ -197,10 +205,18 @@ def _merge_tournaments(store, src_id, dst_id, *, level, score, reasons, by, now=
     src, dst = store.get("tournaments", src_id), store.get("tournaments", dst_id)
     if not src or not dst or src_id == dst_id:
         raise MergeError("tournois source et cible invalides")
+    if src.get("status") == "rejected":
+        raise MergeError(f"le tournoi {src_id} est rejeté : aucune fusion possible (statut définitif)")
+    if dst.get("status") == "rejected":
+        raise MergeError(f"le tournoi cible {dst_id} est rejeté : aucune fusion possible (statut définitif)")
     if dst.get("status") != "active":
         raise MergeError(f"le tournoi cible {dst_id} n'est pas actif (fusionné ou en attente)")
     if src.get("status") not in ("active", "pending_review"):
         raise MergeError(f"le tournoi {src_id} n'est pas fusionnable (statut {src.get('status')})")
+    if src.get("status") == "pending_review":
+        rv = store.get("reviews", review_id) if review_id else None
+        if not rv or rv.get("kind", "tournament") != "tournament" or rv.get("tournament_id") != src_id:
+            raise MergeError(f"le tournoi {src_id} attend une décision : le fusionner par sa demande de validation")
     if src.get("dataset") != dst.get("dataset"):   # étape 0 : jamais de fusion entre jeux de données
         raise MergeError(f"fusion refusée : jeux de données différents ({src.get('dataset')} / {dst.get('dataset')})")
     if src.get("format") != dst.get("format"):
@@ -317,6 +333,8 @@ def _merge_entries(store, entry_id, twin_id, *, by, now=None, review_id=None, li
         raise MergeError("les deux participations doivent être actives")
     if e["tournament_id"] != twin["tournament_id"]:
         raise MergeError("les deux participations ne sont pas dans le même tournoi")
+    if (store.get("tournaments", e["tournament_id"]) or {}).get("status") == "rejected":
+        raise MergeError(f"le tournoi {e['tournament_id']} est rejeté : aucune fusion possible (statut définitif)")
     merge_id = "g_" + _h("entry", entry_id, twin_id, review_id or "", now)
     log, conflicts = MergeLog(store), []
     event = {"event": "merged_entry", "merge": merge_id, "at": now}
@@ -350,6 +368,44 @@ def _merge_entries(store, entry_id, twin_id, *, by, now=None, review_id=None, li
 
 
 # ------------------------------------------------------------------- annulation ----
+def _src_before(g):
+    return next((i["before"] for i in g.get("log", []) if i["table"] == "tournaments" and i["id"] == g["merged"]), None)
+
+
+def _review_problems(store, g):
+    """Correction 1 : la demande de validation d'origine doit pouvoir être rouverte telle quelle."""
+    before = _src_before(g)
+    if before is None:
+        return [f"état d'avant la fusion du tournoi {g['merged']} absent du journal"]
+    was_pending = before.get("status") == "pending_review"
+    if not g.get("review"):
+        return [f"le tournoi {g['merged']} était en attente avant la fusion, mais aucune demande n'est liée "
+                "à celle-ci : annulation automatique impossible"] if was_pending else []
+    r = store.get("reviews", g["review"])
+    if not was_pending:
+        return [f"la fusion {g['id']} vient de la demande {g['review']} alors que le tournoi {g['merged']} "
+                "n'était pas en attente : données incohérentes"]
+    if not r:
+        return [f"la demande {g['review']}, à l'origine de la fusion, a disparu"]
+    if r.get("kind", "tournament") != "tournament" or r.get("tournament_id") != g["merged"]:
+        return [f"la demande {g['review']} ne vise plus le tournoi {g['merged']}"]
+    if r.get("status") != "decided" or r.get("decision") != "merge" or r.get("merge_id") != g["id"]:
+        return [f"la demande {g['review']} n'est plus décidée par cette fusion "
+                f"(statut {r.get('status')}, décision {r.get('decision')})"]
+    return []
+
+
+def reopen_review(r, *, now, by):
+    """Rouvre une demande décidée : la décision précédente est copiée dans l'historique, rien
+    n'est perdu (décision, cible, auteur, date, note, fusion, conflits)."""
+    r.setdefault("history", []).append({
+        "event": "reopened", "at": now, "by": by,
+        "previous": copy.deepcopy({k: r.get(k) for k in ("decision", "target", "decided_by", "decided_at",
+                                                          "note", "merge_id", "conflicts")})})
+    r.update(status="pending", decision=None, target=None, decided_by=None, decided_at=None,
+             note=None, merge_id=None, conflicts=[])
+
+
 def unmerge_problems(store, g):
     problems = []
     if g.get("status", "applied") != "applied":
@@ -360,13 +416,20 @@ def unmerge_problems(store, g):
     kind = g.get("kind", "tournament")
     if kind == "tournament":
         src, dst = store.get("tournaments", g["merged"]), store.get("tournaments", g["target"])
+        for t in (src, dst):
+            if t and t.get("status") == "rejected":
+                problems.append(f"le tournoi {t['id']} est rejeté : statut définitif, annulation impossible")
+        problems += _review_problems(store, g)
         if not src or src.get("status") != "merged" or src.get("merged_into") != g["target"]:
             problems.append(f"le tournoi {g['merged']} n'est plus fusionné dans {g['target']}")
         if not dst:
             problems.append(f"tournoi cible {g['target']} introuvable")
-        elif dst.get("status") != "active":
+        elif dst.get("status") == "merged":
             problems.append(f"le tournoi cible {g['target']} a été fusionné depuis dans {dst.get('merged_into')} : "
                             "annuler d'abord cette fusion")
+        elif dst.get("status") != "active":
+            if dst.get("status") != "rejected":
+                problems.append(f"le tournoi cible {g['target']} n'est pas actif (statut {dst.get('status')})")
         else:
             ta, tb = g["target_after"], g["target_before"]
             for k in TOURNAMENT_FIELDS:
@@ -379,6 +442,8 @@ def unmerge_problems(store, g):
             for k, v in ta["external_ids"].items():
                 if tb["external_ids"].get(k) != v and dst["external_ids"].get(k) != v:
                     problems.append(f"l'identifiant externe {k} du tournoi cible a été modifié depuis la fusion")
+    elif (store.get("tournaments", g.get("tournament_id")) or {}).get("status") == "rejected":
+        problems.append(f"le tournoi {g.get('tournament_id')} est rejeté : statut définitif, annulation impossible")
     for item in g["log"]:
         if item["table"] == "tournaments":
             continue
@@ -461,9 +526,8 @@ def unmerge(store, merge_id, *, by, reason, now=None, integrity=None):
             added = [s for s in ta["sources"] if s not in tb["sources"]]
             dst["sources"] = [s for s in dst["sources"] if s not in added]
             dst.setdefault("history", []).append(event)
-            src_before = next(i["before"] for i in g["log"] if i["table"] == "tournaments" and i["id"] == src["id"])
-            restored = copy.deepcopy(src_before)
-            restored["status"], restored["merged_into"] = "active", None   # séparé : décision humaine
+            # correction 1 : statut exact d'avant la fusion (pending_review ou active), jamais forcé
+            restored = copy.deepcopy(_src_before(g))
             restored["history"] = list(src.get("history", [])) + [event]
             store.put("tournaments", restored)
         for rid in g.get("created_reviews", []):
@@ -490,14 +554,11 @@ def unmerge(store, merge_id, *, by, reason, now=None, integrity=None):
             r = store.get("reviews", g["review"])
             if r:
                 r.setdefault("history", []).append(event)
-                if g.get("kind") == "entry" and r["status"] == "decided":
-                    # S5 : la décision « même joueur » est annulée, le doute revient — la demande est
-                    # rouverte (décision précédente conservée dans l'historique)
-                    r["history"].append({"event": "reopened", "at": now, "by": by,
-                                         "previous": {k: r.get(k) for k in ("decision", "target", "decided_by",
-                                                                            "decided_at", "note", "merge_id")}})
-                    r.update(status="pending", decision=None, target=None, decided_by=None, decided_at=None,
-                             note=None, merge_id=None, conflicts=[])
+                if r["status"] == "decided":
+                    # S5 et correction 1 : la décision (« même joueur » ou « même tournoi ») est
+                    # annulée, le doute revient — la demande est rouverte, décision précédente
+                    # conservée dans l'historique
+                    reopen_review(r, now=now, by=by)
         g.update(status="undone", undone_at=now, undone_by=by, undo_reason=reason)
         if integrity:
             errs = integrity(store)

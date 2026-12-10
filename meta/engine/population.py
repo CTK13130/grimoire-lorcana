@@ -22,6 +22,9 @@ Règles par défaut (DEFAULT_POLICY) :
   structure exclut toutes ses participations et ses matchs (motif tournament_contested, même
   politique que C5) ; une contestation sur le pays, l'organisateur ou un identifiant externe est
   seulement signalée (drapeau tournament_flagged).
+  tournoi rejeté (import erroné, statut définitif) : toutes ses participations et tous ses matchs
+  sont exclus (motif tournament_rejected), quelle que soit la politique ; aucune option ne les
+  réintègre.
   match compté si : du jeu du dossier, actif, tournoi actif avec période, résultat joué (`played` :
   ni abandon, ni forfait, ni exemption, ni inconnu, ni pénalité, ni nul volontaire ou non précisé),
   non contesté, et ses deux participations sont comptées. Un nul joué est compté et marqué
@@ -55,6 +58,7 @@ REASONS = {
     "no_period": "tournoi sans période de méta connue",
     "period_unverified": "période non vérifiée (tournoi postérieur à la limite de vérification du format)",
     "tournament_contested": "tournoi contesté : date, nombre de joueurs ou structure en désaccord entre sources",
+    "tournament_rejected": "tournoi rejeté (import erroné) : jamais compté, quelle que soit la politique",
 }
 FLAGS = {"draw_played": "nul joué : compté, publié à part, jamais dans un taux de victoire",
          "tournament_flagged": "tournoi signalé : pays, organisateur ou identifiant externe contesté (sans exclusion)",
@@ -78,7 +82,9 @@ def _tournament_reasons(store, tid, tinfo, p):
     """(motifs d'exclusion, drapeaux) venant du tournoi."""
     t = store.get("tournaments", tid)
     out, flags = [], []
-    if not t or t.get("status") != "active":
+    if t is not None and t.get("status") == "rejected":
+        out.append("tournament_rejected")              # définitif : aucune politique ne le réintègre
+    elif not t or t.get("status") != "active":
         out.append("tournament_not_active")
     if t is not None:
         if tinfo is None:

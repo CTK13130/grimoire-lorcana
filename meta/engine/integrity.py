@@ -6,6 +6,13 @@ warnings(store) -> avertissements qui ne bloquent pas (rondes manquantes, S10).
 Étape 0 : jeu de données du dossier et de chaque enregistrement, table des périodes, nombre de
 manches (BO1 / BO3), types de nuls, rondes (une participation au plus une fois par ronde et par
 phase ; ronde suisse au-delà du nombre de rondes annoncé).
+Procédures (annulation de fusion, rejet) : statut de tournoi connu ; un tournoi en attente a
+exactement une demande de tournoi en attente, et une demande en attente vise un tournoi en
+attente ; une demande décidée « merge » correspond à une fusion appliquée, une demande décidée
+« reject » à un tournoi rejeté ; un tournoi rejeté porte un bloc de rejet complet (auteur, date,
+motif), n'a ni demande en attente, ni contestation ouverte, n'est candidat d'aucune demande en
+attente et n'est touché par aucune fusion appliquée ; le bloc de rejet n'existe que sur un
+tournoi rejeté.
 Avec un index de cartes, vérifie aussi que chaque carte des decklists existe dans la base et
 qu'aucune n'a changé de sens depuis son import (C7 : divergence = erreur, jamais corrigée en
 silence). Les listes antérieures à la conservation du ckey restent lisibles (pas d'erreur).
@@ -25,6 +32,7 @@ def check(store, index=None):
     errs += check_store(store)          # étape 0 : jeu de données
     errs += validate_table(store)       # étape 0 : périodes
     errs += _check_step0(store)
+    errs += _check_procedures(store)
     for s in store.all("sources"):
         errs += validate_source(s)
     for t in store.all("tournaments"):
@@ -128,6 +136,83 @@ def check(store, index=None):
     for lk in store.all("identity_links"):
         if not PID.match(lk["a"]) or not PID.match(lk["b"]):
             errs.append(f"{lk['id']} : pseudonyme mal formé")
+    return errs
+
+
+TOURNAMENT_STATUSES = ("active", "pending_review", "merged", "rejected")
+
+
+def _text(v):
+    return isinstance(v, str) and bool(v.strip())
+
+
+def _check_procedures(store):
+    """Statuts des tournois, demandes de validation et rejets (annulation de fusion, rejet)."""
+    errs = []
+    T = store.t
+    tournaments = T["tournaments"]
+    rejected = {tid for tid, t in tournaments.items() if t.get("status") == "rejected"}
+    pending_of = {}
+    for r in store.all("reviews"):
+        if r.get("kind", "tournament") == "tournament" and r["status"] == "pending":
+            pending_of.setdefault(r["tournament_id"], []).append(r["id"])
+    applied_reviews = {g.get("review"): g for g in store.all("merges")
+                       if g.get("kind", "tournament") == "tournament" and g.get("status", "applied") == "applied"
+                       and g.get("review")}
+    for t in store.all("tournaments"):
+        st, tid = t.get("status"), t["id"]
+        if st not in TOURNAMENT_STATUSES:
+            errs.append(f"{tid} : statut de tournoi inconnu {st!r}")
+        own = pending_of.get(tid, [])
+        if st == "pending_review" and len(own) != 1:
+            errs.append(f"{tid} : en attente de validation avec {len(own)} demande(s) en attente (une attendue)")
+        if st != "pending_review" and own:
+            errs.append(f"{tid} : demande(s) en attente {', '.join(sorted(own))} alors que le tournoi est {st}")
+        if "rejection" in t and st != "rejected":
+            errs.append(f"{tid} : bloc de rejet sur un tournoi non rejeté ({st})")
+        if st == "rejected":
+            rj = t.get("rejection")
+            if not isinstance(rj, dict) or not all(_text(rj.get(k)) for k in ("by", "at", "reason")):
+                errs.append(f"{tid} : rejeté sans bloc de rejet complet (auteur, date, motif)")
+            elif rj.get("review"):
+                r = T["reviews"].get(rj["review"])
+                if not r or r.get("tournament_id") != tid or r["status"] != "decided" or r.get("decision") != "reject":
+                    errs.append(f"{tid} : la demande de rejet {rj['review']} n'est pas décidée « reject » pour ce tournoi")
+            if t.get("merged_into"):
+                errs.append(f"{tid} : rejeté mais marqué fusionné dans {t['merged_into']}")
+    for r in store.all("reviews"):
+        if r.get("kind", "tournament") == "tournament":
+            if r["status"] == "decided" and r.get("decision") == "merge":
+                g = applied_reviews.get(r["id"])
+                if not g or g.get("merged") != r["tournament_id"]:
+                    errs.append(f"{r['id']} : décidée « merge » sans fusion appliquée correspondante")
+            if r["status"] == "decided" and r.get("decision") == "reject" and                     tournaments.get(r["tournament_id"], {}).get("status") != "rejected":
+                errs.append(f"{r['id']} : décidée « reject » mais le tournoi {r['tournament_id']} n'est pas rejeté")
+            if r["status"] == "pending":
+                for c in r.get("candidates", []):
+                    if c["id"] in rejected:
+                        errs.append(f"{r['id']} : demande en attente avec le candidat rejeté {c['id']}")
+        elif r["status"] == "pending":
+            tid = r.get("tournament_id") or T["entries"].get(r.get("entry_id"), {}).get("tournament_id")
+            if tid in rejected:
+                errs.append(f"{r['id']} : demande de doublon en attente dans le tournoi rejeté {tid}")
+    if rejected:
+        def tour(table, rid):
+            return rid if table == "tournaments" else T.get(table, {}).get(rid, {}).get("tournament_id")
+        for d in store.all("disputes"):
+            if d["status"] == "open":
+                hit = sorted({tour(x["table"], x["id"]) for x in d["records"]} & rejected)
+                if hit:
+                    errs.append(f"{d['id']} : contestation ouverte sur le tournoi rejeté {hit[0]}")
+        for g in store.all("merges"):
+            if g.get("status", "applied") != "applied":
+                continue
+            if g.get("kind", "tournament") == "tournament":
+                for k in ("target", "merged"):
+                    if g.get(k) in rejected:
+                        errs.append(f"{g['id']} : fusion appliquée touchant le tournoi rejeté {g[k]}")
+            elif g.get("tournament_id") in rejected:
+                errs.append(f"{g['id']} : fusion de participations appliquée dans le tournoi rejeté {g['tournament_id']}")
     return errs
 
 

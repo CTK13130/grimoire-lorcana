@@ -31,7 +31,7 @@ from .decks import validate as validate_deck
 from .disputes import open_disputes
 from . import identities
 from .integrity import check as integrity_check
-from .dedup import best_match, deck_fingerprint, functional_fingerprint, norm_title
+from .dedup import best_match, deck_fingerprint, functional_fingerprint, norm_title, rejected_lookalikes
 from .merge import merge_tournaments
 from .pseudo import SCHEME, get_key, pseudonym
 from .records import active, canonical_pair, find_match, merge_match_into  # noqa: F401 (réexportés)
@@ -181,6 +181,10 @@ def _run(store, index, doc, src, run_id, input_sha256, key, now):
         "external_ids": ext, "dataset": dataset,
     }
     found = best_match(new_t, store.all("tournaments"))
+    for rj in rejected_lookalikes(new_t, store.all("tournaments")):
+        # jamais rapproché d'un tournoi rejeté, jamais réactivé : signalé seulement
+        warnings.append(f"ressemble au tournoi rejeté {rj['id']} ({rj['level']}) — motif du rejet : "
+                        f"{rj['reason']} ; non rapproché, à vérifier")
     review = None
     # Le tournoi importé est toujours créé à part. S'il correspond de façon certaine ou probable
     # à un tournoi existant, il y est fusionné à la fin de l'import par merge_tournaments(),

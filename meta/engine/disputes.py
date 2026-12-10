@@ -19,8 +19,11 @@ concernées portent son identifiant dans leur champ `disputes` (liste des contes
   valeur déjà fournie par une source : note facultative ; auteur et décision toujours tracés.
   La résolution est refusée, et entièrement annulée, si elle introduit une erreur d'intégrité.
   Un nul précisé par une décision manuelle est tracé sur le match (`manual_result`).
-- Une contestation n'est jamais supprimée. Si la fusion qui l'a créée est annulée, elle passe à
-  `cancelled` (avec l'événement dans son historique).
+- Une contestation n'est jamais supprimée. Si la fusion qui l'a créée est annulée, ou si le
+  tournoi qu'elle vise est rejeté, elle passe à `cancelled` (avec l'événement, le motif et
+  l'auteur dans son historique).
+- Aucune contestation ne peut être résolue sur une donnée d'un tournoi rejeté (statut définitif :
+  une résolution ne doit jamais modifier ni réactiver ses données).
 """
 import copy
 import datetime
@@ -237,6 +240,11 @@ def resolve(store, did, decision, *, by, note=None, value=None, now=None):
         raise DisputeError("la décision « value » exige une valeur")
     if decision == "value" and not (isinstance(note, str) and note.strip()):
         raise DisputeError("une valeur saisie à la main exige une note (justification, source consultée)")
+    for t in d["records"]:
+        rec = store.get(t["table"], t["id"]) or {}
+        tid = t["id"] if t["table"] == "tournaments" else rec.get("tournament_id")
+        if (store.get("tournaments", tid) or {}).get("status") == "rejected":
+            raise DisputeError(f"contestation sur une donnée du tournoi rejeté {tid} : résolution impossible")
     now = now or datetime.date.today().isoformat()
     with store.transaction():
         before = set(integrity_check(store))
@@ -263,12 +271,16 @@ def resolve(store, did, decision, *, by, note=None, value=None, now=None):
         return d
 
 
-def cancel(store, did, *, reason, now=None):
-    """Annulation d'une contestation par l'annulation de la fusion qui l'a créée (jamais supprimée)."""
+def cancel(store, did, *, reason, now=None, by=None):
+    """Annulation d'une contestation (jamais supprimée) : annulation de la fusion qui l'a créée,
+    ou rejet du tournoi qu'elle vise."""
     d = store.get("disputes", did)
     if not d:
         return None
     now = now or datetime.date.today().isoformat()
     d["status"] = "cancelled"
-    d["history"].append({"event": "cancelled", "at": now, "reason": reason})
+    ev = {"event": "cancelled", "at": now, "reason": reason}
+    if by:
+        ev["by"] = by
+    d["history"].append(ev)
     return d

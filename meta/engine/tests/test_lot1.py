@@ -144,7 +144,9 @@ class C2Base(TmpMixin, unittest.TestCase):
         self.assertEqual(check(self.store, self.index), [])
         r = decide(self.store, rep["review"]["id"], "merge", by="ctk", now="2026-12-11")
         self.assertEqual(check(self.store, self.index), [])
-        return rep, r
+        # copie de la décision : l'annulation rouvre la demande (correction 1), la décision
+        # précédente part alors dans son historique
+        return rep, dict(r)
 
     def assertRestored(self, src_id):
         after = functional(self.store)
@@ -153,8 +155,8 @@ class C2Base(TmpMixin, unittest.TestCase):
             self.assertEqual(after[t], before[t], t)
         bt = {json.loads(x)["id"]: json.loads(x) for x in before["tournaments"]}
         at = {json.loads(x)["id"]: json.loads(x) for x in after["tournaments"]}
-        self.assertEqual(at[src_id]["status"], "active")             # séparé après annulation
-        at[src_id]["status"] = bt[src_id]["status"]
+        # correction 1 : statut exact d'avant la fusion (fusion manuelle : de nouveau en attente)
+        self.assertEqual(at[src_id]["status"], "pending_review")
         self.assertEqual(at, bt)
         self.assertEqual(check(self.store, self.index), [])
 
