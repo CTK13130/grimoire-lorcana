@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 50
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:
@@ -69,9 +69,10 @@ jobs:
           set -euo pipefail
           SHA=$(git rev-parse HEAD)
           DATE=$(git log -1 --format=%cI -- www/index.html)
+          NUM=$(git rev-list --count HEAD -- www/index.html)
           mkdir -p /tmp/ota && cd /tmp/ota
           git init -q -b ota
-          printf '{"sha":"%s","date":"%s","checked":"%s","run":"%s"}\n' "$SHA" "$DATE" "$(date -u +%FT%TZ)" "${{ github.run_id }}" > ota.json
+          printf '{"sha":"%s","date":"%s","n":%s,"checked":"%s","run":"%s"}\n' "$SHA" "$DATE" "$NUM" "$(date -u +%FT%TZ)" "${{ github.run_id }}" > ota.json
           cat ota.json
           git add ota.json
           git -c user.name="Contrôle qualité" -c user.email="actions@github.com" commit -q -m "Version validée $SHA"

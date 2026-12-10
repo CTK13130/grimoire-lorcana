@@ -733,7 +733,13 @@ html.lowfx .spk{display:none}html.lowfx .tile{box-shadow:none!important}
 .tipb::after{content:"";position:absolute;left:var(--ax,50%);bottom:-6px;width:10px;height:10px;margin-left:-5px;transform:rotate(45deg);background:inherit;border-right:1px solid color-mix(in srgb,var(--gold) 55%,transparent);border-bottom:1px solid color-mix(in srgb,var(--gold) 55%,transparent)}
 .tipb.below::after{bottom:auto;top:-6px;border:0;border-left:1px solid color-mix(in srgb,var(--gold) 55%,transparent);border-top:1px solid color-mix(in srgb,var(--gold) 55%,transparent)}
 @keyframes tipin{from{opacity:0;transform:translateY(4px)}}
-.upd{display:grid;gap:10px}.stt{display:inline-flex;align-items:center;gap:7px}.stt i{width:9px;height:9px;border-radius:50%;background:#22a65a;box-shadow:0 0 0 3px color-mix(in srgb,#22a65a 25%,transparent);flex:none}.stt.warn i{background:#e0a43a;box-shadow:0 0 0 3px color-mix(in srgb,#e0a43a 25%,transparent)}.stt.ko i{background:#d9443c;box-shadow:0 0 0 3px color-mix(in srgb,#d9443c 25%,transparent)}.stt.ko{color:light-dark(#a3271f,#f39a94)}
+.upd{display:grid;gap:10px}
+/* filtres d'un chapitre : bulles rondes identiques, logos centrés, colonnes alignées entre les 2 lignes */
+.cfil{container-type:inline-size;padding:14px 12px}
+.cfil .irow{--g:8px;--s:min(46px,calc((100cqw - (var(--n) - 1)*var(--g))/var(--n)));display:grid!important;grid-template-columns:repeat(var(--c),var(--s));justify-content:center;gap:var(--g);flex-wrap:nowrap;width:100%;margin:0}
+.cfil .ib{width:var(--s);height:var(--s);border-radius:50%;padding:0;display:grid;place-items:center;overflow:hidden;box-sizing:border-box}
+.cfil .ib img{width:62%;height:62%;object-fit:contain;display:block;margin:0}
+.cfil .ib.on{transform:none}.stt{display:inline-flex;align-items:center;gap:7px}.stt i{width:9px;height:9px;border-radius:50%;background:#22a65a;box-shadow:0 0 0 3px color-mix(in srgb,#22a65a 25%,transparent);flex:none}.stt.warn i{background:#e0a43a;box-shadow:0 0 0 3px color-mix(in srgb,#e0a43a 25%,transparent)}.stt.ko i{background:#d9443c;box-shadow:0 0 0 3px color-mix(in srgb,#d9443c 25%,transparent)}.stt.ko{color:light-dark(#a3271f,#f39a94)}
 .upx{border-top:1px solid color-mix(in srgb,var(--gold) 22%,transparent);padding-top:8px}.upx summary{cursor:pointer;font-size:14px;color:var(--mut,inherit);opacity:.85}.updr{display:flex;justify-content:space-between;align-items:baseline;gap:12px;text-align:left}.updr small{font-size:14px}.updr b{font-weight:600;text-align:right}
 .okst{display:grid;justify-items:center;gap:6px;text-align:center;padding:6px 4px 2px}
 .oke{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,color-mix(in srgb,var(--gold) 22%,transparent) 0,transparent 70%);margin-bottom:2px}
@@ -1414,9 +1420,9 @@ function chapTools(f){
   const rs=Object.keys(RAR).filter(k=>all.some(c=>c.rar===k)),ik=Object.keys(INKS).filter(k=>all.some(c=>inkOf(c).includes(k)));
   const R=f.rars||[],I=f.inks||[];
   return `${progRows(all,1)}
-  <div class="ifil">
-    <div class="irow">${rs.map(k=>`<button class="ib${R.includes(k)?' on':''}" data-a="cf" data-k="rars" data-v="${k}" aria-pressed="${R.includes(k)}" aria-label="${esc(RAR[k])}">${RIMG[k]?`<img src="${RIMG[k]}" alt="">`:esc(RAR[k][0])}</button>`).join('')}</div>
-    <div class="irow">${ik.map(k=>`<button class="ib ink${I.includes(k)?' on':''}" data-a="cf" data-k="inks" data-v="${k}" aria-pressed="${I.includes(k)}" aria-label="${esc(INKS[k][0])}">${iIcon(k,'')}</button>`).join('')}</div>
+  <div class="ifil cfil" style="--n:${Math.max(rs.length,ik.length,1)}">
+    <div class="irow" style="--c:${rs.length}">${rs.map(k=>`<button class="ib${R.includes(k)?' on':''}" data-a="cf" data-k="rars" data-v="${k}" aria-pressed="${R.includes(k)}" aria-label="${esc(RAR[k])}">${RIMG[k]?`<img src="${RIMG[k]}" alt="">`:esc(RAR[k][0])}</button>`).join('')}</div>
+    <div class="irow" style="--c:${ik.length}">${ik.map(k=>`<button class="ib ink${I.includes(k)?' on':''}" data-a="cf" data-k="inks" data-v="${k}" aria-pressed="${I.includes(k)}" aria-label="${esc(INKS[k][0])}">${iIcon(k,'')}</button>`).join('')}</div>
     ${R.length||I.length?`<button class="lnk ctr" data-a="cfclear">Effacer les filtres</button>`:''}
   </div>`}
 function chapList(){const lj=CARDS.some(c=>c.lj),k=new Set();for(const c of CARDS){if(!c.name||c.stub)continue;if(lj&&!c.lj&&!/^\d+$/.test(c.set))continue;k.add(chap(c))}return [...k].sort(chapOrder)}
@@ -1737,9 +1743,9 @@ function vCfg(){
     st=bad?'Le dernier enregistrement a échoué':noidb?'Mémoire interne indisponible':l.length?l.length+' erreur'+(l.length>1?'s':'')+' notée'+(l.length>1?'s':''):'Tout fonctionne',
     lvl=bad||noidb?'ko':l.length?'warn':'ok';
   return `<div class="sec"><h2>Appli</h2><div class="card upd">
-  <div class="updr"><small class="mut">Version</small><b>${esc(fmtVer(curVer()))}</b></div>
-  <div class="updr"><small class="mut">Mise à jour le</small><b>${t?esc(new Date(t).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})):'—'}</b></div>
-  <div class="updr"><small class="mut">État</small><b class="stt ${lvl}"><i></i>${st}${!bad&&!noidb&&SAVEINFO.ok?' · enregistré à '+new Date(SAVEINFO.ok).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):''}</b></div>
+  <div class="updr"><small class="mut">Version</small><b>${APPN?'n° '+APPN:(()=>{const d=new Date(curVer());return isNaN(d)||!curVer()?'—':d.toLocaleDateString('fr-FR').split('/').reverse().join('.')})()}</b></div>
+  <div class="updr"><small class="mut">Mise à jour</small><b>${t?(()=>{const d=new Date(t);return d.toLocaleDateString('fr-FR')+' à '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})})():'—'}</b></div>
+  <div class="updr"><small class="mut">État</small><b class="stt ${lvl}"><i></i>${bad?'Échec de l\'enregistrement':noidb?'Mémoire indisponible':[l.length?l.length+' erreur'+(l.length>1?'s':''):'',SAVEINFO.ok?(l.length?'fait':'Fait')+' à '+new Date(SAVEINFO.ok).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):''].filter(Boolean).join(' · ')||'OK'}</b></div>
   ${otaReady?'<div class="btns"><button class="btn pri" data-a="otago">Redémarrer sur la nouvelle version</button></div>':''}
   ${l.length?`<details class="upx"><summary>Voir les erreurs</summary><div class="elog">${l.slice(-8).reverse().map(x=>`<div><small class="mut">${esc(new Date(x.t).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</small><span>${esc(x.m)}</span></div>`).join('')}</div><div class="btns" style="margin-top:8px"><button class="btn" data-a="errcopy">Copier pour Claude</button><button class="btn" data-a="errclear">Effacer</button></div></details>`:''}
   <details class="upx"><summary>Sauvegarde manuelle</summary><div class="btns" style="margin-top:8px"><button class="btn" data-a="backup">Copier la sauvegarde</button></div><textarea class="in" id="rest" style="margin-top:8px" placeholder="Colle ici une sauvegarde pour la restaurer"></textarea><button class="btn" style="margin-top:8px" data-a="restore">Restaurer</button></details>
@@ -1989,7 +1995,7 @@ let BGLOCK=null,BGDIRTY=false;
 function lockBg(){if(BGLOCK!=null)return;BGLOCK=window.scrollY||0;const b=document.body.style;b.position='fixed';b.top=(-BGLOCK)+'px';b.left='0';b.right='0';b.width='100%'}
 function unlockBg(){if(BGLOCK==null)return;const y=BGLOCK;BGLOCK=null;const b=document.body.style;b.position=b.top=b.left=b.right=b.width='';window.scrollTo(0,y)}
 /* ---------- animations réduites + retour au toucher ---------- */
-const BAT={low:false};
+const BAT={low:false};let APPN=0;
 function applyFx(){const low=ST.cfg.lowfx===true||(ST.cfg.lowauto!==false&&BAT.low),h=document.documentElement,was=h.classList.contains('lowfx');h.classList.toggle('lowfx',low);if(was!==low)try{window.__sky&&window.__sky()}catch(e){}}
 try{navigator.getBattery&&navigator.getBattery().then(b=>{const u=()=>{const l=!b.charging&&b.level<=0.2;if(l!==BAT.low){BAT.low=l;applyFx();if(view==='cfg')render()}};b.addEventListener('levelchange',u);b.addEventListener('chargingchange',u);u()}).catch(()=>{})}catch(e){}
 /* bulle d'info : s'affiche tant qu'on garde le doigt sur le « i » */
@@ -2321,10 +2327,10 @@ async function otaBoot(){
 async function otaCheck(manual){
   if(!manual&&Date.now()-(ST.cfg.otaLast||0)<5*60e3)return;
   ST.cfg.otaLast=Date.now();save('cfg');
-  try{let date=0,sha='';
+  try{let date=0,sha='',num=0;
     /* seules les versions qui ont passé le contrôle qualité automatique (branche « ota ») sont installées */
     const v=await fetch(`https://raw.githubusercontent.com/${OTA_REPO}/ota/ota.json?_=${Date.now()}`,{cache:'no-store'});
-    if(v.ok){const j=await v.json();date=Date.parse(j.date);sha=j.sha;if(!sha||!date)throw new Error('ota.json invalide')}
+    if(v.ok){const j=await v.json();date=Date.parse(j.date);sha=j.sha;num=+j.n||0;if(!sha||!date)throw new Error('ota.json invalide')}
     else if(v.status===404){/* contrôle qualité pas encore en place : ancien fonctionnement */
       const r=await fetch(`https://api.github.com/repos/${OTA_REPO}/commits?path=www/index.html&per_page=1&_=${Date.now()}`,{cache:'no-store',headers:{Accept:'application/vnd.github+json'}});
       if(r.status===403||r.status===429){if(manual)toast('GitHub limite les vérifications : réessaie dans un moment');return}
@@ -2336,7 +2342,7 @@ async function otaCheck(manual){
     const h=await fetch(`https://raw.githubusercontent.com/${OTA_REPO}/${sha}/www/index.html`);if(!h.ok)throw 0;
     const html=await h.text();if(html.length<100000||!html.includes('id="frdb"')||!html.includes('otaBoot'))throw 0;
     try{const cur=await idb.get('ota');if(cur&&cur.html&&cur.date<date)await idb.set('otaPrev',cur)}catch(e){}
-    await idb.set('ota',{sha,date,html});try{localStorage.setItem('grim:otaDate',String(date))}catch(e){}otaReady=true;otaBanner();
+    await idb.set('ota',{sha,date,html,n:num});try{localStorage.setItem('grim:otaDate',String(date))}catch(e){}otaReady=true;otaBanner();
   }catch(e){if(manual)toast('Vérification impossible pour l\'instant (connexion ?)');if(e&&e.message&&!/fetch|network|load failed|aborted/i.test(e.message))logErr('Mise à jour : '+e.message)}}
 function otaBanner(){let b=document.getElementById('otab');if(!otaReady){if(b)b.remove();return}
   if(!b){b=document.createElement('div');b.id='otab';document.body.appendChild(b)}
@@ -2358,6 +2364,7 @@ const fmtVer=t=>t?new Date(t).toLocaleString('fr-FR',{day:'numeric',month:'long'
   try{const rb=localStorage.getItem('grim:otaRolled');if(rb){localStorage.removeItem('grim:otaRolled');setTimeout(()=>sheetModal(`<div class="shd"><h2>Mise à jour annulée</h2><button class="x" data-a="close" aria-label="Fermer">×</button></div><p>La mise à jour du ${esc(fmtVer(+rb))} n'arrivait pas à démarrer. L'appli est revenue toute seule à la version précédente : tes données ne sont pas touchées.</p><p class="mut" style="font-size:14px">Le détail est dans Réglages › Appli. Une version corrigée s'installera normalement dès qu'elle sera publiée.</p><div class="btns"><button class="btn pri" data-a="close">OK</button></div>`),600)}}catch(e){}
   await idb.open();
   await loadLocal();
+  try{const o=await idb.get('ota');if(o&&o.n&&o.date===curVer())APPN=o.n}catch(e){}
   const [c,s,hi,eo]=await Promise.all([idb.get('cards'),idb.get('sets'),idb.get('hist'),idb.get('eo')]);
   if(eo&&typeof eo==='object')EO=eo;
   try{const sf2=await idb.get('subfr');if(sf2&&typeof sf2==='object')SUBFR={...sf2,...SUBFR}}catch(e){}
