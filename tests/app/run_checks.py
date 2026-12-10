@@ -188,6 +188,14 @@ def c_views(b):
                 if w == 412 and dark: p.pg.screenshot(path=str(OUT / "ecran-chapitre1.png"))
             except Exception as e:
                 bad.append(f"chapitre 1 inaccessible : {str(e)[:120]}")
+            # fenêtres : titre centré, bouton principal pleine largeur
+            p.pg.goto(URL + "#decks"); p.pg.wait_for_timeout(1200)
+            if p.ev("!!document.querySelector('[data-a=importdeck]')"):
+                p.ev("document.querySelector('[data-a=importdeck]').click()"); p.pg.wait_for_timeout(900)
+                m = p.ev("""(()=>{const h=document.querySelector('#sheet .shd h2'),b=document.querySelector('#sheet>.btn.pri'),s=document.querySelector('#sheet');if(!h)return null;const r=h.getBoundingClientRect(),q=s.getBoundingClientRect();
+                  const o=[];if(Math.abs(r.left+r.width/2-(q.left+q.width/2))>3)o.push('titre de fenêtre décentré');if(b){const t=b.getBoundingClientRect(),cs=getComputedStyle(s);if(t.width<q.width-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-2)o.push('bouton principal de fenêtre pas en pleine largeur')}return o})()""")
+                if m: bad.append(f"fenêtre « Importer une liste » {w}px : " + "; ".join(m))
+                p.ev("window.__qa&&document.querySelector('#ov').click()")
             bad += [f"{w}px {'sombre' if dark else 'clair'} : {e}" for e in p.errors]
             bad += [f"journal : {x.get('m')}" for x in errlog(p)]
             p.close()

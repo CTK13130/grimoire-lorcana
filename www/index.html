@@ -222,7 +222,7 @@ html,body,button,input,select,textarea,h1,h2,h3,h4,.num,.big{font-variant-numeri
 .btn.sm{min-height:36px;padding:0 12px;font-size:14px;border-radius:12px}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
 .in{min-height:44px;width:100%;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--pan);font-size:16px}
-textarea.in{min-height:120px;font-family:ui-monospace,monospace;font-size:14px}
+textarea.in{min-height:120px;font-size:14px}
 .flt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
 .flt .wide{grid-column:1/-1}
 .list{background:var(--pan);border:1px solid var(--line);border-radius:16px;overflow:hidden}
@@ -743,6 +743,14 @@ html.lowfx .spk{display:none}html.lowfx .tile{box-shadow:none!important}
 @keyframes tipin{from{opacity:0;transform:translateY(4px)}}
 :root{--ok:#22a65a;--err:#d9443c;--warn:#e0a43a;--info:#3b82f6}
 .upd{display:grid;gap:8px}
+/* fenêtres : titre centré entre deux colonnes de 44 px, boutons principaux pleine largeur */
+#sheet .shd{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px;margin-bottom:8px}
+#sheet .shd::before{content:"";grid-column:1}
+#sheet .shd h2{grid-column:2;margin:0;font-size:20px;text-align:center;line-height:1.25}
+#sheet .shd .x{grid-column:3}
+#sheet>.in,#sheet>textarea.in{width:100%;box-sizing:border-box;margin:0 0 8px!important}
+#sheet>textarea.in{min-height:160px;font-family:inherit;line-height:1.5}
+#sheet>.btn{display:flex;width:100%;justify-content:center;min-height:44px;margin:8px 0 0!important}
 /* menu du compteur : compact, centré, grilles régulières */
 .lmn{display:grid;gap:8px;width:100%;box-sizing:border-box}
 .lmh{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;margin-bottom:4px}
@@ -2288,7 +2296,7 @@ document.addEventListener('click',e=>{
   else if(a==='deldeck'){DELID=id||deckId;const dd=ST.decks[DELID];if(!dd)return;sheetModal(`<div class="dconf"><h2>Supprimer ce deck ?</h2><p class="mut">« ${esc(dd.name)} » sera définitivement effacé.</p><div class="btns"><button class="btn" data-a="close">Annuler</button><button class="btn dang" data-a="deldeck2">Supprimer</button></div></div>`)}
   else if(a==='deldeck2'){if(!DELID||!ST.decks[DELID])return closeSheet();delete ST.decks[DELID];if(deckId===DELID)deckId=null;DELID=null;save('decks');closeSheet();render()}
   else if(a==='exportdeck'){const d=ST.decks[deckId];copy(Object.keys(d.cards).map(i=>d.cards[i]+' '+(BY[i]?full(BY[i]):i)).join('\n'),'Liste copiée')}
-  else if(a==='importdeck')sheetModal(`<div class="shd"><h2>Importer une liste</h2><button class="x" data-a="close" aria-label="Fermer">×</button></div><input class="in" id="ldn" placeholder="Nom du deck" style="margin:8px 0"><textarea class="in" id="ldl" style="min-height:220px" placeholder="4 Elsa - Spirit of Winter&#10;3 Tipo - Growing Son"></textarea><button class="btn pri" style="margin-top:8px" data-a="importdeck2">Créer le deck</button>`);
+  else if(a==='importdeck')sheetModal(`<div class="shd"><h2>Importer une liste</h2><button class="x" data-a="close" aria-label="Fermer">×</button></div><input class="in" id="ldn" placeholder="Nom du deck" style="margin:8px 0"><textarea class="in" id="ldl" placeholder="4 Elsa - Spirit of Winter&#10;3 Tipo - Growing Son"></textarea><button class="btn pri" data-a="importdeck2">Créer le deck</button>`);
   else if(a==='importdeck2'){const r=parseList($('#ldl').value);newDeck($('#ldn').value.trim()||'Deck importé',r.cards);closeSheet();view='decks';render();toast(r.miss.length?r.miss.length+' carte(s) non reconnue(s) : '+r.miss.slice(0,3).join(', '):'Deck créé')}
   else if(a==='todeck'){const dk=ST.decks[$('#tdeck').value];if(dk){dk.cards[id]=(dk.cards[id]||0)+1;dk.upd=Date.now();save('decks');toast('Ajoutée à '+dk.name)}}
   else if(a==='ord'){const o=ST.cfg.order,i=+b.dataset.i,j=i+(+b.dataset.d);if(j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];save('cfg');render()}
