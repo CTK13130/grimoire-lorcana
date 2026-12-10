@@ -734,6 +734,17 @@ html.lowfx .spk{display:none}html.lowfx .tile{box-shadow:none!important}
 .tipb.below::after{bottom:auto;top:-6px;border:0;border-left:1px solid color-mix(in srgb,var(--gold) 55%,transparent);border-top:1px solid color-mix(in srgb,var(--gold) 55%,transparent)}
 @keyframes tipin{from{opacity:0;transform:translateY(4px)}}
 .upd{display:grid;gap:10px}
+/* fiche : bloc cote Cardmarket compact */
+.cmk{padding:12px 14px;display:grid;gap:10px}
+.cmg{display:grid;grid-template-columns:1fr 78px 78px;column-gap:8px;row-gap:6px;align-items:baseline}
+.cmg .h{font-size:12px;color:var(--mut);text-align:right}
+.cmg .l,.cmev .l{font-size:14px;color:var(--mut);text-align:left}
+.cmg b{font-size:15px;font-weight:600;text-align:right}
+.cmev{display:grid;grid-template-columns:1fr 92px 64px;column-gap:8px;align-items:center;padding-top:8px;border-top:1px solid color-mix(in srgb,var(--gold) 18%,transparent)}
+.cmev .spark{height:26px;width:92px}
+.cmev b{font-size:14px;text-align:right}.cmev b.up{color:var(--up)}.cmev b.dn{color:var(--dn)}
+.cml{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px}
+.cml a{display:flex;align-items:center;justify-content:center;min-height:40px;padding:6px 8px;font-size:14px;font-weight:600;color:var(--gold);text-decoration:none;border:1px solid color-mix(in srgb,var(--gold) 40%,transparent);border-radius:12px;background:var(--pan);white-space:nowrap}
 /* filtres d'un chapitre : bulles rondes identiques, logos centrés, colonnes alignées entre les 2 lignes */
 .cfil{container-type:inline-size;padding:14px 12px}
 .cfil .irow{--g:8px;--s:min(46px,calc((100cqw - (var(--n) - 1)*var(--g))/var(--n)));display:grid!important;grid-template-columns:repeat(var(--c),var(--s));justify-content:center;gap:var(--g);flex-wrap:nowrap;width:100%;margin:0}
@@ -1962,12 +1973,13 @@ function openCard(id){
   <div class="meta"><div><b>${c.cost??'—'}</b>coût</div><div><b>${c.iw?'Oui':'Non'}</b>encrable</div><div><b>${c.str??'—'}/${c.wil??'—'}</b>for/vol</div><div><b>${c.lore??'—'}</b>lore</div></div>
   <div class="mut cmeta cm3"><div class="cm3a">${esc(setName(c.set))} <span class="num">· ${esc(cardNo(c))}</span></div><div>${inkOf(c).map(i=>iIcon(i)+esc((INKS[i]||[i])[0])).join(' / ')||'—'} · ${rIcon(c.rar)}${esc(RAR[c.rar]||c.rar||'—')}</div>${c.type||c.cls?`<div>${esc([c.type,c.cls].filter(Boolean).join(' · '))}</div>`:''}</div>
   ${c.txtfr?fxHTML(c.txtfr,c):c.txt?`<p class="mut" style="font-size:13px;margin:0 0 4px">Effet en anglais (importe la base LorcanaJSON pour le français)</p>${fxHTML(c.txt,c)}`:c.stub?'<p class="mut" style="font-size:14px">Fiche partielle : charge la base de cartes pour voir l\'effet, le coût et la cote.</p>':''}
-  <div class="sec"><h2>Cote Cardmarket</h2><div class="card"><div class="pg"><span></span><span class="h">Normale</span><span class="h">Brillante</span>
-  <span>Moyenne 30 jours</span><span class="num" style="text-align:right">${c.cm30!=null?E(c.cm30):'—'}</span><span class="num" style="text-align:right">${c.cm30f!=null?E(c.cm30f):'—'}</span>
-  <span>Tendance</span><span class="num" style="text-align:right">${c.cmt!=null?E(c.cmt):'—'}</span><span class="num" style="text-align:right">—</span>
-</div>
-  <h3 style="font-size:14px;margin:14px 0 2px;font-family:'GLSans',Poppins,sans-serif">Évolution de la cote · ${h.length} relevé${h.length>1?'s':''}</h3>${spark(h.map(x=>x[1]))}
-  <div class="links">${c.cm?`<a class="lfr" href="${esc(cmUrl+'&sellerCountry=12')}" target="_blank" rel="noopener">🇫🇷 Moins cher en français · vendeurs français</a>`:''}<a href="${esc(cmUrl)}" target="_blank" rel="noopener">Toutes les offres sur Cardmarket</a></div></div></div>
+  <div class="sec"><h2>Cote Cardmarket</h2><div class="card cmk">
+  <div class="cmg"><span></span><span class="h">Normale</span><span class="h">Brillante</span>
+  <span class="l">Moy. 30 j</span><b class="num">${c.cm30!=null?E(c.cm30):'—'}</b><b class="num">${c.cm30f!=null?E(c.cm30f):'—'}</b>
+  <span class="l">Tendance</span><b class="num">${c.cmt!=null?E(c.cmt):'—'}</b><b class="num">—</b></div>
+  ${(()=>{const v=h.map(x=>x[1]).filter(x=>x!=null);if(v.length<2)return '';const d=v[0]?(v[v.length-1]-v[0])/v[0]*100:0,up=d>=0;
+    return `<div class="cmev"><span class="l">Évolution</span>${spark(h.map(x=>x[1]))}<b class="num ${up?'up':'dn'}">${up?'+':''}${d.toFixed(0)} %</b></div>`})()}
+  <div class="cml">${c.cm?`<a href="${esc(cmUrl+'&sellerCountry=12')}" target="_blank" rel="noopener">🇫🇷 Moins cher FR</a>`:''}<a href="${esc(cmUrl)}" target="_blank" rel="noopener">Cardmarket ↗</a></div></div></div>
 `;
   warmImgs(SH);syncAnim(SH);bigSwap(SH.querySelector('.big[data-cid]'),oldBig,same,open);if(same)SH.scrollTop=st0;
   lockBg();$('#ov').classList.add('on');$('#sheet').classList.add('on');
