@@ -1,0 +1,78 @@
+name: Contrôle qualité de l'appli
+
+# À chaque modification de l'appli : batterie de contrôles automatiques (écrans, fiche, données,
+# mises à jour, import CSV, images, scan). Si TOUT passe, la version est publiée sur la branche « ota »
+# et les téléphones peuvent l'installer. Sinon, les téléphones restent sur la dernière version validée.
+
+on:
+  push:
+    branches: [main]
+    paths: ["www/**", "tests/app/**", ".github/workflows/app-qa.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: app-qa
+  cancel-in-progress: true
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 50
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Installer le navigateur de test
+        run: |
+          pip install --quiet playwright pillow
+          python -m playwright install --with-deps chromium
+
+      - name: Télécharger les données (branche data, lecture seule)
+        run: |
+          mkdir -p /tmp/data
+          for f in cards.json prices.json scan.json meta.json; do
+            curl -fsSL --retry 3 --retry-delay 5 "https://raw.githubusercontent.com/${{ github.repository }}/data/$f" -o "/tmp/data/$f" || echo "::warning::$f indisponible"
+          done
+          ls -la /tmp/data
+
+      - name: Contrôles automatiques
+        run: python tests/app/run_checks.py --data /tmp/data --out /tmp/qa
+
+      - name: Rapport
+        if: always()
+        run: |
+          [ -f /tmp/qa/rapport.md ] && cat /tmp/qa/rapport.md >> "$GITHUB_STEP_SUMMARY" || echo "Pas de rapport" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Captures d'écran et rapport
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: controle-qualite
+          path: /tmp/qa
+          retention-days: 14
+
+      - name: Publier la version validée pour les téléphones (branche ota)
+        if: success()
+        run: |
+          set -euo pipefail
+          SHA=$(git rev-parse HEAD)
+          DATE=$(git log -1 --format=%cI -- www/index.html)
+          mkdir -p /tmp/ota && cd /tmp/ota
+          git init -q -b ota
+          printf '{"sha":"%s","date":"%s","checked":"%s","run":"%s"}\n' "$SHA" "$DATE" "$(date -u +%FT%TZ)" "${{ github.run_id }}" > ota.json
+          cat ota.json
+          git add ota.json
+          git -c user.name="Contrôle qualité" -c user.email="actions@github.com" commit -q -m "Version validée $SHA"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ota
