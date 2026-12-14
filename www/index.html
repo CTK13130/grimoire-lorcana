@@ -1804,18 +1804,17 @@ function vWish(){
   const ids=Object.keys(ST.wish||{}).filter(id=>BY[id]);
   if(!ids.length)return `<p class="mut" style="text-align:center;font-size:14px;margin:24px 0">Touche le ♡ d'une carte pour la retrouver ici.</p>`;
   const it=ids.map(id=>{const c=BY[id],w=wObj(id),v=fvOf(c),f=v==='foil'?1:v==='normal'?0:(w.f?1:0),u=unit(id,f),lo=(()=>{const a=f?c.cmlf:c.cml,b=f?c.cml:c.cmlf;return a!=null?a:(v!=='both'&&b!=null?b:null)})(),p=lo!=null?lo:(u[1]?u[0]:null),avg=u[1]?u[0]:null,t=w.t>0?+w.t:null;
-    const st=p==null?'np':t==null?'nt':p<=t?'ok':'ko';return {id,c,f,p,t,st,v,lo,avg}});
-  const ord={ok:0,ko:1,nt:2,np:3};it.sort((a,b)=>ord[a.st]-ord[b.st]||(a.p!=null&&a.t!=null&&b.p!=null&&b.t!=null?(a.p-a.t)-(b.p-b.t):0)||full(a.c).localeCompare(full(b.c)));
+    const st=p==null?'np':t==null?'nt':t<=p+0.005?'ok':'ko';return {id,c,f,p,t,st,v,lo,avg}});
+  const ord={ok:0,ko:1,nt:2,np:3};it.sort((a,b)=>ord[a.st]-ord[b.st]||(a.p!=null&&a.t!=null&&b.p!=null&&b.t!=null?(a.t-a.p)-(b.t-b.p):0)||full(a.c).localeCompare(full(b.c)));
   const nOk=it.filter(x=>x.st==='ok').length,nT=it.filter(x=>x.t!=null).length,tot=it.reduce((s,x)=>s+(x.p||0),0);
-  const rows=it.map(x=>{const lab=x.st==='ok'?`✓ Au prix · ${E(x.t-x.p)} sous ton prix`:x.st==='ko'?`✗ Encore ${E(x.p-x.t)} au-dessus`:x.st==='nt'?'Fixe ton prix':'Pas encore de cote';
+  const rows=it.map(x=>{const ref=x.lo!=null?'le prix le plus bas':'la moyenne 30 j',du=x.lo!=null?'du prix le plus bas':'de la moyenne 30 j',d=Math.abs(x.p-x.t),lab=x.st==='ok'?(d<0.005?`✓ Bonne affaire · au niveau ${du}`:`✓ Bonne affaire · ${E(d)} sous ${ref}`):x.st==='ko'?`✗ ${E(d)} au-dessus ${du}`:x.st==='nt'?'Entre le prix d\'une offre':'Pas encore de cote';
     return `<div class="wi ${x.st}"><button class="tile wth" data-a="card" data-id="${esc(x.id)}" aria-label="${esc(full(x.c))}">${face(x.c)}${pic(x.c)}</button>
     <div class="wb"><button class="nm" data-a="card" data-id="${esc(x.id)}">${esc(full(x.c))}</button><div class="sub">${esc(x.c.set+'-'+x.c.num)} · ${rIcon(x.c.rar)}${esc(RAR[x.c.rar]||'')}</div>
       ${x.v==='both'?`<div class="wv"><button class="${x.f?'':'on'}" data-a="wf" data-id="${esc(x.id)}" data-v="0">Normale</button><button class="${x.f?'on':''} wvf" data-a="wf" data-id="${esc(x.id)}" data-v="1">${FOIL} Brillante</button></div>`:`<div class="sub">${x.v==='foil'?FOIL+' Brillante uniquement':'Normale uniquement'}</div>`}
-      <div class="wp"><div><small>${x.lo!=null?'Prix le plus bas':'Moyenne 30 j'}</small><b class="num">${x.p!=null?E(x.p):'—'}</b>${x.lo!=null&&x.avg!=null?`<small class="wavg">moyenne 30 j ${E(x.avg)}</small>`:''}</div><label><small>Mon prix ${infB("Entre le prix que tu veux payer : la carte passe en vert dès que le prix le plus bas sur Cardmarket est à ton prix ou en dessous. Sans prix le plus bas connu, la moyenne 30 jours sert de repère.")}</small><span class="wtin"><input class="in num" type="number" inputmode="decimal" min="0" step="0.5" placeholder="—" value="${x.t!=null?x.t:''}" data-wt="${esc(x.id)}" aria-label="Prix que je veux payer"><i>€</i></span></label></div>
+      <div class="wp"><div><small>${x.lo!=null?'Prix le plus bas':'Moyenne 30 j'}</small><b class="num">${x.p!=null?E(x.p):'—'}</b>${x.lo!=null&&x.avg!=null?`<small class="wavg">moyenne 30 j ${E(x.avg)}</small>`:''}</div><label><small>Mon prix ${infB("Entre le prix d'une offre que tu as trouvée : vert si elle est au prix le plus bas de Cardmarket ou en dessous, rouge si elle est plus chère. Sans prix le plus bas connu, la moyenne 30 jours sert de repère.")}</small><span class="wtin"><input class="in num" type="number" inputmode="decimal" min="0" step="0.5" placeholder="—" value="${x.t!=null?x.t:''}" data-wt="${esc(x.id)}" aria-label="Prix de l'offre trouvée"><i>€</i></span></label></div>
       <div class="wst">${lab}</div>${x.c.cm?`<a class="wfr" href="${esc(cmFr(x.c,x.f,x.t))}" target="_blank" rel="noopener">🇫🇷 Offres en français · vendeurs FR</a>`:''}</div>
     <button class="wx" data-a="wdel" data-id="${esc(x.id)}" aria-label="Retirer de la liste">×</button></div>`}).join('');
-  return `<div class="wsum"><div><b class="num">${nOk}</b><small>au bon prix</small></div><div><b class="num">${it.length}</b><small>souhaitées</small></div><div><b class="num">${E(tot)}</b><small>au prix actuel</small></div></div>
-  ${nT&&!ST.cfg.notif?`<button class="btn" style="display:flex;margin:0 auto 12px" data-a="notifon">🔔 Me prévenir quand un prix est atteint</button>`:''}
+  return `<div class="wsum"><div><b class="num">${nOk}</b><small>bonne${nOk>1?'s':''} affaire${nOk>1?'s':''}</small></div><div><b class="num">${it.length}</b><small>souhaitées</small></div><div><b class="num">${E(tot)}</b><small>au prix actuel</small></div></div>
   <div class="wl">${rows}</div>`}
 function hDelta(id){const h=HIST[id]||[];if(h.length<2)return {n:null,f:null,since:null};const a=h[h.length-2],b=h[h.length-1];
   return {n:a[1]!=null&&b[1]!=null?b[1]-a[1]:null,f:a[2]!=null&&b[2]!=null?b[2]-a[2]:null,pn:a[1],pf:a[2],since:a[0]}}
@@ -1845,7 +1844,6 @@ function vCfg(){
   <div class="sec"><h2>Apparence</h2><label class="tgl"><span>Ciel étoilé animé</span><input type="checkbox" data-sky="1"${cf.sky!==false?' checked':''}><i></i></label>
   <label class="tgl"><span>Animations réduites <b class="inf" role="button" tabindex="0" aria-label="Info : Coupe les effets décoratifs (bordures irisées, étoiles, reflets) pour économiser la batterie." data-tip="Coupe les effets décoratifs (bordures irisées, étoiles, reflets) pour économiser la batterie.">i</b></span><input type="checkbox" data-lowfx="1"${cf.lowfx===true?' checked':''}><i></i></label>
   ${cf.lowfx===true?'':`<label class="tgl"><span>Auto si batterie ≤ 20 %</span><input type="checkbox" data-lowauto="1"${cf.lowauto!==false?' checked':''}><i></i></label>`}</div>
-  <div class="sec"><h2>Notifications</h2><label class="tgl"><span>Alerte prix des souhaits <b class="inf" role="button" tabindex="0" aria-label="Info : Vérifié plusieurs fois par jour, même appli fermée, pour les cartes où tu as indiqué « Mon prix »." data-tip="Vérifié plusieurs fois par jour, même appli fermée, pour les cartes où tu as indiqué « Mon prix ».">i</b></span><input type="checkbox" data-notif="1"${cf.notif?' checked':''}><i></i></label></div>
   ${(()=>{const l=errList(),bad=SAVEINFO.fail&&SAVEINFO.fail>SAVEINFO.ok,noidb=!idb.d,t=+localStorage.getItem('grim:verAt')||0,
     st=bad?'Le dernier enregistrement a échoué':noidb?'Mémoire interne indisponible':l.length?l.length+' erreur'+(l.length>1?'s':'')+' notée'+(l.length>1?'s':''):'Tout fonctionne',
     lvl=bad||noidb?'ko':l.length?'warn':'ok';
@@ -1863,17 +1861,15 @@ function vCfg(){
 /* ---------- alertes de prix (notifications) ---------- */
 const CAPP=()=>(window.Capacitor&&window.Capacitor.Plugins)||{};
 function wishItems(){const out=[];for(const id in ST.wish||{}){const c=BY[id],w=wObj(id);if(!c||!c.cmid||!(+w.t>0))continue;const v=fvOf(c);out.push({id,cmid:c.cmid,f:v==='foil'?1:v==='normal'?0:(w.f?1:0),t:+w.t,n:full(c)})}return out}
-function syncWish(){const BR=CAPP().BackgroundRunner;if(!BR)return;try{BR.dispatchEvent({label:'fr.ctk.grimoire.prix',event:'syncWish',details:{on:!!ST.cfg.notif,items:wishItems()}}).catch(()=>{})}catch(e){}}
+/* « Mon prix » est maintenant le prix d'une offre trouvée : plus d'alerte « prix atteint », la tâche de fond est coupée */
+function syncWish(){const BR=CAPP().BackgroundRunner;if(!BR)return;try{BR.dispatchEvent({label:'fr.ctk.grimoire.prix',event:'syncWish',details:{on:false,items:[]}}).catch(()=>{})}catch(e){}}
 async function notifOn(on){const P=CAPP(),BR=P.BackgroundRunner,LN=P.LocalNotifications;
   if(!on){ST.cfg.notif=false;save('cfg');syncWish();render();return toast('Alertes de prix désactivées')}
   if(!BR&&!LN){toast("Installe la dernière version de l'appli (APK) pour activer les alertes");return render()}
   try{let st='granted';if(LN){const r=await LN.requestPermissions();st=r&&r.display}else{const r=await BR.requestPermissions({apis:['notifications']});st=r&&r.notifications}
     if(st!=='granted'){toast('Autorise les notifications dans les réglages du téléphone');return render()}}catch(e){}
   ST.cfg.notif=true;save('cfg');syncWish();notifCheck(true);render();toast('Alertes de prix activées')}
-function notifCheck(now){if(!ST.cfg.notif)return;const LN=CAPP().LocalNotifications;if(!LN)return;const sent=ST.cfg.wsent||(ST.cfg.wsent={}),out=[];
-  for(const it of wishItems()){const c=BY[it.id];if(!c)continue;const lo=it.f?(c.cmlf??c.cm30f):(c.cml??c.cm30);if(lo==null)continue;
-    if(lo<=it.t){if(!sent[it.id]){sent[it.id]=1;out.push({id:Math.floor(Math.random()*2e9),title:'Prix atteint : '+it.n,body:(it.f?'Brillante':'Normale')+' à '+E(lo)+' (ton prix : '+E(it.t)+')'})}}else delete sent[it.id]}
-  save('cfg');if(out.length)try{LN.schedule({notifications:out})}catch(e){}}
+function notifCheck(){}
 
 /* ---------- scanner de cartes (empreinte de l'illustration, hors ligne) ---------- */
 let SCANDB=null,SCN=null;
@@ -2471,7 +2467,7 @@ const fmtVer=t=>t?new Date(t).toLocaleString('fr-FR',{day:'numeric',month:'long'
   if(await otaBoot())return;
   if(window.__otaRollback)return;
   for(const k of KEYS){const v=LS.get(k);if(v)ST[k]=k==='cfg'?{...DEF,...v}:v}
-  ST.cfg.order=['cm'];ST.cfg.ff={};
+  ST.cfg.order=['cm'];ST.cfg.ff={};setTimeout(()=>{if(ST.cfg.notif){ST.cfg.notif=false;save('cfg')}syncWish()},4000);
   const h=location.hash.slice(1);if(['home','lore','coll','search','decks','mkt','cfg'].includes(h))view=h;
   try{const fr=JSON.parse(document.getElementById('frdb').textContent);CARDS=fr.map(o=>({...o,ink:o.inks[0]||'',txt:'',usd:null,usdf:null,img:/^https:\/\//.test(o.img||'')?o.img:'',cm:/^https:\/\//.test(o.cm||'')?o.cm:'',fr:true}));index();
     const sc=[...new Set(CARDS.map(c=>c.set))];SETS=sc.map(c=>({code:c,name:SETFR[c]||(/^\d+$/.test(c)?'Set '+c:'Promo '+c)}))}catch(e){}
