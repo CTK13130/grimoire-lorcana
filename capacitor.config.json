@@ -2,9 +2,13 @@
   "appId": "fr.ctk.grimoire",
   "appName": "Grimoire Lorcana",
   "webDir": "www",
-  "android": { "allowMixedContent": false },
+  "android": {
+    "allowMixedContent": false
+  },
   "plugins": {
-    "CapacitorHttp": { "enabled": true },
+    "CapacitorHttp": {
+      "enabled": true
+    },
     "BackgroundRunner": {
       "label": "fr.ctk.grimoire.prix",
       "src": "runners/prix.js",
@@ -13,6 +17,9 @@
       "interval": 240,
       "autoStart": true
     },
-    "LocalNotifications": { "iconColor": "#E8C071" }
-  }
+    "LocalNotifications": {
+      "iconColor": "#E8C071"
+    }
+  },
+  "backgroundColor": "#090e1c"
 }

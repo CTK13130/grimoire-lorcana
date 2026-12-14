@@ -587,6 +587,11 @@ jobs:
         if: github.event_name != 'schedule'
         run: |
           npx cap add android
+          # écran de démarrage natif à la couleur de la page de chargement (plus de flash blanc)
+          S=android/app/src/main/res/values/styles.xml
+          sed -i 's|<item name="android:background">@drawable/splash</item>|<item name="android:background">#090e1c</item>|' "$S" || true
+          if grep -q 'parent="Theme.SplashScreen"' "$S"; then sed -i 's|\(<style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">\)|\1\n        <item name="windowSplashScreenBackground">#090e1c</item>|' "$S"; fi
+          grep -n "NoActionBarLaunch" -A4 "$S" || true
           sed -i '0,/<activity/s//<activity android:screenOrientation="portrait"/' android/app/src/main/AndroidManifest.xml
           grep -q 'android.permission.CAMERA' android/app/src/main/AndroidManifest.xml || sed -i 's#</manifest>#    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
           grep -E "CAMERA|POST_NOTIFICATIONS" android/app/src/main/AndroidManifest.xml

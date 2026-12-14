@@ -212,6 +212,43 @@ def c_perf(b):
     print(f"    premier affichage : {fr:.0f} ms (processeur ralenti ×4)")
     return [] if fr and fr < 3000 else [f"premier affichage trop lent ou absent : {fr:.0f} ms"]
 
+@check("Démarrage : page de chargement affichée puis retirée (téléphone moyen simulé)")
+def c_splash(b):
+    import time as _t
+    bad = []
+    p = Page(b)
+    cdp = p.ctx.new_cdp_session(p.pg); cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})
+    p.pg.add_init_script("window.__splTest=1")
+    t0 = _t.time(); p.pg.goto(URL + "#home", wait_until="commit"); p.pg.wait_for_timeout(150)
+    if not p.ev("!!document.getElementById('splash')"): bad.append("page de chargement absente au démarrage")
+    try:
+        p.pg.wait_for_function("!document.getElementById('splash')", timeout=11000)
+        dt = _t.time() - t0
+        print(f"    page de chargement retirée après {dt:.1f} s (processeur ralenti ×4)")
+        if dt > 7.5: bad.append(f"la page de chargement n'est partie qu'au délai de secours ({dt:.1f} s)")
+    except Exception:
+        bad.append("la page de chargement ne disparaît pas")
+    if not p.ev("document.querySelectorAll('#main *').length>20"): bad.append("l'appli n'est pas affichée après le chargement")
+    bad += p.errors; p.close()
+    return bad
+
+@check("Compteur : réinitialiser et Menu s'effacent, un toucher les fait revenir")
+def c_loreui(b):
+    bad = []
+    p = Page(b).go("lore", 1500)
+    ui = lambda: p.ev("!!document.querySelector('.lore.ui')")
+    sc = lambda: p.ev("[...document.querySelectorAll('.lzn')].map(x=>x.textContent).join(',')")
+    if not ui(): bad.append("boutons absents à l'ouverture du compteur")
+    p.pg.locator(".lzu").nth(1).click(); p.pg.wait_for_timeout(4200)
+    if ui(): bad.append("les boutons ne s'effacent pas")
+    avant = sc(); p.pg.locator(".ltop .lbtn").click(); p.pg.wait_for_timeout(250)
+    if not ui(): bad.append("un toucher ne fait pas réapparaître les boutons")
+    if sc() != avant: bad.append("toucher le bouton caché a remis les scores à zéro")
+    p.pg.locator(".ltop .lbtn").click(); p.pg.wait_for_timeout(300)
+    if sc() == avant: bad.append("le bouton visible ne remet plus les scores à zéro")
+    bad += p.errors; p.close()
+    return bad
+
 # ------------------------------------------------------------------ 3. mise à jour ciblée
 NORM = """()=>{const c=document.querySelector('#main').cloneNode(true);c.querySelectorAll('*').forEach(e=>{e.classList.remove('ld','ok','run');if(e.tagName==='IMG')e.classList.remove('on');if(e.getAttribute('class')==='')e.removeAttribute('class');e.style.animationDelay='';if(e.getAttribute('style')==='')e.removeAttribute('style');e.removeAttribute('loading');e.removeAttribute('decoding')});
  const vals=[...document.querySelectorAll('#main input,#main textarea,#main select')].map(x=>x.type==='checkbox'?x.checked:x.value).join('|');return c.innerHTML+'@@'+vals}"""
