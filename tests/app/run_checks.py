@@ -369,32 +369,48 @@ def c_rollback(b):
     c.close(); shutil.rmtree(ud, ignore_errors=True)
     return bad
 
-@check("Mises à jour : seules les versions validées (branche ota) sont téléchargées")
+@check("Mises à jour : seules les versions validées (branche ota) s'installent — dès la page de chargement, sans rien demander")
 def c_otagate(b):
     bad = []
     asked = []
     base = route_factory()
+    st = {"sha": "validee123", "date": "2099-01-01T00:00:00Z"}
+    hooked = TEST_HTML.read_text(encoding="utf-8")
     def rt(r):
         u = r.request.url
-        if "/ota/ota.json" in u:
+        if "/ota/ota.json" in u or ("api.github.com" in u and "/contents/ota.json" in u and "ref=ota" in u):
             asked.append("ota.json")
-            return r.fulfill(status=200, content_type="application/json", body=json.dumps({"sha": "validee123", "date": "2099-01-01T00:00:00Z"}))
+            return r.fulfill(status=200, content_type="application/json", body=json.dumps(st))
         if "api.github.com" in u:
             asked.append("api"); return r.fulfill(status=500, body="")
-        if "/validee123/www/index.html" in u:
-            asked.append("html"); return r.fulfill(status=200, content_type="text/html", body=SRC)
+        m = re.search(r"/(validee\d+)/www/index.html", u)
+        if m:
+            asked.append("html:" + m.group(1)); return r.fulfill(status=200, content_type="text/html", body=hooked)
         return base(r)
-    p = Page(b, route=rt).go("cfg")
-    p.ev("window.__qa().otaCheck(true)"); p.pg.wait_for_timeout(2500)
-    rec = p.ev("window.__qa().idb.get('ota').then(o=>o&&o.sha)")
+    p = Page(b, route=rt)
+    # 1) au démarrage : la version validée est installée pendant la page de chargement
+    p.pg.goto(URL + "#cfg")
+    try: p.pg.wait_for_function("window.__otaDate===4070908800000", timeout=15000)
+    except Exception: bad.append("la version validée n'est pas installée pendant la page de chargement")
+    p.pg.wait_for_timeout(2500)
     if "ota.json" not in asked: bad.append("la branche ota n'est pas consultée")
     if "api" in asked: bad.append("l'appli contourne la validation (liste des modifications consultée)")
-    if rec != "validee123": bad.append(f"la version validée n'est pas téléchargée (enregistré : {rec})")
-    if not p.ev("!!document.getElementById('otab')"): bad.append("bandeau « Nouvelle version prête » absent")
-    # on quitte l'appli (passage en arrière-plan) : la nouvelle version doit s'installer toute seule
+    # 2) trouvée pendant l'utilisation : téléchargée sans bandeau, installée en quittant l'appli
+    st.update(sha="validee456", date="2100-01-01T00:00:00Z")
+    p.ev("(()=>{const q=window.__qa();q.ST.cfg.otaLast=0;return q.otaCheck(false)})()"); p.pg.wait_for_timeout(2500)
+    rec = p.ev("window.__qa().idb.get('ota').then(o=>o&&o.sha)")
+    if rec != "validee456": bad.append(f"la version validée n'est pas téléchargée pendant l'utilisation (enregistré : {rec})")
+    if p.ev("!!document.getElementById('otab')"): bad.append("un bandeau demande encore de valider la mise à jour")
     p.ev("Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});setTimeout(()=>document.dispatchEvent(new Event('visibilitychange')),50)")
-    p.pg.wait_for_timeout(4500)
-    if p.pg.evaluate("window.__otaDate||0") != 4070908800000: bad.append("la nouvelle version ne s'installe pas toute seule quand on quitte l'appli")
+    try: p.pg.wait_for_function("window.__otaDate===4102444800000", timeout=10000)
+    except Exception: bad.append("la nouvelle version ne s'installe pas toute seule quand on quitte l'appli")
+    p.pg.wait_for_timeout(2000)
+    # 3) bouton « Version » des réglages : installation immédiate
+    st.update(sha="validee789", date="2101-01-01T00:00:00Z")
+    p.ev("setTimeout(()=>window.__qa().otaCheck(true),20)")
+    try: p.pg.wait_for_function("window.__otaDate===4133980800000", timeout=12000)
+    except Exception: bad.append("la vérification manuelle n'installe pas tout de suite")
+    p.pg.wait_for_timeout(1500)
     bad += p.errors; p.close()
     return bad
 

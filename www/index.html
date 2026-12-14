@@ -2496,26 +2496,52 @@ async function otaBoot(){
     if(o&&o.html&&o.date>buildTime()&&!(+localStorage.getItem('grim:otaDate')>buildTime())){localStorage.setItem('grim:otaDate',String(o.date));location.reload();return true}
   }catch(e){}
   return false}
+/* dernière version validée par le contrôle qualité (branche « ota ») : API GitHub (à jour à la seconde), sinon copie raw (cache ≤ 5 min) */
+async function otaInfo(ms){
+  const end=Date.now()+(ms||6000),tm=(p,t)=>Promise.race([p,new Promise((_,j)=>setTimeout(()=>j(new Error('délai')),Math.max(200,t)))]);
+  try{const r=await tm(fetch(`https://api.github.com/repos/${OTA_REPO}/contents/ota.json?ref=ota&_=${Date.now()}`,{cache:'no-store',headers:{Accept:'application/vnd.github.raw'}}),Math.min(1500,end-Date.now()));
+    if(r.ok){const j=JSON.parse(await r.text());if(j&&j.sha&&j.date)return j}}catch(e){}
+  const v=await tm(fetch(`https://raw.githubusercontent.com/${OTA_REPO}/ota/ota.json?_=${Date.now()}`,{cache:'no-store'}),end-Date.now());
+  if(v.ok)return await v.json();
+  if(v.status===404)return {missing:true};
+  throw new Error('ota.json indisponible')}
+async function otaDownload(sha,date,num){
+  const h=await fetch(`https://raw.githubusercontent.com/${OTA_REPO}/${sha}/www/index.html`);if(!h.ok)throw 0;
+  const html=await h.text();if(html.length<100000||!html.includes('id="frdb"')||!html.includes('otaBoot'))throw 0;
+  try{const cur=await idb.get('ota');if(cur&&cur.html&&cur.date<date)await idb.set('otaPrev',cur)}catch(e){}
+  await idb.set('ota',{sha,date,html,n:num});try{localStorage.setItem('grim:otaDate',String(date))}catch(e){}
+  return true}
+/* au démarrage, pendant la page de chargement : une version validée plus récente est téléchargée et installée tout de suite */
+async function otaQuick(){
+  try{if(navigator.onLine===false)return false;
+    const j=await otaInfo(2500);if(!j||j.missing||!j.sha)return false;
+    ST.cfg.otaLast=Date.now();
+    const date=Date.parse(j.date),sha=j.sha,num=+j.n||0;if(!date||!(date>curVer()))return false;
+    const bad=+localStorage.getItem('grim:otaBad')||0;if(date<=bad)return false;
+    try{const o=await idb.get('ota');if(o&&o.html&&o.date===date)return 'ready'}catch(e){}
+    SPL(92,'Installation de la nouvelle version…');
+    const dl=otaDownload(sha,date,num).then(()=>{otaReady=true;return true},()=>false);
+    const ok=await Promise.race([dl,new Promise(r=>setTimeout(()=>r(null),8000))]);
+    return ok?'ready':false/* trop lent : le téléchargement continue, la version s'installera en quittant l'appli */
+  }catch(e){return false}}
 async function otaCheck(manual){
   if(!manual&&Date.now()-(ST.cfg.otaLast||0)<5*60e3)return;
   ST.cfg.otaLast=Date.now();save('cfg');
   try{let date=0,sha='',num=0;
     /* seules les versions qui ont passé le contrôle qualité automatique (branche « ota ») sont installées */
-    const v=await fetch(`https://raw.githubusercontent.com/${OTA_REPO}/ota/ota.json?_=${Date.now()}`,{cache:'no-store'});
-    if(v.ok){const j=await v.json();date=Date.parse(j.date);sha=j.sha;num=+j.n||0;if(!sha||!date)throw new Error('ota.json invalide')}
-    else if(v.status===404){/* contrôle qualité pas encore en place : ancien fonctionnement */
+    const j=await otaInfo(6000);
+    if(!j.missing){date=Date.parse(j.date);sha=j.sha;num=+j.n||0;if(!sha||!date)throw new Error('ota.json invalide')}
+    else{/* contrôle qualité pas encore en place : ancien fonctionnement */
       const r=await fetch(`https://api.github.com/repos/${OTA_REPO}/commits?path=www/index.html&per_page=1&_=${Date.now()}`,{cache:'no-store',headers:{Accept:'application/vnd.github+json'}});
       if(r.status===403||r.status===429){if(manual)toast('GitHub limite les vérifications : réessaie dans un moment');return}
       if(!r.ok)throw 0;const c=(await r.json())[0];if(!c)throw 0;date=Date.parse(c.commit.committer.date);sha=c.sha}
-    else throw 0;
     if(!(date>curVer())){if(manual)toast("L'appli est à jour");return}
     const bad=+localStorage.getItem('grim:otaBad')||0;if(date<=bad){if(manual)toast("La dernière mise à jour ne démarrait pas : en attente d'une version corrigée");return}
     if(manual)toast('Téléchargement de la nouvelle version…');
-    const h=await fetch(`https://raw.githubusercontent.com/${OTA_REPO}/${sha}/www/index.html`);if(!h.ok)throw 0;
-    const html=await h.text();if(html.length<100000||!html.includes('id="frdb"')||!html.includes('otaBoot'))throw 0;
-    try{const cur=await idb.get('ota');if(cur&&cur.html&&cur.date<date)await idb.set('otaPrev',cur)}catch(e){}
-    await idb.set('ota',{sha,date,html,n:num});try{localStorage.setItem('grim:otaDate',String(date))}catch(e){}otaReady=true;otaBanner();
-  }catch(e){if(manual)toast('Vérification impossible pour l\'instant (connexion ?)');if(e&&e.message&&!/fetch|network|load failed|aborted/i.test(e.message))logErr('Mise à jour : '+e.message)}}
+    await otaDownload(sha,date,num);otaReady=true;
+    /* demandée à la main : installée tout de suite ; trouvée toute seule : installée en quittant l'appli, sans rien demander */
+    if(manual){try{sessionStorage.setItem('grim:otaq',String(date))}catch(e){}location.reload()}
+  }catch(e){if(manual)toast('Vérification impossible pour l\'instant (connexion ?)');if(e&&e.message&&!/fetch|network|load failed|aborted|délai/i.test(e.message))logErr('Mise à jour : '+e.message)}}
 function otaBanner(){let b=document.getElementById('otab');if(!otaReady){if(b)b.remove();return}
   if(!b){b=document.createElement('div');b.id='otab';document.body.appendChild(b)}
   b.innerHTML=`<span>✦ Nouvelle version prête</span><button class="btn sm pri" data-a="otago">Redémarrer</button>`}
@@ -2547,6 +2573,7 @@ async function splReady(){
   try{const v=String(curVer());if(localStorage.getItem('grim:verSeen')!==v){localStorage.setItem('grim:verSeen',v);localStorage.setItem('grim:verAt',String(Date.now()))}}catch(e){}
   try{const rb=localStorage.getItem('grim:otaRolled');if(rb){localStorage.removeItem('grim:otaRolled');setTimeout(()=>sheetModal(`<div class="shd"><h2>Mise à jour annulée</h2><button class="x" data-a="close" aria-label="Fermer">×</button></div><p>La mise à jour du ${esc(fmtVer(+rb))} n'arrivait pas à démarrer. L'appli est revenue toute seule à la version précédente : tes données ne sont pas touchées.</p><p class="mut" style="font-size:14px">Le détail est dans Réglages › Appli. Une version corrigée s'installera normalement dès qu'elle sera publiée.</p><div class="btns"><button class="btn pri" data-a="close">OK</button></div>`),600)}}catch(e){}
   await idb.open();
+  const OTAQ=otaQuick();/* en parallèle du chargement */
   await loadLocal();
   try{const o=await idb.get('ota');if(o&&o.n&&o.date===curVer())APPN=o.n}catch(e){}
   const [c,s,hi,eo]=await Promise.all([idb.get('cards'),idb.get('sets'),idb.get('hist'),idb.get('eo')]);
@@ -2564,10 +2591,12 @@ async function splReady(){
     applyPrices();}catch(e){}
   render();SPL(80,'Cotes et images…');
   const sf=await idb.get('setfr');if(sf&&typeof sf==='object')SETFR={...SETFR,...sf};
-  render();splReady();
+  render();
+  if(await OTAQ==='ready'){const d=String(localStorage.getItem('grim:otaDate')||'');let again=false;try{again=sessionStorage.getItem('grim:otaq')===d;sessionStorage.setItem('grim:otaq',d)}catch(e){}
+    if(!again){SPL(100,'Nouvelle version installée');location.reload();return}}
+  splReady();
   cloudInit();
   daily(false).then(()=>remoteData(false)).finally(()=>{if(!Object.keys(EO).length||Date.now()-(ST.cfg.lastEO||0)>3*86400e3)syncEN().then(async n=>{if(Object.keys(EO).length){ST.cfg.lastEO=Date.now();save('cfg');await idb.set('sets',SETS)}moversCache=null;render()})});
-  setTimeout(()=>otaCheck(false),4000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)otaCheck(false)});
   /* l'appli ouverte vérifie aussi toute seule toutes les 5 minutes */
   setInterval(()=>{if(!document.hidden)otaCheck(false)},5*60e3+5e3);
