@@ -22,7 +22,8 @@ addEventListener('verifierPrix', async (resolve, reject) => {
       if (p <= it.t) {
         if (!sent[it.id]) {
           sent[it.id] = 1;
-          out.push({ id: 1000 + out.length + Math.floor(Math.random() * 100000), title: 'Prix atteint : ' + it.n, body: (it.f ? 'Brillante' : 'Normale') + ' à ' + eur(p) + ' (ton prix : ' + eur(it.t) + ')', scheduleAt: new Date(Date.now() + 2000) });
+          // toucher la notification ouvre la carte sur Cardmarket (adresse passée dans actionTypeId, lue par le correctif natif de l'APK)
+          out.push({ id: 1000 + out.length + Math.floor(Math.random() * 100000), title: it.n + ' en ' + (it.f ? 'brillante' : 'normale') + ' est au prix souhaité', body: eur(p) + ' sur Cardmarket (ton prix : ' + eur(it.t) + ') · touche pour voir l\'offre', scheduleAt: new Date(Date.now() + 2000), autoCancel: true, actionTypeId: it.u || undefined });
         }
       } else delete sent[it.id];
     }

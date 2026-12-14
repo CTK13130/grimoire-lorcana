@@ -1937,7 +1937,14 @@ function vCfg(){
 
 /* ---------- alertes de prix (notifications) ---------- */
 const CAPP=()=>(window.Capacitor&&window.Capacitor.Plugins)||{};
-function wishItems(){const out=[];for(const id in ST.wish||{}){const c=BY[id],w=wObj(id);if(!c||!c.cmid||!(+w.t>0))continue;const v=fvOf(c);out.push({id,cmid:c.cmid,f:v==='foil'?1:v==='normal'?0:(w.f?1:0),t:+w.t,n:full(c)})}return out}
+function cmCardUrl(c,f){if(!c.cm)return 'https://www.cardmarket.com/fr/Lorcana/Products/Search?searchString='+encodeURIComponent((c.en||(c.name+(c.ver?' '+c.ver:''))).replace(/\s+-\s+/g,' '));
+  return c.cm.replace(/cardmarket\.com\/(?:[a-z]{2}\/)?Lorcana\//,'cardmarket.com/fr/Lorcana/').split('?')[0]+'?isFoil='+(f?'Y':'N')}
+function wishItems(){const out=[];for(const id in ST.wish||{}){const c=BY[id],w=wObj(id);if(!c||!c.cmid||!(+w.t>0))continue;const v=fvOf(c),f=v==='foil'?1:v==='normal'?0:(w.f?1:0);out.push({id,cmid:c.cmid,f,t:+w.t,n:full(c),u:cmCardUrl(c,f)})}return out}
+/* texte des alertes : « Nom en normale/brillante est au prix souhaité » */
+const wishMsg=(n,f,p,t)=>({title:n+' en '+(f?'brillante':'normale')+' est au prix souhaité',body:E(p)+' sur Cardmarket (ton prix : '+E(t)+') · touche pour voir l\'offre'});
+/* toucher une alerte (appli ouverte ou en arrière-plan) : ouvre la carte sur Cardmarket */
+function openExt(u){try{const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}catch(e){try{window.open(u,'_blank')}catch(_){}}}
+try{const LN0=CAPP().LocalNotifications;if(LN0&&LN0.addListener)LN0.addListener('localNotificationActionPerformed',a=>{const x=a&&a.notification&&a.notification.extra;if(x&&x.url)setTimeout(()=>openExt(x.url),300)})}catch(e){}
 function syncWish(){const BR=CAPP().BackgroundRunner;if(!BR)return;try{BR.dispatchEvent({label:'fr.ctk.grimoire.prix',event:'syncWish',details:{on:!!ST.cfg.notif,items:wishItems()}}).catch(()=>{})}catch(e){}}
 async function notifOn(on){const P=CAPP(),BR=P.BackgroundRunner,LN=P.LocalNotifications;
   if(!on){ST.cfg.notif=false;save('cfg');syncWish();render();return toast('Alertes de prix désactivées')}
@@ -1947,7 +1954,7 @@ async function notifOn(on){const P=CAPP(),BR=P.BackgroundRunner,LN=P.LocalNotifi
   ST.cfg.notif=true;save('cfg');syncWish();notifCheck(true);render();toast('Alertes de prix activées')}
 function notifCheck(now){if(!ST.cfg.notif)return;const LN=CAPP().LocalNotifications;if(!LN)return;const sent=ST.cfg.wsent||(ST.cfg.wsent={}),out=[];
   for(const it of wishItems()){const c=BY[it.id];if(!c)continue;const lo=it.f?(c.cmlf??c.cm30f):(c.cml??c.cm30);if(lo==null)continue;
-    if(lo<=it.t){if(!sent[it.id]){sent[it.id]=1;out.push({id:Math.floor(Math.random()*2e9),title:'Prix atteint : '+it.n,body:(it.f?'Brillante':'Normale')+' à '+E(lo)+' (ton prix : '+E(it.t)+')'})}}else delete sent[it.id]}
+    if(lo<=it.t){if(!sent[it.id]){sent[it.id]=1;out.push({id:Math.floor(Math.random()*2e9),...wishMsg(it.n,it.f,lo,it.t),autoCancel:true,extra:{url:it.u}})}}else delete sent[it.id]}
   save('cfg');if(out.length)try{LN.schedule({notifications:out})}catch(e){}}
 
 /* ---------- scanner de cartes (empreinte de l'illustration, hors ligne) ---------- */
