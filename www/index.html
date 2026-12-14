@@ -743,6 +743,15 @@ html.lowfx .spk{display:none}html.lowfx .tile{box-shadow:none!important}
 @keyframes tipin{from{opacity:0;transform:translateY(4px)}}
 :root{--ok:#22a65a;--err:#d9443c;--warn:#e0a43a;--info:#3b82f6}
 .upd{display:grid;gap:8px}
+/* fiche : cote Cardmarket détaillée (normale / brillante) */
+.cms{display:grid;gap:0;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--pan)}
+.cms h3{margin:0 0 4px;font-size:14px;font-weight:700;letter-spacing:.02em;display:flex;align-items:center;gap:4px}
+.cms h3 .fic{width:16px;height:16px}
+.cmr{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:6px 0;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.cms h3+.cmr{border-top:0}
+.cmr span{font-size:14px;color:var(--mut)}.cmr b{font-size:15px;font-weight:600}
+.cmr.tr span,.cmr.tr b{color:var(--gold)}.cmr.tr b{font-weight:700}
+.cmd{margin:0;text-align:center;font-size:12px;color:var(--mut)}
 /* fenêtres : titre centré entre deux colonnes de 44 px, boutons principaux pleine largeur */
 #sheet .shd{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px;margin-bottom:8px}
 #sheet .shd::before{content:"";grid-column:1}
@@ -1004,7 +1013,7 @@ function mergeLJ0(j,prune){
     const nn=Object.fromEntries(Object.entries(c).filter(([k,v])=>v!==''&&v!==undefined&&v!==null));
     if(o&&o.dual&&!c.dual)nn.fv='both';
     if(c.eo&&o&&!o.eo&&o.name){delete nn.name;delete nn.ver;delete nn.txtfr;delete nn.txt;nn.eo=false;nn.fr=true}
-    if(o&&sameCard(o,c)){const pc=String(o.cmid||'')===String(c.cmid||'');m[c.id]={...o,...nn,usd:o.usd??null,usdf:o.usdf??null,cm30:pc?o.cm30??null:null,cm30f:pc?o.cm30f??null:null,cmt:pc?o.cmt??null:null,txt:o.txt||'',stub:false}}
+    if(o&&sameCard(o,c)){const pc=String(o.cmid||'')===String(c.cmid||'');m[c.id]={...o,...nn,usd:o.usd??null,usdf:o.usdf??null,cm30:pc?o.cm30??null:null,cm30f:pc?o.cm30f??null:null,cmt:pc?o.cmt??null:null,...(pc?{cmtf:o.cmtf??null,cml:o.cml??null,cmlf:o.cmlf??null,cm1:o.cm1??null,cm7:o.cm7??null,cm1f:o.cm1f??null,cm7f:o.cm7f??null}:{}),txt:o.txt||'',stub:false}}
     else m[c.id]={...c,txt:'',usd:null,usdf:null,cm30:null,cm30f:null,cmt:null};n++}
   if(prune&&seen.size>1000){const keep=id=>owned(id)||(ST.wish&&ST.wish[id])||Object.values(ST.decks||{}).some(d=>d.cards&&d.cards[id]);
     for(const id in m){const c=m[id];if(!seen.has(id)&&!c.eo&&(c.lj||!/^\d+$/.test(c.set))&&!keep(id))delete m[id]}}
@@ -1030,7 +1039,11 @@ async function syncLJ(force){
   setSt('');
 }
 let PRICES=null;
-function applyPrices(){if(!PRICES||!PRICES.p)return;for(const c of CARDS){const p=c.cmid&&PRICES.p[c.cmid];if(!p)continue;if(c.cm30==null)c.cm30=p[0]??p[2]??null;if(c.cm30f==null)c.cm30f=p[1]??p[3]??null;if(c.cmt==null)c.cmt=p[2]??null;if(p.length>4){if(c.cml==null)c.cml=p[4]??null;if(c.cmlf==null)c.cmlf=p[5]??null}}}
+/* prices.json : [avg30, avg30-foil, trend, trend-foil, low, low-foil, avg1, avg7, avg1-foil, avg7-foil] (les 4 dernières absentes des anciens fichiers) */
+const CMK=[['cm30',0],['cm30f',1],['cmt',2],['cmtf',3],['cml',4],['cmlf',5],['cm1',6],['cm7',7],['cm1f',8],['cm7f',9]];
+function setCMRow(c,p,fill){for(const [k,i] of CMK){if(i>=p.length)continue;let x=p[i]??null;if(k==='cm30'&&x==null)x=p[2]??null;if(k==='cm30f'&&x==null)x=p[3]??null;if(!fill||c[k]==null)c[k]=x}}
+function setCMDate(d){if(!d)return;const t=Date.parse(String(d).replace(/([+-]\d{2})(\d{2})$/,'$1:$2'));if(!t)return;if(ST.cfg.cmDate!==t){ST.cfg.cmDate=t;save('cfg')}}
+function applyPrices(){if(!PRICES||!PRICES.p)return;setCMDate(PRICES.date);for(const c of CARDS){const p=c.cmid&&PRICES.p[c.cmid];if(p)setCMRow(c,p,true)}}
 async function syncCM(){
   const ids=new Set(CARDS.filter(c=>c.cmid).map(c=>+c.cmid));if(!ids.size)return;
   const tryIds=ST.cfg.cmGame?[ST.cfg.cmGame]:CMIDS;
@@ -1040,7 +1053,8 @@ async function syncCM(){
       if(hit<20)continue;
       const by={};for(const p of pg)by[p.idProduct]=p;
       const v=x=>x==null||x===''||+x<=0?null:+x;
-      for(const c of CARDS){const p=c.cmid&&by[c.cmid];if(!p)continue;c.cm30=v(p.avg30)??v(p.trend);c.cm30f=v(p['avg30-foil'])??v(p['trend-foil']);c.cmt=v(p.trend);c.cml=v(p.low);c.cmlf=v(p['low-foil'])}
+      for(const c of CARDS){const p=c.cmid&&by[c.cmid];if(!p)continue;setCMRow(c,[v(p.avg30),v(p['avg30-foil']),v(p.trend),v(p['trend-foil']),v(p.low),v(p['low-foil']),v(p.avg1),v(p.avg7),v(p['avg1-foil']),v(p['avg7-foil'])])}
+      setCMDate(j.createdAt);
       if(ST.cfg.cmGame!==g){ST.cfg.cmGame=g;save('cfg')}
       ST.cfg.lastCM=Date.now();save('cfg');return true;
     }catch(e){}
@@ -2010,11 +2024,12 @@ function openCard(id){
   <div class="mut cmeta cm3"><div class="cm3a">${esc(setName(c.set))} <span class="num">· ${esc(cardNo(c))}</span></div><div>${inkOf(c).map(i=>iIcon(i)+esc((INKS[i]||[i])[0])).join(' / ')||'—'} · ${rIcon(c.rar)}${esc(RAR[c.rar]||c.rar||'—')}</div>${c.type||c.cls?`<div>${esc([c.type,c.cls].filter(Boolean).join(' · '))}</div>`:''}</div>
   ${c.txtfr?fxHTML(c.txtfr,c):c.txt?`<p class="mut" style="font-size:14px;margin:0 0 4px">Effet en anglais (importe la base LorcanaJSON pour le français)</p>${fxHTML(c.txt,c)}`:c.stub?'<p class="mut" style="font-size:14px">Fiche partielle : charge la base de cartes pour voir l\'effet, le coût et la cote.</p>':''}
   <div class="sec"><h2>Cote Cardmarket</h2><div class="card cmk">
-  <div class="cmg"><span></span><span class="h">Normale</span><span class="h">Brillante</span>
-  <span class="l">Moy. 30 j</span><b class="num">${c.cm30!=null?E(c.cm30):'—'}</b><b class="num">${c.cm30f!=null?E(c.cm30f):'—'}</b>
-  <span class="l">Tendance</span><b class="num">${c.cmt!=null?E(c.cmt):'—'}</b><b class="num">—</b></div>
-  ${(()=>{const v=h.map(x=>x[1]).filter(x=>x!=null);if(v.length<2)return '';const d=v[0]?(v[v.length-1]-v[0])/v[0]*100:0,up=d>=0;
-    return `<div class="cmev"><span class="l">Évolution</span>${spark(h.map(x=>x[1]))}<b class="num ${up?'up':'dn'}">${up?'+':''}${d.toFixed(0)} %</b></div>`})()}
+  ${(()=>{const fv=fvOf(c),sec=(f)=>{const k=f?['cmtf','cmlf','cm1f','cm7f','cm30f']:['cmt','cml','cm1','cm7','cm30'],lab=['Tendance','Prix le plus bas','Moyenne 1 jour','Moyenne 7 jours','Moyenne 30 jours'];
+      const rows=k.map((x,i)=>c[x]!=null?`<div class="cmr${i===0?' tr':''}"><span>${lab[i]}</span><b class="num">${E(c[x])}</b></div>`:'').join('');
+      return rows?`<div class="cms"><h3 class="${f?'fol':''}">${f?FOIL+' Brillante':'Normale'}</h3>${rows}</div>`:''};
+    const out=(fv==='foil'?'':sec(0))+(fv==='normal'?'':sec(1));
+    return out||'<p class="mut" style="margin:0;text-align:center;font-size:14px">Pas encore de cote pour cette carte.</p>'})()}
+  ${ST.cfg.cmDate?`<p class="cmd">Prix Cardmarket du ${new Date(ST.cfg.cmDate).toLocaleDateString('fr-FR')}</p>`:''}
   <div class="cml">${c.cm?`<a href="${esc(cmUrl+'&sellerCountry=12')}" target="_blank" rel="noopener">🇫🇷 Moins cher FR</a>`:''}<a href="${esc(cmUrl)}" target="_blank" rel="noopener">Cardmarket ↗</a></div></div></div>
 `;
   warmImgs(SH);syncAnim(SH);bigSwap(SH.querySelector('.big[data-cid]'),oldBig,same,open);if(same)SH.scrollTop=st0;
@@ -2363,7 +2378,7 @@ async function remoteData(force){
     ST.cfg.lastRD=Date.now();save('cfg');
     if(!j||!Array.isArray(j.cards))return;const fresh=String(j.built||'')>DBUILT;if(!fresh&&!force)return;
     if(fresh){await idb.set('rcards',j);DBUILT=String(j.built||'');mergeLJ(j,true)}
-    try{const p=await fetch(b+'prices.json?_='+Date.now(),{cache:'no-store'});if(p.ok){const pj=await p.json();if(pj&&pj.p){PRICES=pj;await idb.set('rprices',pj);for(const c of CARDS){const v=c.cmid&&pj.p[c.cmid];if(v){c.cm30=v[0]??v[2]??null;c.cm30f=v[1]??v[3]??null;c.cmt=v[2]??null;if(v.length>4){c.cml=v[4]??null;c.cmlf=v[5]??null}}}}}}catch(e){}
+    try{const p=await fetch(b+'prices.json?_='+Date.now(),{cache:'no-store'});if(p.ok){const pj=await p.json();if(pj&&pj.p){PRICES=pj;await idb.set('rprices',pj);setCMDate(pj.date);for(const c of CARDS){const v=c.cmid&&pj.p[c.cmid];if(v)setCMRow(c,v)}}}}catch(e){}
     await idb.set('cards',CARDS);moversCache=null;render();try{notifCheck();syncWish()}catch(e){}
   }catch(e){}
 }
@@ -2421,7 +2436,7 @@ const fmtVer=t=>t?new Date(t).toLocaleString('fr-FR',{day:'numeric',month:'long'
   if(Array.isArray(c)){mergeCards(c);try{dedupeQ()}catch(e){}}if(Array.isArray(s))for(const x of s)if(!SETS.find(y=>y.code===x.code))SETS.push(x);if(hi&&typeof hi==='object')HIST=hi;
   render();
   try{const r=await fetch('img/index.json');if(r.ok){const j=await r.json();LOCAL=new Set(Array.isArray(j)?j:[])}}catch(e){}
-  try{const r=await fetch('data/prices.json');if(r.ok){PRICES=await r.json();if(PRICES.game&&!ST.cfg.cmGame){ST.cfg.cmGame=PRICES.game}}}catch(e){}
+  try{const r=await fetch('data/prices.json');if(r.ok){PRICES=await r.json();if(PRICES.game&&!ST.cfg.cmGame){ST.cfg.cmGame=PRICES.game}if(!ST.cfg.cmDate)setCMDate(PRICES.date)}}catch(e){}
   try{let j=null;try{const r=await fetch('data/cards.json');if(r.ok)j=await r.json()}catch(e){}
     const rj=await idb.get('rcards');if(rj&&rj.cards&&(!j||String(rj.built||'')>String(j.built||'')))j=rj;
     if(j){DBUILT=String(j.built||'');if(mergeLJ(j,true)){if(!ST.cfg.lastLJ){ST.cfg.lastLJ=Date.now();save('cfg')}}}
