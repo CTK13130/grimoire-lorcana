@@ -1874,7 +1874,7 @@ function wSet(id,o){ST.wish=ST.wish||{};ST.wish[id]={...wObj(id),...o};save('wis
 function vMkt(){
   const seg=`<div class="seg2 wide" style="margin-bottom:16px"><button class="${MK.tab==='wish'?'on':''}" data-a="mktab" data-v="wish">Liste de souhaits</button><button class="${MK.tab==='coll'?'on':''}" data-a="mktab" data-v="coll">Cotes de ma collection</button></div>`;
   return `<h2 class="ptitle">Souhaits</h2>${seg}${MK.tab==='coll'?vMktColl():vWish()}`}
-function cmFr(c,f,t){const b=c.cm.replace(/cardmarket\.com\/(?:[a-z]{2}\/)?Lorcana\//,'cardmarket.com/fr/Lorcana/').split('?')[0];return b+'?language=2&sellerCountry=12'+(f?'&isFoil=Y':'')}
+function cmFr(c,f,t){const b=c.cm.replace(/cardmarket\.com\/(?:[a-z]{2}\/)?Lorcana\//,'cardmarket.com/fr/Lorcana/').split('?')[0];return b+'?language=2&sellerCountry=12&isFoil='+(f?'Y':'N')}
 function vWish(){
   const ids=Object.keys(ST.wish||{}).filter(id=>BY[id]);
   if(!ids.length)return `<p class="mut" style="text-align:center;font-size:14px;margin:24px 0">Touche le ♡ d'une carte pour la retrouver ici.</p>`;
