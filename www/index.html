@@ -757,6 +757,8 @@ html.lowfx .spk{display:none}html.lowfx .tile{box-shadow:none!important}
 .chhd{position:relative;display:flex;justify-content:center;align-items:center;min-height:120px;margin:0 0 8px}
 .chhd>.inf{position:absolute;top:0;right:0}.chhd>h2{padding:0 36px}
 .chlogo{display:block;object-fit:contain;filter:drop-shadow(0 4px 12px rgba(0,0,0,.35))}
+/* filtres du chapitre : sans cadre ni fond, sous la bascule grille / liste */
+.ifil.cfil{background:none;border:0;box-shadow:none;padding:0;margin:0 0 16px}.ifil.cfil::before{display:none}
 /* chapitre : bascule grille d'images / liste (deux bulles identiques) */
 .vsw{display:flex;justify-content:center;align-items:center;gap:16px;margin:0 0 12px}
 .vb{width:48px;height:48px;min-height:48px!important;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--pan);color:var(--mut);display:grid;place-items:center;cursor:pointer;transition:background .2s,border-color .2s,color .2s}
@@ -1538,8 +1540,7 @@ function chapTools(f){
   const ljOn=CARDS.some(c=>c.lj),all=CARDS.filter(c=>c.name&&!c.stub&&chap(c)===f.set&&!(ljOn&&!c.lj&&!/^\d+$/.test(c.set)&&!owned(c.id)));
   const rs=Object.keys(RAR).filter(k=>all.some(c=>c.rar===k)),ik=Object.keys(INKS).filter(k=>all.some(c=>inkOf(c).includes(k)));
   const R=f.rars||[],I=f.inks||[];
-  return `${progRows(all,1)}
-  <div class="ifil cfil" style="--n:${Math.max(rs.length,ik.length,1)}">
+  return `<div class="ifil cfil" style="--n:${Math.max(rs.length,ik.length,1)}">
     <div class="irow" style="--c:${rs.length}">${rs.map(k=>`<button class="ib${R.includes(k)?' on':''}" data-a="cf" data-k="rars" data-v="${k}" aria-pressed="${R.includes(k)}" aria-label="${esc(RAR[k])}">${RIMG[k]?`<img src="${RIMG[k]}" alt="">`:esc(RAR[k][0])}</button>`).join('')}</div>
     <div class="irow" style="--c:${ik.length}">${ik.map(k=>`<button class="ib ink${I.includes(k)?' on':''}" data-a="cf" data-k="inks" data-v="${k}" aria-pressed="${I.includes(k)}" aria-label="${esc(INKS[k][0])}">${iIcon(k,'')}</button>`).join('')}</div>
     ${R.length||I.length?`<button class="lnk ctr" data-a="cfclear">Effacer les filtres</button>`:''}
@@ -1551,9 +1552,9 @@ function vColl(){
   if(!F.coll.set&&!F.coll.q.trim())return vChapters();
   const l=filtered('coll'),f=F.coll;
   const tip=infB('Glisse à gauche ou à droite pour changer de chapitre. Tire vers le bas pour revenir.');
-  return `${f.set?`<div class="chhd">${CMARK[f.set]?(()=>{const ar=CMAR[f.set]||2;let w=Math.sqrt(19000*ar),h=w/ar;if(h>110){h=110;w=h*ar}if(w>260){w=260;h=w/ar}return `<img class="chlogo" decoding="async" src="${CMARK[f.set]}" alt="${esc(setName(f.set))}" style="width:${Math.round(w)}px;height:${Math.round(h)}px">`})():`<h2 style="font-size:20px;margin:0;text-align:center">${esc(setName(f.set))}</h2>`}${tip}</div>`:'<div style="display:flex;align-items:center;gap:8px"><h2 style="font-size:20px;flex:1;text-align:center">Recherche</h2></div>'}${f.set?chapTools(f):filtersUI('coll')}
+  return `${f.set?`<div class="chhd">${CMARK[f.set]?(()=>{const ar=CMAR[f.set]||2;let w=Math.sqrt(19000*ar),h=w/ar;if(h>110){h=110;w=h*ar}if(w>260){w=260;h=w/ar}return `<img class="chlogo" decoding="async" src="${CMARK[f.set]}" alt="${esc(setName(f.set))}" style="width:${Math.round(w)}px;height:${Math.round(h)}px">`})():`<h2 style="font-size:20px;margin:0;text-align:center">${esc(setName(f.set))}</h2>`}${tip}</div>`:'<div style="display:flex;align-items:center;gap:8px"><h2 style="font-size:20px;flex:1;text-align:center">Recherche</h2></div>'}${f.set?'':filtersUI('coll')}
   ${f.set?'':`<p class="mut" style="font-size:14px;margin:0 0 8px">${l.length.toLocaleString('fr-FR')} cartes</p>`}
-  <div class="vsw" role="group" aria-label="Affichage"><button class="vb${f.grid?' on':''}" data-a="view" data-g="1" aria-label="Grille d'images" aria-pressed="${!!f.grid}"><i class="vi vi-g"></i><i class="vi-e"></i></button><button class="vb${f.grid?'':' on'}" data-a="view" data-g="0" aria-label="Liste" aria-pressed="${!f.grid}"><i class="vi vi-l"></i></button></div>
+  <div class="vsw" role="group" aria-label="Affichage"><button class="vb${f.grid?' on':''}" data-a="view" data-g="1" aria-label="Grille d'images" aria-pressed="${!!f.grid}"><i class="vi vi-g"></i><i class="vi-e"></i></button><button class="vb${f.grid?'':' on'}" data-a="view" data-g="0" aria-label="Liste" aria-pressed="${!f.grid}"><i class="vi vi-l"></i></button></div>${f.set?chapTools(f):''}
   ${l.length?(f.grid?`<div class="grid">${l.slice(0,f.lim).map(tiles).join('')}</div>${l.length>f.lim?`<button class="btn" style="width:100%;margin-top:8px" data-a="more" data-c="coll">Afficher plus (${l.length-f.lim})</button>`:''}`:`<div class="list">${l.slice(0,f.lim).map(c=>row(c,'coll')).join('')}${l.length>f.lim?`<button class="more" data-a="more" data-c="coll">Afficher plus (${l.length-f.lim})</button>`:''}</div>`):`<div class="card empty"><p>Aucune carte ne correspond.${CARDS.length?'':' Importe ta collection dans Réglages.'}</p></div>`}`;
 }
 function deckStats(d){
