@@ -183,7 +183,7 @@ def c_views(b):
             # un chapitre ouvert
             p.pg.goto(URL + "#coll"); p.pg.wait_for_timeout(1200)
             try:
-                p.pg.get_by_text("CHAPITRE 1").first.click(timeout=4000); p.pg.wait_for_timeout(1200)
+                p.pg.locator('[data-a=chap][data-s="1"]').first.click(timeout=4000); p.pg.wait_for_timeout(1200)
                 bad += layout_issues(p, f"chapitre 1 {w}px")
                 if w == 412 and dark: p.pg.screenshot(path=str(OUT / "ecran-chapitre1.png"))
             except Exception as e:
@@ -229,7 +229,7 @@ def c_morph(b):
             i = next((i for i in range(min(len(a), len(c))) if a[i] != c[i]), min(len(a), len(c)))
             bad.append(f"{label} : différence près de « …{a[max(0,i-80):i+60]}… »")
     cmp("collection")
-    p.pg.get_by_text("CHAPITRE 1").first.click(); cmp("chapitre 1")
+    p.pg.locator('[data-a=chap][data-s="1"]').first.click(); cmp("chapitre 1")
     p.pg.locator("#main [data-a=card]").nth(2).click(); p.pg.wait_for_timeout(250)
     p.pg.locator('#sheet [data-a=q][data-d="1"]').first.click(); p.pg.keyboard.press("Escape"); cmp("après +1 sur une carte")
     for i in range(10):
@@ -254,7 +254,7 @@ def c_morph(b):
 def c_sheet(b):
     bad = []
     p = Page(b).go("coll")
-    p.pg.get_by_text("CHAPITRE 1").first.click(); p.pg.wait_for_timeout(1000)
+    p.pg.locator('[data-a=chap][data-s="1"]').first.click(); p.pg.wait_for_timeout(1000)
     p.pg.mouse.wheel(0, 900); p.pg.wait_for_timeout(400)
     y0 = p.ev("scrollY")
     p.pg.locator("#main [data-a=card]").nth(12).click(); p.pg.wait_for_timeout(400)
@@ -294,7 +294,7 @@ def c_storage(b):
     pg.add_init_script("if(sessionStorage.getItem('q'))Storage.prototype.setItem=function(k){if(String(k).startsWith('grim:'))throw new DOMException('full','QuotaExceededError')}")
     pg.evaluate("sessionStorage.setItem('q','1')"); pg.reload(); pg.wait_for_timeout(2500)
     # mémoire de secours pleine : un + doit quand même être enregistré (mémoire interne)
-    pg.get_by_text("CHAPITRE 1").first.click(); pg.wait_for_timeout(800)
+    pg.locator('[data-a=chap][data-s="1"]').first.click(); pg.wait_for_timeout(800)
     pg.locator("#main [data-a=card]").nth(3).click(); pg.wait_for_timeout(300)
     cid = pg.evaluate("document.querySelector('#sheet .big[data-cid]').dataset.cid")
     pg.locator('#sheet [data-a=q][data-d="1"]').first.click(); pg.wait_for_timeout(500)
@@ -382,7 +382,7 @@ def c_images(b):
     s = p.ev("()=>{const d=window.__qa();return [d.srcs(d.BY['3-4a']),d.BY['P1-9']?d.srcs(d.BY['P1-9']):null]}")
     if not s[0] or "4a.webp" not in s[0][0]: bad.append(f"chiot 3-4a : pas d'essai de l'image « 4a » ({s[0]})")
     if s[1] is not None and len(s[1]) < 2: bad.append("promo P1-9 : aucune image de repli")
-    p.pg.get_by_text("CHAPITRE 1").first.click(); p.pg.wait_for_timeout(800)
+    p.pg.locator('[data-a=chap][data-s="1"]').first.click(); p.pg.wait_for_timeout(800)
     p.ev("""(()=>{const t=document.querySelector('#main .tile[data-id="1-163"]');t&&t.scrollIntoView()})()"""); p.pg.wait_for_timeout(9000)
     ok = p.ev("""(()=>{const t=document.querySelector('#main .tile[data-id="1-163"]');return t?t.classList.contains('ld'):null})()""")
     if ok is False: bad.append("une image qui échoue 2 fois puis marche n'est pas récupérée")
