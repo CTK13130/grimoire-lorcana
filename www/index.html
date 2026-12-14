@@ -765,6 +765,7 @@ html.lowfx .spk{display:none}html.lowfx .tile{box-shadow:none!important}
 .pchs .l{fill:none;stroke:var(--gold);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .pchs circle{fill:var(--gold);stroke:var(--pan);stroke-width:1.5}.pchs circle.m{fill:var(--pan);stroke:var(--gold);stroke-width:1.5}.pchs circle.z{stroke-width:2}
 .pchn{margin:0;text-align:center;font-size:13px}
+.pcht.one{justify-content:center}
 /* chapitre ouvert : juste le logo, centré, même surface pour tous ; info en haut à droite */
 .chhd{position:relative;display:flex;justify-content:center;align-items:center;min-height:120px;margin:0 0 8px}
 .chhd>.inf{position:absolute;top:0;right:0}.chhd>h2{padding:0 36px}
@@ -1011,7 +1012,7 @@ async function loadLocal(){
   ST.cfg.order=['cm'];ST.cfg.ff={};moversCache=null;try{applyFx()}catch(e){}
 }
 function save(k){
-  persistLocal(k);moversCache=null;if(k==='wish'){clearTimeout(save.sw);save.sw=setTimeout(()=>{try{syncWish()}catch(e){}},400)}
+  persistLocal(k);moversCache=null;if(k==='coll'){VHC=null;clearTimeout(save.rv);save.rv=setTimeout(recordValue,1500)}if(k==='wish'){clearTimeout(save.sw);save.sw=setTimeout(()=>{try{syncWish()}catch(e){}},400)}
   if(!DB)return;
   clearTimeout(tm[k]);
   tm[k]=setTimeout(()=>{ch[k]=(ch[k]||Promise.resolve()).then(()=>DB.doc('data/users/'+UID+'/'+k).set({v:ST[k],t:Date.now()})).then(()=>{if(cloud!=='ok'){cloud='ok';top()}}).catch(e=>{cloud='err';top();if(e&&e.code==='quota_exceeded')toast('Espace de synchro plein : fais une sauvegarde dans Réglages.')})},900);
@@ -1122,11 +1123,11 @@ function priceSeries(c,f){
   const tr=f?c.cmtf:c.cmt,last=out.filter(x=>x[2]==='r').pop();if(tr!=null&&(!last||ref-last[0]>D/2))out.push([ref,tr,'t']);
   return out.sort((a,b)=>a[0]-b[0])}
 function niceStep(x){const p=Math.pow(10,Math.floor(Math.log10(x||1))),n=x/p;return (n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*p}
-function priceChart(pts){
+function priceChart(pts,fmt){
   if(!pts.length)return '<p class="mut pchn">Pas encore de cote pour cette version.</p>';
   const W=320,H=168,pT=10,pB=22,pR=10,ys=pts.map(p=>p[1]);let mn=Math.min(...ys),mx=Math.max(...ys);if(mx-mn<1e-9){mn=Math.max(0,mn*.8);mx=mx*1.2||1}
   const st=Math.max(.01,niceStep((mx-mn)/4));let lo=Math.max(0,Math.floor(mn/st+1e-9)*st),hi=Math.ceil(mx/st-1e-9)*st||st;if(hi===lo)hi=lo+st;while(Math.round((hi-lo)/st)<2){if(lo-st>=-1e-9)lo-=st;else hi+=st}const tk=[];for(let v=lo;v<=hi+st/2;v+=st)tk.push(Math.round(v*100)/100);
-  const lab=v=>E(v),pL=Math.min(78,Math.max(...tk.map(v=>lab(v).length))*5.6+8);
+  const lab=v=>fmt?fmt(v):E(v),pL=Math.min(78,Math.max(...tk.map(v=>lab(v).length))*5.6+8);
   let t0=pts[0][0],t1=pts[pts.length-1][0];if(t1-t0<864e5){t0-=864e5;t1+=0}
   const X=t=>pL+(t-t0)/(t1-t0)*(W-pL-pR),Y=v=>pT+(1-(v-lo)/(hi-lo||1))*(H-pT-pB);
   const dl=t=>{const d=new Date(t);return String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')};
@@ -1492,13 +1493,36 @@ function carStart(){clearInterval(CAR.tm);if(!document.querySelector('.car')||CA
    if(view==='coll'||deckId||DV.coach||SFres)return;const k=V.indexOf(view);if(k<0)return;const n=k+(dx<0?1:-1);if(n<0||n>=V.length)return;
    const m2=document.getElementById('main'),fromL=view==='lore';m2.classList.remove('swl','swr');go(V[n]);if(fromL||V[n]==='lore')return;void m2.offsetWidth;m2.classList.add(dx<0?'swl':'swr')},{passive:true});}
 document.addEventListener('click',e=>{const d=e.target.closest('.cdots i');if(d){carSet(+d.dataset.cd);carStart()}});
+/* ---------- évolution de la valeur de la collection ----------
+   Points pleins : valeur réelle enregistrée chaque jour (ST.cfg.vh). Points creux : estimations pour les jours
+   d'avant, d'après les relevés locaux des moyennes 30 j de chaque carte (HIST) et la collection actuelle. */
+let VCH='30',VHC=null;
+function recordValue(){try{const v=totals().v;if(!(v>0))return;const d=today(),h=ST.cfg.vh||(ST.cfg.vh=[]),l=h[h.length-1],x=Math.round(v*100)/100;
+  if(l&&l[0]===d){if(l[1]===x)return;l[1]=x}else h.push([d,x]);if(h.length>400)h.splice(0,h.length-400);VHC=null;save('cfg')}catch(e){}}
+function valueSeries(){
+  const vh=ST.cfg.vh||[],key=vh.length+'|'+(vh.length?vh[vh.length-1].join():'')+'|'+Object.keys(HIST).length+'|'+(ST.cfg.cmDate||0)+'|'+Object.keys(ST.coll).length;
+  if(VHC&&VHC.key===key)return VHC.pts;
+  const ts=d=>Date.parse(d+'T12:00:00'),real=new Map(vh.map(([d,v])=>[d,v])),dates=new Set();
+  for(const id in ST.coll){const h=HIST[id];if(h)for(const e of h)if(!real.has(e[0]))dates.add(e[0])}
+  const ds=[...dates].sort(),est=new Array(ds.length).fill(0);
+  if(ds.length)for(const id in ST.coll){const k=ST.coll[id];if(!(k[0]+k[1]))continue;const h=HIST[id];
+    if(!h||!h.length){const cur=lineVal(id);for(let i=0;i<ds.length;i++)est[i]+=cur;continue}
+    let j=0,pn=h[0][1],pf=h[0][2];
+    for(let i=0;i<ds.length;i++){while(j<h.length&&h[j][0]<=ds[i]){if(h[j][1]!=null)pn=h[j][1];if(h[j][2]!=null)pf=h[j][2];j++}
+      est[i]+=k[0]*(pn??pf??0)+k[1]*(pf??pn??0)}}
+  const pts=ds.map((d,i)=>[ts(d),est[i],'m']).concat(vh.map(([d,v])=>[ts(d),v,'r'])).sort((a,b)=>a[0]-b[0]);
+  VHC={key,pts};return pts}
+function valueChart(){const all=valueSeries(),D=864e5,now=Date.now(),pts=VCH==='all'?all:all.filter(p=>p[0]>=now-(+VCH)*D-D/2);
+  return `<div class="sec"><h2>Évolution de la valeur ${infB("Valeur de ta collection jour après jour (moyennes Cardmarket 30 jours). Points creux : estimations d'après les relevés des cotes.")}</h2><div class="card pch">
+  <div class="pcht one"><div class="seg2">${[['30','30 j'],['90','90 j'],['all','Tout']].map(([v,l])=>`<button class="${VCH===v?'on':''}" data-a="vchr" data-v="${v}">${l}</button>`).join('')}</div></div>
+  ${pts.length>1?priceChart(pts,v=>Math.round(v).toLocaleString('fr-FR')+' €'):'<p class="mut pchn">La courbe se remplit chaque jour.</p>'}</div></div>`}
 function vHome(){
   const t=totals();
   if(!CARDS.length&&!t.n)return `<div class="card empty"><h2>Ton grimoire est vide</h2><p>Importe ton fichier collection.csv, puis récupère la base de cartes et les cotes.</p><div class="btns" style="justify-content:center"><button class="btn pri" data-a="go" data-v="cfg">Importer ma collection</button><button class="btn" data-a="sync">Charger la base</button></div></div>`;
   const mv=movers(),day=mv.reduce((s,x)=>s+x.d,0);
   return `<section class="hero"><button class="rfr rsc" data-a="scan" aria-label="Scanner une carte"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><rect x="8" y="7" width="8" height="10" rx="1.5"/></svg></button><button class="rfr rcfg" data-a="go" data-v="cfg" aria-label="Réglages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.14 4.85 L9.77 2.05 L14.23 2.05 L14.86 4.85 L15.04 4.92 L17.46 3.39 L20.61 6.54 L19.08 8.96 L19.15 9.14 L21.95 9.77 L21.95 14.23 L19.15 14.86 L19.08 15.04 L20.61 17.46 L17.46 20.61 L15.04 19.08 L14.86 19.15 L14.23 21.95 L9.77 21.95 L9.14 19.15 L8.96 19.08 L6.54 20.61 L3.39 17.46 L4.92 15.04 L4.85 14.86 L2.05 14.23 L2.05 9.77 L4.85 9.14 L4.92 8.96 L3.39 6.54 L6.54 3.39 L8.96 4.92Z" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2"/></svg></button>${(()=>{return carHTML()})()}<div class="bigv"><span class="gico" aria-hidden="true"><svg viewBox="0 0 48 48"><defs><linearGradient id="gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe7a3"/><stop offset=".5" stop-color="#e2a93b"/><stop offset="1" stop-color="#9b6514"/></linearGradient></defs><path d="M10 6h26a4 4 0 0 1 4 4v30a2 2 0 0 1-2 2H12a4 4 0 0 1-4-4V8a2 2 0 0 1 2-2z" fill="url(#gg)"/><path d="M12 36h27M12 36a2 2 0 0 0 0 4" fill="none" stroke="#5a3a0a" stroke-width="1.6" opacity=".55"/><path d="M24 13l2.2 5.3 5.6.4-4.3 3.6 1.4 5.5L24 24.8l-4.9 3 1.4-5.5-4.3-3.6 5.6-.4z" fill="#fff8e1" opacity=".95"/><rect x="11" y="9" width="2" height="25" rx="1" fill="#fff" opacity=".35"/></svg></span><div class="big num">${E(t.v)}</div></div>
   ${mv.length?`<div class="tick ${day>0?'up':day<0?'dn':'eq'}"><span class="tarr" aria-hidden="true">${day>0?'<svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>':day<0?'<svg viewBox="0 0 24 24"><path d="M3 7l6 6 4-4 8 8"/><path d="M15 17h6v-6"/></svg>':'<svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg>'}</span><b class="num">${day>0?'+':''}${E(day)}</b><small>${day>0?'en hausse':day<0?'en baisse':'stable'} depuis le ${esc(mv[0].since.split('-').reverse().join('/'))}</small></div>`:''}
-  <div class="gprog">${(()=>{const lj=CARDS.some(c=>c.lj);return progRows(CARDS.filter(c=>c.name&&!c.stub&&!(lj&&!c.lj&&!/^\d+$/.test(c.set))),true)})()}</div></section>`+`<div class="sec">${vChapters(true)}</div>`;
+  <div class="gprog">${(()=>{const lj=CARDS.some(c=>c.lj);return progRows(CARDS.filter(c=>c.name&&!c.stub&&!(lj&&!c.lj&&!/^\d+$/.test(c.set))),true)})()}</div></section>`+(t.n?valueChart():'')+`<div class="sec">${vChapters(true)}</div>`;
 }
 let LOCAL=new Set();
 /* promos sans image disponible (ex. P1) : en dernier recours, image de la même carte dans son chapitre */
@@ -1871,7 +1895,7 @@ function vCfg(){
   <div class="sec"><h2>Apparence</h2><label class="tgl"><span>Ciel étoilé animé</span><input type="checkbox" data-sky="1"${cf.sky!==false?' checked':''}><i></i></label>
   <label class="tgl"><span>Animations réduites <b class="inf" role="button" tabindex="0" aria-label="Info : Coupe les effets décoratifs (bordures irisées, étoiles, reflets) pour économiser la batterie." data-tip="Coupe les effets décoratifs (bordures irisées, étoiles, reflets) pour économiser la batterie.">${ISVG}</b></span><input type="checkbox" data-lowfx="1"${cf.lowfx===true?' checked':''}><i></i></label>
   ${cf.lowfx===true?'':`<label class="tgl"><span>Auto si batterie ≤ 20 %</span><input type="checkbox" data-lowauto="1"${cf.lowauto!==false?' checked':''}><i></i></label>`}</div>
-  <div class="sec"><h2>Notifications</h2><label class="tgl"><span>Alerte prix des souhaits <b class="inf" role="button" tabindex="0" aria-label="Info : Vérifié plusieurs fois par jour, même appli fermée, pour les cartes où tu as indiqué « Mon prix »." data-tip="Vérifié plusieurs fois par jour, même appli fermée, pour les cartes où tu as indiqué « Mon prix ».">${ISVG}</b></span><input type="checkbox" data-notif="1"${cf.notif?' checked':''}><i></i></label></div>
+  <div class="sec"><h2>Notifications</h2><label class="tgl"><span>Alerte prix des souhaits <b class="inf" role="button" tabindex="0" aria-label="Info : Vérifié plusieurs fois par jour, même appli fermée, pour les cartes où tu as indiqué « Mon prix »." data-tip="Vérifié plusieurs fois par jour, même appli fermée, pour les cartes où tu as indiqué « Mon prix ».">${ISVG}</b></span><input type="checkbox" data-notif="1"${cf.notif?' checked':''}><i></i></label><label class="tgl"><span>Hausse de mes cartes ${infB("Une alerte quand une carte de ta collection vaut au moins 2 € et dépasse de 20 % sa moyenne des 30 derniers jours.")}</span><input type="checkbox" data-notifup="1"${cf.notifUp?' checked':''}><i></i></label></div>
   ${(()=>{const l=errList(),bad=SAVEINFO.fail&&SAVEINFO.fail>SAVEINFO.ok,noidb=!idb.d,t=+localStorage.getItem('grim:verAt')||0,
     st=bad?'Le dernier enregistrement a échoué':noidb?'Mémoire interne indisponible':l.length?l.length+' erreur'+(l.length>1?'s':'')+' notée'+(l.length>1?'s':''):'Tout fonctionne',
     lvl=bad||noidb?'ko':l.length?'warn':'ok';
@@ -1892,20 +1916,36 @@ function cmCardUrl(c,f){if(!c.cm)return 'https://www.cardmarket.com/fr/Lorcana/P
   return c.cm.replace(/cardmarket\.com\/(?:[a-z]{2}\/)?Lorcana\//,'cardmarket.com/fr/Lorcana/').split('?')[0]+'?isFoil='+(f?'Y':'N')}
 function wishItems(){const out=[];for(const id in ST.wish||{}){const c=BY[id],w=wObj(id);if(!c||!c.cmid||!(+w.t>0))continue;const v=fvOf(c),f=v==='foil'?1:v==='normal'?0:(w.f?1:0);out.push({id,cmid:c.cmid,f,t:+w.t,n:full(c),u:cmCardUrl(c,f)})}return out}
 /* texte des alertes : « Nom en normale/foil est au prix souhaité » */
+/* cartes de la collection (version par version) suivies pour l'alerte de hausse */
+const UPMIN=2,UPRISE=1.2;
+function upItems(){const out=[];for(const id in ST.coll){const k=ST.coll[id],c=BY[id];if(!c||!c.cmid)continue;for(const f of [0,1])if(k[f]>0)out.push({id,k:id+'|'+f,cmid:c.cmid,f,n:full(c),u:cmCardUrl(c,f)})}return out}
+const upMsg=(n,f,tr,a)=>({title:n+' en '+(f?'foil':'normale')+' prend de la valeur',body:'+'+Math.round((tr/a-1)*100)+' % : '+E(tr)+' (moyenne 30 j : '+E(a)+') · touche pour voir le marché'});
+/* alertes déjà envoyées par la tâche de fond (appli fermée) : on ne les répète pas */
+async function pullRunnerSent(){const BR=CAPP().BackgroundRunner;if(!BR)return;try{const r=await Promise.race([BR.dispatchEvent({label:'fr.ctk.grimoire.prix',event:'getSent',details:{}}),new Promise(z=>setTimeout(()=>z(null),1500))]);
+  if(r&&typeof r==='object'){if(r.sent)ST.cfg.wsent={...(ST.cfg.wsent||{}),...r.sent};if(r.upsent)ST.cfg.upsent={...(ST.cfg.upsent||{}),...r.upsent}}}catch(e){}}
 const wishMsg=(n,f,p,t)=>({title:n+' en '+(f?'foil':'normale')+' est au prix souhaité',body:E(p)+' sur Cardmarket (ton prix : '+E(t)+') · touche pour voir l\'offre'});
 /* toucher une alerte (appli ouverte ou en arrière-plan) : ouvre la carte sur Cardmarket */
 function openExt(u){try{const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}catch(e){try{window.open(u,'_blank')}catch(_){}}}
 try{const LN0=CAPP().LocalNotifications;if(LN0&&LN0.addListener)LN0.addListener('localNotificationActionPerformed',a=>{const x=a&&a.notification&&a.notification.extra;if(x&&x.url)setTimeout(()=>openExt(x.url),300)})}catch(e){}
-function syncWish(){const BR=CAPP().BackgroundRunner;if(!BR)return;try{BR.dispatchEvent({label:'fr.ctk.grimoire.prix',event:'syncWish',details:{on:!!ST.cfg.notif,items:wishItems(),sent:ST.cfg.wsent||{}}}).catch(()=>{})}catch(e){}}
-async function notifOn(on){const P=CAPP(),BR=P.BackgroundRunner,LN=P.LocalNotifications;
-  if(!on){ST.cfg.notif=false;save('cfg');syncWish();render();return toast('Alertes de prix désactivées')}
+function syncWish(){const BR=CAPP().BackgroundRunner;if(!BR)return;
+  const up=ST.cfg.notifUp?upItems().filter(x=>{const c=BY[x.id],a=x.f?c.cm30f:c.cm30,tr=x.f?c.cmtf:c.cmt;return (a!=null&&a>=1)||(tr!=null&&tr>=1.5)}):[];
+  try{BR.dispatchEvent({label:'fr.ctk.grimoire.prix',event:'syncWish',details:{on:!!ST.cfg.notif,items:wishItems(),sent:ST.cfg.wsent||{},up:{on:!!ST.cfg.notifUp,items:up,sent:ST.cfg.upsent||{}}}}).catch(()=>{})}catch(e){}}
+async function notifOn(on,key){key=key||'notif';const P=CAPP(),BR=P.BackgroundRunner,LN=P.LocalNotifications,what=key==='notifUp'?'Alertes de hausse':'Alertes de prix';
+  if(!on){ST.cfg[key]=false;save('cfg');syncWish();render();return toast(what+' désactivées')}
   if(!BR&&!LN){toast("Installe la dernière version de l'appli (APK) pour activer les alertes");return render()}
   try{let st='granted';if(LN){const r=await LN.requestPermissions();st=r&&r.display}else{const r=await BR.requestPermissions({apis:['notifications']});st=r&&r.notifications}
     if(st!=='granted'){toast('Autorise les notifications dans les réglages du téléphone');return render()}}catch(e){}
-  ST.cfg.notif=true;save('cfg');syncWish();notifCheck(true);render();toast('Alertes de prix activées')}
-function notifCheck(now){if(!ST.cfg.notif)return;const LN=CAPP().LocalNotifications;if(!LN)return;const sent=ST.cfg.wsent||(ST.cfg.wsent={}),out=[];
-  for(const it of wishItems()){const c=BY[it.id];if(!c)continue;const lo=it.f?(c.cmlf??c.cm30f):(c.cml??c.cm30);if(lo==null)continue;
-    if(lo<=it.t){if(!sent[it.id]){sent[it.id]=1;out.push({id:Math.floor(Math.random()*2e9),...wishMsg(it.n,it.f,lo,it.t),autoCancel:true,extra:{url:it.u}})}}else delete sent[it.id]}
+  ST.cfg[key]=true;save('cfg');syncWish();notifCheck();render();toast(what+' activées')}
+function notifCheck(){const LN=CAPP().LocalNotifications;if(!LN||!(ST.cfg.notif||ST.cfg.notifUp))return;const out=[],nid=()=>Math.floor(Math.random()*2e9);
+  if(ST.cfg.notif){const sent=ST.cfg.wsent||(ST.cfg.wsent={});
+    for(const it of wishItems()){const c=BY[it.id];if(!c)continue;const lo=it.f?(c.cmlf??c.cm30f):(c.cml??c.cm30);if(lo==null)continue;
+      if(lo<=it.t){if(!sent[it.id]){sent[it.id]=1;out.push({id:nid(),...wishMsg(it.n,it.f,lo,it.t),autoCancel:true,extra:{url:it.u}})}}else delete sent[it.id]}}
+  if(ST.cfg.notifUp){const us=ST.cfg.upsent||(ST.cfg.upsent={}),hits=[];
+    for(const it of upItems()){const c=BY[it.id],tr=it.f?c.cmtf:c.cmt,a=it.f?c.cm30f:c.cm30;
+      if(tr!=null&&a>0&&tr>=UPMIN&&tr>=a*UPRISE){if(!us[it.k]){us[it.k]=1;hits.push({it,tr,a})}}else if(tr==null||a==null||tr<a*1.1)delete us[it.k]}
+    hits.sort((x,y)=>y.tr/y.a-x.tr/x.a);
+    for(const h of hits.length>3?hits.slice(0,2):hits)out.push({id:nid(),...upMsg(h.it.n,h.it.f,h.tr,h.a),autoCancel:true,extra:{url:h.it.u}});
+    if(hits.length>3)out.push({id:nid(),title:(hits.length-2)+' autres cartes de ta collection prennent de la valeur',body:'Ouvre Grimoire pour les voir',autoCancel:true})}
   save('cfg');if(out.length){try{LN.schedule({notifications:out})}catch(e){}syncWish()}}
 
 /* ---------- scanner de cartes (empreinte de l'illustration, hors ligne) ---------- */
@@ -2383,6 +2423,7 @@ document.addEventListener('click',e=>{
   else if(a==='scanyes'){if(SCN){SCN.pend=null;scanAdd(id);SCN.ign={id,t:Date.now()+2500}}closeSheet()}
   else if(a==='scanno'){if(SCN){SCN.pend=null;SCN.ign={id,t:Date.now()+4000}}closeSheet()}
   else if(a==='scantorch'){scanTorch()}
+  else if(a==='vchr'){VCH=b.dataset.v;render()}
   else if(a==='chr'){CHV.r=b.dataset.v;if(sheetId)openCard(sheetId)}
   else if(a==='chf'){CHV.f=+b.dataset.v;if(sheetId)openCard(sheetId)}
   else if(a==='notifon')notifOn(true);
@@ -2434,6 +2475,7 @@ document.addEventListener('change',e=>{
   if(t.dataset.rg){render();return}
   if(t.dataset.sb){SF[t.dataset.sb]=t.checked;render();return}
   if(t.dataset.notif){notifOn(t.checked);return}
+  if(t.dataset.notifup){notifOn(t.checked,'notifUp');return}
   if(t.dataset.sky){ST.cfg.sky=t.checked;save('cfg');window.__sky&&window.__sky();return}
   if(t.dataset.lowfx){ST.cfg.lowfx=t.checked;save('cfg');applyFx();render();return}
   if(t.dataset.lowauto){ST.cfg.lowauto=t.checked;save('cfg');applyFx();render();return}
@@ -2475,7 +2517,7 @@ async function quickPrices(force){
     PRICES=pj;await idb.set('rprices',pj);setCMDate(pj.date);for(const c of CARDS){const v=c.cmid&&pj.p[c.cmid];if(v)setCMRow(c,v)}
     moversCache=null;render();return true}catch(e){return false}}
 /* alertes de prix quasi instantanées : tout de suite avec les cotes connues, puis avec celles du jour */
-function notifNow(){if(!ST.cfg.notif)return;try{notifCheck()}catch(e){}quickPrices().then(ok=>{if(ok)try{notifCheck();syncWish()}catch(e){}})}
+function notifNow(){recordValue();const on=ST.cfg.notif||ST.cfg.notifUp;pullRunnerSent().then(()=>{if(on)try{notifCheck()}catch(e){}});quickPrices().then(ok=>{if(ok){recordValue();if(on)try{notifCheck();syncWish()}catch(e){}}})}
 async function remoteData(force){
   const vv=String(curVer());if(ST.cfg.rdVer!==vv){force=true;ST.cfg.rdVer=vv;save('cfg')}
   if(!force&&Date.now()-(ST.cfg.lastRD||0)<1800e3)return;
@@ -2485,7 +2527,7 @@ async function remoteData(force){
     if(!j||!Array.isArray(j.cards))return;const fresh=String(j.built||'')>DBUILT;if(!fresh&&!force)return;
     if(fresh){await idb.set('rcards',j);DBUILT=String(j.built||'');mergeLJ(j,true)}
     try{const p=await fetch(b+'prices.json?_='+Date.now(),{cache:'no-store'});if(p.ok){const pj=await p.json();if(pj&&pj.p){PRICES=pj;await idb.set('rprices',pj);setCMDate(pj.date);for(const c of CARDS){const v=c.cmid&&pj.p[c.cmid];if(v)setCMRow(c,v)}}}}catch(e){}
-    await idb.set('cards',CARDS);moversCache=null;render();try{notifCheck();syncWish()}catch(e){}
+    await idb.set('cards',CARDS);moversCache=null;recordValue();render();try{notifCheck();syncWish()}catch(e){}
   }catch(e){}
 }
 async function otaBoot(){
