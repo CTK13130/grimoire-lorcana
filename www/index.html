@@ -871,7 +871,7 @@ html.lowfx .oke svg{animation:none}
 #main .btn,#main .btn.sm,#main .seg button,#main .seg2 button,.top button{min-height:44px!important}
 .top button{min-width:44px!important}
 .rfr{width:44px!important;height:44px!important}.lmenu{min-height:44px}
-.lore .ltop,.lore .lmenu{transition:opacity .4s ease}.lore:not(.ui) .ltop,.lore:not(.ui) .lmenu{opacity:0}.lnk.ctr{min-height:44px}
+.lore .ltop,.lore .lmenu{transition:opacity .4s ease}.lore .ltop .lbtn{position:relative}.lore .ltop .lbtn::before,.lore .lmenu::before{content:"";position:absolute;inset:-10px}.lore:not(.ui) .ltop,.lore:not(.ui) .lmenu{opacity:0}.lnk.ctr{min-height:44px}
 .rfr.rrf{right:auto;left:62px}
 .cfgh{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px}.cfgh .ptitle{margin:0}.cfgh .btn{width:44px;padding:0;justify-content:center}
 </style>
@@ -2197,10 +2197,10 @@ function loreTimeUp(L){if((L.w[0]||0)!==(L.w[1]||0))return loreResolve(L);L.ph='
 function loreNewMatch(L){L.v=[0,0,0,0];L.w=[0,0];L.pend=null;L.ph='play';L.xt=0;L.res=null;L.run=false;L.left=L.dur}
 function tLeft(L){return Math.max(0,L.run?L.left-(Date.now()-L.ts)/1000:L.left)}
 const fmtT=x=>{x=Math.ceil(x);return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')};
-/* compteur : les boutons « réinitialiser » et « Menu » s'effacent après 3,5 s ; un toucher n'importe où les fait réapparaître */
+/* compteur : les boutons « réinitialiser » et « Menu » s'effacent après 3,5 s ; toucher leur emplacement les fait réapparaître (toucher les scores ne les réaffiche pas) */
 let LUI=false,LUIT=0,LUIon=0,LUIwas=true;
 function loreUI(){LUI=true;const el=document.querySelector('.lore');if(el)el.classList.add('ui');clearTimeout(LUIT);LUIT=setTimeout(()=>{LUI=false;const x=document.querySelector('.lore');if(x)x.classList.remove('ui')},3500)}
-document.addEventListener('pointerdown',e=>{const l=e.target.closest&&e.target.closest('.lore');if(!l)return;LUIwas=l.classList.contains('ui');loreUI()},true);
+document.addEventListener('pointerdown',e=>{const z=e.target.closest&&e.target.closest('.lore .ltop,.lore .lmenu');if(!z)return;LUIwas=!!z.closest('.lore.ui');loreUI()},true);
 function vLore(){const L=loreSt(),tour=L.mode==='tour',n=tour?2:L.n;if(!LUIon){LUIon=1;setTimeout(loreUI,0)}
   const zone=i=>{const v=L.v[i]||0,rot=(n===2&&i===0)||(n===3&&i===0)||(n===4&&i<2);
     const side=n===4?(i%2?1:-1):n===3?(i===0?0:i===1?-1:1):0,ir=(side*90-(rot?180:0)+360)%360;

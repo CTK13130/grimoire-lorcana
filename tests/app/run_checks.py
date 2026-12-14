@@ -232,7 +232,7 @@ def c_splash(b):
     bad += p.errors; p.close()
     return bad
 
-@check("Compteur : réinitialiser et Menu s'effacent, un toucher les fait revenir")
+@check("Compteur : réinitialiser et Menu s'effacent, toucher leur emplacement (pas les scores) les fait revenir")
 def c_loreui(b):
     bad = []
     p = Page(b).go("lore", 1500)
@@ -241,6 +241,8 @@ def c_loreui(b):
     if not ui(): bad.append("boutons absents à l'ouverture du compteur")
     p.pg.locator(".lzu").nth(1).click(); p.pg.wait_for_timeout(4200)
     if ui(): bad.append("les boutons ne s'effacent pas")
+    p.pg.locator(".lzu").nth(1).click(); p.pg.wait_for_timeout(250)
+    if ui(): bad.append("toucher les scores fait réapparaître les boutons")
     avant = sc(); p.pg.locator(".ltop .lbtn").click(); p.pg.wait_for_timeout(250)
     if not ui(): bad.append("un toucher ne fait pas réapparaître les boutons")
     if sc() != avant: bad.append("toucher le bouton caché a remis les scores à zéro")
