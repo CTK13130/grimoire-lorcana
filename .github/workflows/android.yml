@@ -15,6 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v5
         with:
@@ -32,6 +34,9 @@ jobs:
         run: |
           T=$(git log -1 --format=%cI)
           sed -i "s/__BUILD_TIME__/$T/g" www/index.html
+          N=$(git rev-list --count HEAD -- www/index.html)
+          sed -i "s/__BUILD_N__/$N/g" www/index.html
+          echo "Version n° $N"
           grep -o "BUILD_TIME='[^']*'" www/index.html || echo "index.html sans mises à jour instantanées"
 
       - name: Intégrer la police des titres (Cinzel) pour le hors-ligne
