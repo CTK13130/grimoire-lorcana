@@ -753,6 +753,10 @@ html.lowfx .spk{display:none}html.lowfx .tile{box-shadow:none!important}
 .pchs .l{fill:none;stroke:var(--gold);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .pchs circle{fill:var(--gold);stroke:var(--pan);stroke-width:1.5}.pchs circle.m{fill:var(--pan);stroke:var(--gold);stroke-width:1.5}.pchs circle.z{stroke-width:2}
 .pchn{margin:0;text-align:center;font-size:13px}
+/* chapitre ouvert : juste le logo, centré, même surface pour tous ; info en haut à droite */
+.chhd{position:relative;display:flex;justify-content:center;align-items:center;min-height:120px;margin:0 0 8px}
+.chhd>.inf{position:absolute;top:0;right:0}.chhd>h2{padding:0 36px}
+.chlogo{display:block;object-fit:contain;filter:drop-shadow(0 4px 12px rgba(0,0,0,.35))}
 /* chapitre : bascule grille d'images / liste (deux bulles identiques) */
 .vsw{display:flex;justify-content:center;align-items:center;gap:16px;margin:0 0 12px}
 .vb{width:48px;height:48px;min-height:48px!important;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--pan);color:var(--mut);display:grid;place-items:center;cursor:pointer;transition:background .2s,border-color .2s,color .2s}
@@ -1546,7 +1550,8 @@ function chapBack(){F.coll.set='';F.coll.q='';F.coll.rars=[];F.coll.inks=[];cons
 function vColl(){
   if(!F.coll.set&&!F.coll.q.trim())return vChapters();
   const l=filtered('coll'),f=F.coll;
-  return `<div style="display:flex;align-items:center;gap:8px"><h2 style="font-size:20px;flex:1;text-align:center">${f.set?esc(setName(f.set))+' '+infB('Glisse à gauche ou à droite pour changer de chapitre. Tire vers le bas pour revenir.'):'Recherche'}</h2></div>${f.set&&CLOGO[f.set]?`<img class="chapban" decoding="async" src="${CLOGO[f.set]}" alt="">`:f.set&&CMARK[f.set]?(()=>{const l=CARDS.filter(c=>chap(c)===f.set&&c.name),cv=l.slice().sort((a,b)=>(b.rar==='enchanted')-(a.rar==='enchanted'))[0],ik=[...new Set(l.flatMap(c=>c.inks||[]))].slice(0,2).map(i=>(INKS[i]||[0,'#3a3150'])[1]);return `<div class="chapgen chapban${CHBG[f.set]?' chapc2':''}" style="--a:${ik[0]||'#3a3150'};--b:${ik[1]||ik[0]||'#1c1826'};${chBg(f.set)}">${cv?pic(cv,'chapbg'):''}${mk(f.set)}</div>`})():''}${f.set?chapTools(f):filtersUI('coll')}
+  const tip=infB('Glisse à gauche ou à droite pour changer de chapitre. Tire vers le bas pour revenir.');
+  return `${f.set?`<div class="chhd">${CMARK[f.set]?(()=>{const ar=CMAR[f.set]||2;let w=Math.sqrt(19000*ar),h=w/ar;if(h>110){h=110;w=h*ar}if(w>260){w=260;h=w/ar}return `<img class="chlogo" decoding="async" src="${CMARK[f.set]}" alt="${esc(setName(f.set))}" style="width:${Math.round(w)}px;height:${Math.round(h)}px">`})():`<h2 style="font-size:20px;margin:0;text-align:center">${esc(setName(f.set))}</h2>`}${tip}</div>`:'<div style="display:flex;align-items:center;gap:8px"><h2 style="font-size:20px;flex:1;text-align:center">Recherche</h2></div>'}${f.set?chapTools(f):filtersUI('coll')}
   ${f.set?'':`<p class="mut" style="font-size:14px;margin:0 0 8px">${l.length.toLocaleString('fr-FR')} cartes</p>`}
   <div class="vsw" role="group" aria-label="Affichage"><button class="vb${f.grid?' on':''}" data-a="view" data-g="1" aria-label="Grille d'images" aria-pressed="${!!f.grid}"><i class="vi vi-g"></i><i class="vi-e"></i></button><button class="vb${f.grid?'':' on'}" data-a="view" data-g="0" aria-label="Liste" aria-pressed="${!f.grid}"><i class="vi vi-l"></i></button></div>
   ${l.length?(f.grid?`<div class="grid">${l.slice(0,f.lim).map(tiles).join('')}</div>${l.length>f.lim?`<button class="btn" style="width:100%;margin-top:8px" data-a="more" data-c="coll">Afficher plus (${l.length-f.lim})</button>`:''}`:`<div class="list">${l.slice(0,f.lim).map(c=>row(c,'coll')).join('')}${l.length>f.lim?`<button class="more" data-a="more" data-c="coll">Afficher plus (${l.length-f.lim})</button>`:''}</div>`):`<div class="card empty"><p>Aucune carte ne correspond.${CARDS.length?'':' Importe ta collection dans Réglages.'}</p></div>`}`;
