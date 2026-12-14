@@ -193,6 +193,7 @@ html,body,button,input,select,textarea,h1,h2,h3,h4,.num,.big{font-variant-numeri
 .mtot.eq{color:var(--mut);background:var(--pan2)}
 
 .cm3{text-align:center;font-size:14px;line-height:1.45;margin:0 0 8px;display:flex;flex-direction:column;align-items:center;gap:2px}.cm3>div{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0 4px}.cm3a{color:var(--ink);font-weight:600;font-size:14px}
+.cm3>.cm3i{gap:16px;margin:4px 0}.cm3i span{display:grid;place-items:center}.cm3i img{width:26px;height:26px;object-fit:contain;margin:0}
 .chint{text-align:center;font-size:12px;margin:2px 0 8px}
 .chd{display:flex;align-items:center;gap:8px;margin:2px 0 8px}
 .chd .dot{flex:none}
@@ -2114,7 +2115,7 @@ function openCard(id){
   ${(()=>{const v=fvOf(c),cell=(f,lab)=>{const u=unit(id,f);return `<div><small class="mut">${lab}</small><div class="num" style="font:700 20px 'GLSans',Poppins,sans-serif;color:var(--gold)">${u[1]?E(u[0]):'—'}</div><small class="mut">${esc(SRC[u[1]]||'pas de cote')}${u[1]==='cm'?' · moy. 30 j':''}</small></div>`};
     return `<div class="card" style="display:flex;gap:8px;justify-content:space-around;text-align:center;margin-bottom:8px">${v==='both'?(only===1?'':cell(0,only===0?'Cote · version normale':'Cote normale'))+(only===0?'':cell(1,only===1?'Cote · version foil':'Cote brillante')):cell(v==='foil'?1:0,v==='foil'?'Cote · existe uniquement en brillante':'Cote · existe uniquement en normale')}</div>`})()}
   <div class="meta"><div><b>${c.cost??'—'}</b>coût</div><div><b>${c.iw?'Oui':'Non'}</b>encrable</div><div><b>${c.str??'—'}/${c.wil??'—'}</b>for/vol</div><div><b>${c.lore??'—'}</b>lore</div></div>
-  <div class="mut cmeta cm3"><div class="cm3a">${esc(setName(c.set))} <span class="num">· ${esc(cardNo(c))}</span></div><div>${inkOf(c).map(i=>iIcon(i)+esc((INKS[i]||[i])[0])).join(' / ')||'—'} · ${rIcon(c.rar)}${esc(RAR[c.rar]||c.rar||'—')}</div>${c.type||c.cls?`<div>${esc([c.type,c.cls].filter(Boolean).join(' · '))}</div>`:''}</div>
+  <div class="mut cmeta cm3"><div class="cm3a">${esc(setName(c.set))} <span class="num">· ${esc(cardNo(c))}</span></div><div class="cm3i">${inkOf(c).map(i=>`<span role="img" aria-label="Encre ${esc((INKS[i]||[i])[0])}">${iIcon(i)}</span>`).join('')}${RIMG[c.rar]?`<span role="img" aria-label="Rareté ${esc(RAR[c.rar]||c.rar)}">${rIcon(c.rar)}</span>`:''}</div>${c.type||c.cls?`<div>${esc([c.type,c.cls].filter(Boolean).join(' · '))}</div>`:''}</div>
   ${c.txtfr?fxHTML(c.txtfr,c):c.txt?`<p class="mut" style="font-size:14px;margin:0 0 4px">Effet en anglais (importe la base LorcanaJSON pour le français)</p>${fxHTML(c.txt,c)}`:c.stub?'<p class="mut" style="font-size:14px">Fiche partielle : charge la base de cartes pour voir l\'effet, le coût et la cote.</p>':''}
   <div class="sec"><h2>Cote Cardmarket</h2><div class="card cmk">
   ${(()=>{const fv=fvOf(c),sec=(f)=>{const k=f?['cmtf','cmlf','cm1f','cm7f','cm30f']:['cmt','cml','cm1','cm7','cm30'],lab=['Tendance','Prix le plus bas','Moyenne 1 jour','Moyenne 7 jours','Moyenne 30 jours'];
