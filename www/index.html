@@ -2029,6 +2029,8 @@ function openCard(id){
       return rows?`<div class="cms"><h3 class="${f?'fol':''}">${f?FOIL+' Brillante':'Normale'}</h3>${rows}</div>`:''};
     const out=(fv==='foil'?'':sec(0))+(fv==='normal'?'':sec(1));
     return out||'<p class="mut" style="margin:0;text-align:center;font-size:14px">Pas encore de cote pour cette carte.</p>'})()}
+  ${(()=>{const v=h.map(x=>x[1]).filter(x=>x!=null);if(v.length<2)return '';const d=v[0]?(v[v.length-1]-v[0])/v[0]*100:0,up=d>=0;
+    return `<div class="cmev"><span class="l">Évolution · ${v.length} relevés</span>${spark(h.map(x=>x[1]))}<b class="num ${up?'up':'dn'}">${up?'+':''}${d.toFixed(0)} %</b></div>`})()}
   ${ST.cfg.cmDate?`<p class="cmd">Prix Cardmarket du ${new Date(ST.cfg.cmDate).toLocaleDateString('fr-FR')}</p>`:''}
   <div class="cml">${c.cm?`<a href="${esc(cmUrl+'&sellerCountry=12')}" target="_blank" rel="noopener">🇫🇷 Moins cher FR</a>`:''}<a href="${esc(cmUrl)}" target="_blank" rel="noopener">Cardmarket ↗</a></div></div></div>
 `;
