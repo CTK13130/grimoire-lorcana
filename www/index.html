@@ -1804,7 +1804,7 @@ function vCfg(){
     st=bad?'Le dernier enregistrement a échoué':noidb?'Mémoire interne indisponible':l.length?l.length+' erreur'+(l.length>1?'s':'')+' notée'+(l.length>1?'s':''):'Tout fonctionne',
     lvl=bad||noidb?'ko':l.length?'warn':'ok';
   return `<div class="sec"><h2>Appli</h2><div class="card upd">
-  <div class="updr"><small class="mut">Version</small><b>${APPN?'n° '+APPN:(()=>{const d=new Date(curVer());return isNaN(d)||!curVer()?'—':d.toLocaleDateString('fr-FR').split('/').reverse().join('.')})()}</b></div>
+  <div class="updr" data-a="otacheck" role="button" aria-label="Version : toucher pour chercher une mise à jour"><small class="mut">Version</small><b>${APPN?'n° '+APPN:(()=>{const d=new Date(curVer());return isNaN(d)||!curVer()?'—':d.toLocaleDateString('fr-FR').split('/').reverse().join('.')})()}</b></div>
   <div class="updr"><small class="mut">Mise à jour</small><b>${t?(()=>{const d=new Date(t);return d.toLocaleDateString('fr-FR')+' à '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})})():'—'}</b></div>
   <div class="updr"><small class="mut">État</small><b class="stt ${lvl}"><i></i>${bad?'Échec de l\'enregistrement':noidb?'Mémoire indisponible':[l.length?l.length+' erreur'+(l.length>1?'s':''):'',SAVEINFO.ok?(l.length?'fait':'Fait')+' à '+new Date(SAVEINFO.ok).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):''].filter(Boolean).join(' · ')||'OK'}</b></div>
   ${otaReady?'<div class="btns"><button class="btn pri" data-a="otago">Redémarrer sur la nouvelle version</button></div>':''}
@@ -2451,6 +2451,8 @@ const fmtVer=t=>t?new Date(t).toLocaleString('fr-FR',{day:'numeric',month:'long'
   daily(false).then(()=>remoteData(false)).finally(()=>{if(!Object.keys(EO).length||Date.now()-(ST.cfg.lastEO||0)>3*86400e3)syncEN().then(async n=>{if(Object.keys(EO).length){ST.cfg.lastEO=Date.now();save('cfg');await idb.set('sets',SETS)}moversCache=null;render()})});
   setTimeout(()=>otaCheck(false),4000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)otaCheck(false)});
+  /* l'appli ouverte vérifie aussi toute seule toutes les 5 minutes */
+  setInterval(()=>{if(!document.hidden)otaCheck(false)},5*60e3+5e3);
 })();
 };
 if(!window.__otaHold)window.__otaStart();
