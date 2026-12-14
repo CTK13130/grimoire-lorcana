@@ -351,6 +351,11 @@ def c_otagate(b):
     if "ota.json" not in asked: bad.append("la branche ota n'est pas consultée")
     if "api" in asked: bad.append("l'appli contourne la validation (liste des modifications consultée)")
     if rec != "validee123": bad.append(f"la version validée n'est pas téléchargée (enregistré : {rec})")
+    if not p.ev("!!document.getElementById('otab')"): bad.append("bandeau « Nouvelle version prête » absent")
+    # on quitte l'appli (passage en arrière-plan) : la nouvelle version doit s'installer toute seule
+    p.ev("Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});setTimeout(()=>document.dispatchEvent(new Event('visibilitychange')),50)")
+    p.pg.wait_for_timeout(4500)
+    if p.pg.evaluate("window.__otaDate||0") != 4070908800000: bad.append("la nouvelle version ne s'installe pas toute seule quand on quitte l'appli")
     bad += p.errors; p.close()
     return bad
 

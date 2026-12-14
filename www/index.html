@@ -934,7 +934,7 @@ let DB=null,UID=null;const tm={},ch={};
    copie de secours dans localStorage quand il y a la place. Chaque copie est datée : au démarrage on garde la plus récente.
    Si aucune des deux n'a pu enregistrer, un message prévient tout de suite. */
 const logErr=(m,x)=>{try{window.__logErr&&window.__logErr(m,x)}catch(e){}};
-const SAVEPEND=new Set(),SAVEINFO={ok:0,fail:0,lsFull:false};
+const SAVEPEND=new Set(),SAVEINFO={ok:0,fail:0,lsFull:false,busy:0};
 function saveFail(k){SAVEINFO.fail=Date.now();logErr('Enregistrement impossible : '+k);const n={coll:'ta collection',decks:'tes decks',prices:'tes cotes',wish:'ta liste de souhaits',meta:'tes decks méta',cfg:'tes réglages'}[k]||'tes données';
   if(Date.now()-(saveFail.t||0)<20000)return;saveFail.t=Date.now();
   const t=$('#toast');t.textContent='⚠ Impossible d\'enregistrer '+n+'. Fais une sauvegarde dans Réglages puis redémarre l\'appli.';t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),9000)}
@@ -943,7 +943,7 @@ function persistLocal(k,t){
   try{localStorage.setItem('grim:'+k,JSON.stringify(v));localStorage.setItem('grim:ts:'+k,String(t));lsOk=true}
   catch(e){if(!SAVEINFO.lsFull)logErr('Mémoire de secours pleine (normal si la collection est grosse)',k);SAVEINFO.lsFull=true;try{localStorage.removeItem('grim:'+k);localStorage.removeItem('grim:ts:'+k)}catch(_){}}
   if(!idb.d){SAVEPEND.add(k);if(!lsOk)saveFail(k);return Promise.resolve(lsOk)}
-  return idb.put('st:'+k,{v,t}).then(ok=>{if(ok)SAVEINFO.ok=Date.now();else if(!lsOk)saveFail(k);return ok||lsOk})}
+  SAVEINFO.busy++;return idb.put('st:'+k,{v,t}).then(ok=>{if(ok)SAVEINFO.ok=Date.now();else if(!lsOk)saveFail(k);return ok||lsOk}).finally(()=>{SAVEINFO.busy--})}
 async function loadLocal(){
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
   if(!idb.d)return;
@@ -2504,6 +2504,8 @@ const fmtVer=t=>t?new Date(t).toLocaleString('fr-FR',{day:'numeric',month:'long'
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)otaCheck(false)});
   /* l'appli ouverte vérifie aussi toute seule toutes les 5 minutes */
   setInterval(()=>{if(!document.hidden)otaCheck(false)},5*60e3+5e3);
+  /* nouvelle version déjà téléchargée : elle s'installe dès qu'on quitte l'appli (retour = nouvelle version) */
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&otaReady&&!SAVEINFO.busy)location.reload()});
 })();
 };
 if(!window.__otaHold)window.__otaStart();
