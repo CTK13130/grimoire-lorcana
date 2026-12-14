@@ -549,10 +549,21 @@ jobs:
               print("Guide des prix Cardmarket introuvable pour Lorcana")
           PY
 
+      - name: Historique des prix jour par jour (ajout du relevé du jour)
+        continue-on-error: true
+        run: |
+          mkdir -p /tmp/hist_old /tmp/hist_new
+          if git fetch -q --depth=1 origin data 2>/dev/null && git cat-file -e FETCH_HEAD:hist 2>/dev/null; then
+            git archive FETCH_HEAD hist | tar -x -C /tmp/hist_old
+          fi
+          python3 .github/scripts/hist_update.py --prices www/data/prices.json --old /tmp/hist_old/hist --out /tmp/hist_new
+          ls -la /tmp/hist_new | head -5
+
       - name: Publier les données pour les mises à jour instantanées (branche data)
         continue-on-error: true
         run: |
           mkdir -p /tmp/pub && cp www/data/cards.json www/data/prices.json www/data/scan.json www/data/meta.json /tmp/pub/ 2>/dev/null || true
+          [ -d /tmp/hist_new ] && [ "$(ls -A /tmp/hist_new 2>/dev/null)" ] && mkdir -p /tmp/pub/hist && cp /tmp/hist_new/*.json /tmp/pub/hist/ || true
           cd /tmp/pub
           git init -q -b data
           git config user.name "github-actions"

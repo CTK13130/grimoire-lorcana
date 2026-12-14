@@ -743,6 +743,16 @@ html.lowfx .spk{display:none}html.lowfx .tile{box-shadow:none!important}
 @keyframes tipin{from{opacity:0;transform:translateY(4px)}}
 :root{--ok:#22a65a;--err:#d9443c;--warn:#e0a43a;--info:#3b82f6}
 .upd{display:grid;gap:8px}
+/* fiche : courbe d'évolution du prix */
+.pch{padding:12px;display:grid;gap:8px}
+.pcht{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.pcht .seg2{margin:0}.pcht .seg2 button{min-height:36px!important;padding:4px 10px;font-size:13px;display:inline-flex;align-items:center;gap:2px;white-space:nowrap}.pcht .seg2 .fic{width:14px;height:14px}
+.pchs{width:100%;height:auto;display:block;overflow:visible}
+.pchs text{font:500 10px 'GLSans',Poppins,sans-serif;fill:var(--mut)}
+.pchs .g{stroke:color-mix(in srgb,var(--line) 80%,transparent);stroke-width:1}
+.pchs .l{fill:none;stroke:var(--gold);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.pchs circle{fill:var(--gold);stroke:var(--pan);stroke-width:1.5}.pchs circle.m{fill:var(--pan);stroke:var(--gold);stroke-width:1.5}.pchs circle.z{stroke-width:2}
+.pchn{margin:0;text-align:center;font-size:13px}
 /* fiche : cote Cardmarket détaillée (normale / brillante) */
 .cms{display:grid;gap:0;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--pan)}
 .cms h3{margin:0 0 4px;font-size:14px;font-weight:700;letter-spacing:.02em;display:flex;align-items:center;gap:4px}
@@ -1039,6 +1049,40 @@ async function syncLJ(force){
   setSt('');
 }
 let PRICES=null;
+/* ---------- historique des prix jour par jour (branche data : hist/0..15.json, carte -> idCardmarket % 16) ---------- */
+const HSH={},HSHL={},HNEG={},CHV={r:'30',f:null};
+const hShard=c=>c&&c.cmid?(+c.cmid)%16:null;
+const hFresh=k=>HSH[k]&&Date.now()-HSH[k].t<6*3600e3;
+async function hLoad(k){
+  if(k==null)return null;if(hFresh(k))return HSH[k].j;
+  if(!HSH[k]){try{const o=await idb.get('hist_'+k);if(o&&o.j)HSH[k]=o}catch(e){}if(hFresh(k))return HSH[k].j}
+  if(HSHL[k]||Date.now()-(HNEG[k]||0)<30*60e3)return HSH[k]?HSH[k].j:null;HSHL[k]=1;
+  try{const r=await fetch(`https://raw.githubusercontent.com/${OTA_REPO}/data/hist/${k}.json?_=${Date.now()}`,{cache:'no-store'});
+    if(r.ok){const j=await r.json();if(j&&j.d0&&j.p){HSH[k]={t:Date.now(),j};idb.set('hist_'+k,HSH[k])}}else HNEG[k]=Date.now()}catch(e){HNEG[k]=Date.now()}finally{HSHL[k]=0}
+  return HSH[k]?HSH[k].j:null}
+/* relevés jour par jour (tendance) + avant le premier relevé : moyennes 30 j, 7 j et 1 j placées à J-30, J-7 et J-1 */
+function priceSeries(c,f){
+  const D=864e5,ref=ST.cfg.cmDate||Date.now(),out=[],k=hShard(c),j=k!=null&&HSH[k]&&HSH[k].j;
+  if(j&&j.p&&j.p[c.cmid]){const a=j.p[c.cmid][f]||[],d0=Date.parse(j.d0+'T12:00:00Z');a.forEach((v,i)=>{if(v!=null)out.push([d0+i*D,v/100,'r'])})}
+  const first=out.length?out[0][0]:Infinity;
+  for(const [d,v] of [[30,f?c.cm30f:c.cm30],[7,f?c.cm7f:c.cm7],[1,f?c.cm1f:c.cm1]])if(v!=null&&ref-d*D<first-D/2)out.push([ref-d*D,v,'m']);
+  const tr=f?c.cmtf:c.cmt,last=out.filter(x=>x[2]==='r').pop();if(tr!=null&&(!last||ref-last[0]>D/2))out.push([ref,tr,'t']);
+  return out.sort((a,b)=>a[0]-b[0])}
+function niceStep(x){const p=Math.pow(10,Math.floor(Math.log10(x||1))),n=x/p;return (n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*p}
+function priceChart(pts){
+  if(!pts.length)return '<p class="mut pchn">Pas encore de cote pour cette version.</p>';
+  const W=320,H=168,pT=10,pB=22,pR=10,ys=pts.map(p=>p[1]);let mn=Math.min(...ys),mx=Math.max(...ys);if(mx-mn<1e-9){mn=Math.max(0,mn*.8);mx=mx*1.2||1}
+  const st=Math.max(.01,niceStep((mx-mn)/4));let lo=Math.max(0,Math.floor(mn/st+1e-9)*st),hi=Math.ceil(mx/st-1e-9)*st||st;if(hi===lo)hi=lo+st;while(Math.round((hi-lo)/st)<2){if(lo-st>=-1e-9)lo-=st;else hi+=st}const tk=[];for(let v=lo;v<=hi+st/2;v+=st)tk.push(Math.round(v*100)/100);
+  const lab=v=>E(v),pL=Math.min(78,Math.max(...tk.map(v=>lab(v).length))*5.6+8);
+  let t0=pts[0][0],t1=pts[pts.length-1][0];if(t1-t0<864e5){t0-=864e5;t1+=0}
+  const X=t=>pL+(t-t0)/(t1-t0)*(W-pL-pR),Y=v=>pT+(1-(v-lo)/(hi-lo||1))*(H-pT-pB);
+  const dl=t=>{const d=new Date(t);return String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')};
+  const nx=4,xs=[...Array(nx+1)].map((_,i)=>t0+(t1-t0)*i/nx);
+  const path=pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join(' ');
+  return `<svg class="pchs" viewBox="0 0 ${W} ${H}" role="img" aria-label="Évolution du prix">
+    ${tk.map(v=>`<line x1="${pL}" x2="${W-pR}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" class="g"/><text x="${pL-6}" y="${(Y(v)+3.5).toFixed(1)}" text-anchor="end">${esc(lab(v))}</text>`).join('')}
+    ${xs.map((t,i)=>`<text x="${X(t).toFixed(1)}" y="${H-6}" text-anchor="${i===0?'start':i===nx?'end':'middle'}">${dl(t)}</text>`).join('')}
+    <path d="${path}" class="l"/>${pts.map((p,i)=>pts.length>45&&i<pts.length-1&&p[2]!=='m'?'':`<circle cx="${X(p[0]).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="${i===pts.length-1?3.6:2.6}" class="${p[2]==='m'?'m':''}${i===pts.length-1?' z':''}"/>`).join('')}</svg>`}
 /* prices.json : [avg30, avg30-foil, trend, trend-foil, low, low-foil, avg1, avg7, avg1-foil, avg7-foil] (les 4 dernières absentes des anciens fichiers) */
 const CMK=[['cm30',0],['cm30f',1],['cmt',2],['cmtf',3],['cml',4],['cmlf',5],['cm1',6],['cm7',7],['cm1f',8],['cm7f',9]];
 function setCMRow(c,p,fill){for(const [k,i] of CMK){if(i>=p.length)continue;let x=p[i]??null;if(k==='cm30'&&x==null)x=p[2]??null;if(k==='cm30f'&&x==null)x=p[3]??null;if(!fill||c[k]==null)c[k]=x}}
@@ -2029,11 +2073,14 @@ function openCard(id){
       return rows?`<div class="cms"><h3 class="${f?'fol':''}">${f?FOIL+' Brillante':'Normale'}</h3>${rows}</div>`:''};
     const out=(fv==='foil'?'':sec(0))+(fv==='normal'?'':sec(1));
     return out||'<p class="mut" style="margin:0;text-align:center;font-size:14px">Pas encore de cote pour cette carte.</p>'})()}
-  ${(()=>{const v=h.map(x=>x[1]).filter(x=>x!=null);if(v.length<2)return '';const d=v[0]?(v[v.length-1]-v[0])/v[0]*100:0,up=d>=0;
-    return `<div class="cmev"><span class="l">Évolution · ${v.length} relevés</span>${spark(h.map(x=>x[1]))}<b class="num ${up?'up':'dn'}">${up?'+':''}${d.toFixed(0)} %</b></div>`})()}
   ${ST.cfg.cmDate?`<p class="cmd">Prix Cardmarket du ${new Date(ST.cfg.cmDate).toLocaleDateString('fr-FR')}</p>`:''}
   <div class="cml">${c.cm?`<a href="${esc(cmUrl+'&sellerCountry=12')}" target="_blank" rel="noopener">🇫🇷 Moins cher FR</a>`:''}<a href="${esc(cmUrl)}" target="_blank" rel="noopener">Cardmarket ↗</a></div></div></div>
+  ${c.cmid?(()=>{const fv=fvOf(c),f=fv==='foil'?1:fv==='normal'?0:(CHV.f??0),all=priceSeries(c,f),D=864e5,ref=ST.cfg.cmDate||Date.now(),pts=CHV.r==='all'?all:all.filter(p=>p[0]>=ref-(+CHV.r)*D-D/2);
+    return `<div class="sec"><h2>Évolution du prix ${infB('Tendance Cardmarket relevée chaque matin. Avant le premier relevé, la courbe part des moyennes 30 jours, 7 jours et 1 jour (points creux).')}</h2><div class="card pch">
+    <div class="pcht"><div class="seg2">${[['30','30 j'],['90','90 j'],['all','Tout']].map(([v,l])=>`<button class="${CHV.r===v?'on':''}" data-a="chr" data-v="${v}">${l}</button>`).join('')}</div>${fv==='both'?`<div class="seg2"><button class="${f?'':'on'}" data-a="chf" data-v="0">Normale</button><button class="${f?'on':''}" data-a="chf" data-v="1">${FOIL} Brillante</button></div>`:''}</div>
+    ${priceChart(pts)}${pts.length===1?'<p class="mut pchn">Un seul relevé pour l\'instant : la courbe se remplit chaque matin.</p>':''}</div></div>`})():''}
 `;
+  {const hk=hShard(c);if(hk!=null&&!hFresh(hk)){const had=!!(HSH[hk]&&HSH[hk].j);hLoad(hk).then(j=>{if(j&&!had&&sheetId===id)openCard(id)})}}
   warmImgs(SH);syncAnim(SH);bigSwap(SH.querySelector('.big[data-cid]'),oldBig,same,open);if(same)SH.scrollTop=st0;
   lockBg();$('#ov').classList.add('on');$('#sheet').classList.add('on');
   fitTitle();try{document.fonts.ready.then(fitTitle)}catch(e){}
@@ -2291,6 +2338,8 @@ document.addEventListener('click',e=>{
   else if(a==='scanyes'){if(SCN){SCN.pend=null;scanAdd(id);SCN.ign={id,t:Date.now()+2500}}closeSheet()}
   else if(a==='scanno'){if(SCN){SCN.pend=null;SCN.ign={id,t:Date.now()+4000}}closeSheet()}
   else if(a==='scantorch'){scanTorch()}
+  else if(a==='chr'){CHV.r=b.dataset.v;if(sheetId)openCard(sheetId)}
+  else if(a==='chf'){CHV.f=+b.dataset.v;if(sheetId)openCard(sheetId)}
   else if(a==='notifon')notifOn(true);
   else if(a==='lgw'){const L=loreSt(),i=L.pend;if(i==null)return;L.w[i]=(L.w[i]||0)+1;L.pend=null;if(L.w[i]>=boNeed(L))loreFinish(L,'Victoire de '+pName(i)+' !');else if(L.ph==='extra')loreResolve(L);else{L.v=[0,0,0,0];if(tLeft(L)<=0&&!L.run)loreTimeUp(L);save('cfg');if(L.ph==='play')toast('Partie suivante')}render()}
   else if(a==='lgcancel'){const L=loreSt();if(L.pend!=null){L.v[L.pend]=19;L.pend=null;if(L.ph==='play'&&!L.run&&tLeft(L)<=0)loreTimeUp(L);save('cfg')}render()}
