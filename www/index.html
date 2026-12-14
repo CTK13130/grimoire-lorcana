@@ -1775,7 +1775,7 @@ function vSearch(){
   const rb=(k,v)=>`<button class="rb${SF[k].includes(v)?' on':''}" data-a="sch" data-k="${k}" data-v="${esc(v)}"><span>${RIMG[v]?rIcon(v,'rbi'):(RSYM[v]||'★')}</span>${esc(RAR[v]||v)}</button>`;
   const rgrp=(title,list)=>{if(!list.length)return '';const g='g'+(gi++);SFG[g]={k:'rar',list};return `${title?`<h4 class="sgt">${title}</h4>`:''}<div class="rgrid">${list.map(v=>rb('rar',v)).join('')}</div><button class="lnk ctr" data-a="sgall" data-g="${g}">${list.every(v=>SF.rar.includes(v))?'Tout désélectionner':'Tout sélectionner'}</button>`};
   return `<h2 class="stitle">Recherche</h2><button class="btn pri scanbtn" data-a="scan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><rect x="8" y="7" width="8" height="10" rx="1.5"/></svg>Scanner une carte</button>
-  <input class="in sq" type="search" placeholder="Qu'est-ce que tu cherches ? (nom, classe, effet…)" value="${esc(SF.q)}" data-sq="1" aria-label="Rechercher">
+  <input class="in sq" type="search" placeholder="Recherche" value="${esc(SF.q)}" data-sq="1" aria-label="Rechercher">
   <div class="sfh"><h3>Filtres</h3></div>
   ${sActive()?`<button class="lnk ctr big" data-a="sclear">Effacer tous les filtres</button>`:''}
   <div class="seg2 wide">${[['','Toutes les cartes'],['1','Mes cartes'],['0','Manquantes']].map(([v,t])=>`<button class="${SF.own===v?'on':''}" data-a="sset" data-k="own" data-v="${v}">${t}</button>`).join('')}</div>
