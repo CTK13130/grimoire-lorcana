@@ -20,7 +20,7 @@ addEventListener('verifierPrix', async (resolve, reject) => {
       const p = it.f ? (v[5] ?? v[1] ?? v[3]) : (v[4] ?? v[0] ?? v[2]);
       if (p == null) continue;
       if (p <= it.t) {
-        if (!sent[it.id]) {
+        if (!sent[it.id] && !(w.sent && w.sent[it.id])) { // déjà signalée par l'appli ouverte : pas de doublon
           sent[it.id] = 1;
           // toucher la notification ouvre la carte sur Cardmarket (adresse passée dans actionTypeId, lue par le correctif natif de l'APK)
           out.push({ id: 1000 + out.length + Math.floor(Math.random() * 100000), title: it.n + ' en ' + (it.f ? 'brillante' : 'normale') + ' est au prix souhaité', body: eur(p) + ' sur Cardmarket (ton prix : ' + eur(it.t) + ') · touche pour voir l\'offre', scheduleAt: new Date(Date.now() + 2000), autoCancel: true, actionTypeId: it.u || undefined });

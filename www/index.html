@@ -1945,7 +1945,7 @@ const wishMsg=(n,f,p,t)=>({title:n+' en '+(f?'brillante':'normale')+' est au pri
 /* toucher une alerte (appli ouverte ou en arrière-plan) : ouvre la carte sur Cardmarket */
 function openExt(u){try{const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}catch(e){try{window.open(u,'_blank')}catch(_){}}}
 try{const LN0=CAPP().LocalNotifications;if(LN0&&LN0.addListener)LN0.addListener('localNotificationActionPerformed',a=>{const x=a&&a.notification&&a.notification.extra;if(x&&x.url)setTimeout(()=>openExt(x.url),300)})}catch(e){}
-function syncWish(){const BR=CAPP().BackgroundRunner;if(!BR)return;try{BR.dispatchEvent({label:'fr.ctk.grimoire.prix',event:'syncWish',details:{on:!!ST.cfg.notif,items:wishItems()}}).catch(()=>{})}catch(e){}}
+function syncWish(){const BR=CAPP().BackgroundRunner;if(!BR)return;try{BR.dispatchEvent({label:'fr.ctk.grimoire.prix',event:'syncWish',details:{on:!!ST.cfg.notif,items:wishItems(),sent:ST.cfg.wsent||{}}}).catch(()=>{})}catch(e){}}
 async function notifOn(on){const P=CAPP(),BR=P.BackgroundRunner,LN=P.LocalNotifications;
   if(!on){ST.cfg.notif=false;save('cfg');syncWish();render();return toast('Alertes de prix désactivées')}
   if(!BR&&!LN){toast("Installe la dernière version de l'appli (APK) pour activer les alertes");return render()}
@@ -1955,7 +1955,7 @@ async function notifOn(on){const P=CAPP(),BR=P.BackgroundRunner,LN=P.LocalNotifi
 function notifCheck(now){if(!ST.cfg.notif)return;const LN=CAPP().LocalNotifications;if(!LN)return;const sent=ST.cfg.wsent||(ST.cfg.wsent={}),out=[];
   for(const it of wishItems()){const c=BY[it.id];if(!c)continue;const lo=it.f?(c.cmlf??c.cm30f):(c.cml??c.cm30);if(lo==null)continue;
     if(lo<=it.t){if(!sent[it.id]){sent[it.id]=1;out.push({id:Math.floor(Math.random()*2e9),...wishMsg(it.n,it.f,lo,it.t),autoCancel:true,extra:{url:it.u}})}}else delete sent[it.id]}
-  save('cfg');if(out.length)try{LN.schedule({notifications:out})}catch(e){}}
+  save('cfg');if(out.length){try{LN.schedule({notifications:out})}catch(e){}syncWish()}}
 
 /* ---------- scanner de cartes (empreinte de l'illustration, hors ligne) ---------- */
 let SCANDB=null,SCN=null;
@@ -2475,7 +2475,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
   const t=e.target,a=t.dataset.a;
   if(t.dataset.co){CO[t.dataset.co]=t.value;return}
-  if(t.dataset.wt){const v=parseFloat(String(t.value).replace(',','.'));wSet(t.dataset.wt,{t:v>0?Math.round(v*100)/100:null});render();return}
+  if(t.dataset.wt){const v=parseFloat(String(t.value).replace(',','.'));wSet(t.dataset.wt,{t:v>0?Math.round(v*100)/100:null});render();try{notifCheck();syncWish()}catch(e){}return}
   if(t.dataset.sf){SF[t.dataset.sf]=t.value;render();return}
   if(t.dataset.rg){render();return}
   if(t.dataset.sb){SF[t.dataset.sb]=t.checked;render();return}
@@ -2512,6 +2512,16 @@ const buildTime=()=>/^\d{4}-/.test(BUILD_TIME)?Date.parse(BUILD_TIME):0;
 const curVer=()=>window.__otaDate||buildTime();
 let otaReady=false;
 let DBUILT='',RFR=false;
+/* cotes du jour (branche data, mises à jour chaque matin) récupérées dès l'ouverture, sans attendre la synchro complète */
+async function quickPrices(force){
+  if(!force&&Date.now()-(ST.cfg.lastQP||0)<15*60e3)return false;
+  try{const r=await fetch(`https://raw.githubusercontent.com/${OTA_REPO}/data/prices.json?_=${Date.now()}`,{cache:'no-store'});if(!r.ok)return false;
+    const pj=await r.json();ST.cfg.lastQP=Date.now();save('cfg');if(!pj||!pj.p)return false;
+    const t=Date.parse(String(pj.date||'').replace(/([+-]\d{2})(\d{2})$/,'$1:$2'))||0;if(ST.cfg.cmDate&&t&&t<ST.cfg.cmDate-60e3)return false;/* plus ancien que ce qu'on a déjà */
+    PRICES=pj;await idb.set('rprices',pj);setCMDate(pj.date);for(const c of CARDS){const v=c.cmid&&pj.p[c.cmid];if(v)setCMRow(c,v)}
+    moversCache=null;render();return true}catch(e){return false}}
+/* alertes de prix quasi instantanées : tout de suite avec les cotes connues, puis avec celles du jour */
+function notifNow(){if(!ST.cfg.notif)return;try{notifCheck()}catch(e){}quickPrices().then(ok=>{if(ok)try{notifCheck();syncWish()}catch(e){}})}
 async function remoteData(force){
   const vv=String(curVer());if(ST.cfg.rdVer!==vv){force=true;ST.cfg.rdVer=vv;save('cfg')}
   if(!force&&Date.now()-(ST.cfg.lastRD||0)<1800e3)return;
@@ -2630,9 +2640,10 @@ async function splReady(){
   if(await OTAQ==='ready'){const d=String(localStorage.getItem('grim:otaDate')||'');let again=false;try{again=sessionStorage.getItem('grim:otaq')===d;sessionStorage.setItem('grim:otaq',d)}catch(e){}
     if(!again){SPL(100,'Nouvelle version installée');location.reload();return}}
   splReady();
+  setTimeout(notifNow,600);
   cloudInit();
   daily(false).then(()=>remoteData(false)).finally(()=>{if(!Object.keys(EO).length||Date.now()-(ST.cfg.lastEO||0)>3*86400e3)syncEN().then(async n=>{if(Object.keys(EO).length){ST.cfg.lastEO=Date.now();save('cfg');await idb.set('sets',SETS)}moversCache=null;render()})});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)otaCheck(false)});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){otaCheck(false);notifNow()}});
   /* l'appli ouverte vérifie aussi toute seule toutes les 5 minutes */
   setInterval(()=>{if(!document.hidden)otaCheck(false)},5*60e3+5e3);
   /* nouvelle version déjà téléchargée : elle s'installe dès qu'on quitte l'appli (retour = nouvelle version) */
