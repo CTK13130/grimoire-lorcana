@@ -586,8 +586,9 @@ jobs:
           npm install --no-save tesseract.js@5 tesseract.js-core@5 @tesseract.js-data/eng@1
           mkdir -p www/ocr
           cp node_modules/tesseract.js/dist/tesseract.min.js node_modules/tesseract.js/dist/worker.min.js www/ocr/
-          cp node_modules/tesseract.js-core/tesseract-core*.wasm* www/ocr/ 2>/dev/null || true
-          cp node_modules/tesseract.js-core/tesseract-core*.js www/ocr/ 2>/dev/null || true
+          # seuls les deux cœurs « LSTM » autonomes (.wasm.js) sont chargés par l'appli (createWorker('eng', 1, { corePath: dossier }))
+          # → les .wasm séparés et les cœurs non-LSTM ne servent jamais (≈ 14 Mo de moins dans l'APK)
+          cp node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm.js node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js www/ocr/
           f=$(ls node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz 2>/dev/null || find node_modules/@tesseract.js-data/eng -name 'eng.traineddata.gz' | head -1); cp "$f" www/ocr/eng.traineddata.gz
           ls -la www/ocr
 
