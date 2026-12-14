@@ -869,6 +869,12 @@ html.lowfx .oke svg{animation:none}
 #main .btn,#main .btn.sm,#main .seg button,#main .seg2 button,.top button{min-height:44px!important}
 .top button{min-width:44px!important}
 .rfr{width:44px!important;height:44px!important}.lmenu{min-height:44px}
+/* compteur 2 contre 2 : total de chaque équipe au centre (l'équipe du haut le lit à l'endroit) */
+.lteam{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;display:flex;align-items:center;gap:12px;background:#140e08;border:2px solid var(--lg);border-radius:99px;padding:8px 18px;pointer-events:none}
+.lteam .ltm{display:flex;align-items:baseline;color:#f3dfa8;font:700 24px/1 'GLSans',Poppins,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.lteam .ltm.r{transform:rotate(180deg)}
+.lteam .ltm small{font-size:13px;font-weight:600;opacity:.7;margin-left:2px}
+.lteam .lsep{width:1px;height:24px;background:var(--lg);opacity:.7}
 .lore .ltop,.lore .lmenu{transition:opacity .4s ease}.lore .ltop .lbtn{position:relative}.lore .ltop .lbtn::before,.lore .lmenu::before{content:"";position:absolute;inset:-10px}.lore:not(.ui) .ltop,.lore:not(.ui) .lmenu{opacity:0}.lnk.ctr{min-height:44px}
 .rfr.rrf{right:auto;left:62px}
 .cfgh{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px}.cfgh .ptitle{margin:0}.cfgh .btn{width:44px;padding:0;justify-content:center}
@@ -2175,17 +2181,21 @@ const fmtT=x=>{x=Math.ceil(x);return String(Math.floor(x/60)).padStart(2,'0')+':
 let LUI=false,LUIT=0,LUIon=0,LUIwas=true;
 function loreUI(){LUI=true;const el=document.querySelector('.lore');if(el)el.classList.add('ui');clearTimeout(LUIT);LUIT=setTimeout(()=>{LUI=false;const x=document.querySelector('.lore');if(x)x.classList.remove('ui')},3500)}
 document.addEventListener('pointerdown',e=>{const z=e.target.closest&&e.target.closest('.lore .ltop,.lore .lmenu');if(!z)return;LUIwas=!!z.closest('.lore.ui');loreUI()},true);
-function vLore(){const L=loreSt(),tour=L.mode==='tour',n=tour?2:L.n;if(!LUIon){LUIon=1;setTimeout(loreUI,0)}
+/* 2 contre 2 : équipe 2 en haut (joueurs 0 et 1), équipe 1 en bas (2 et 3) ; chacun jusqu'à 20, première équipe à 40 */
+const teamTot=L=>[(L.v[2]||0)+(L.v[3]||0),(L.v[0]||0)+(L.v[1]||0)];
+function vLore(){const L=loreSt(),tour=L.mode==='tour',team=L.mode==='team',n=tour?2:team?4:L.n,tt=teamTot(L);if(!LUIon){LUIon=1;setTimeout(loreUI,0)}
   const zone=i=>{const v=L.v[i]||0,rot=(n===2&&i===0)||(n===3&&i===0)||(n===4&&i<2);
     const side=n===4?(i%2?1:-1):n===3?(i===0?0:i===1?-1:1):0,ir=(side*90-(rot?180:0)+360)%360;
     const bi=(i%4)+1,bg=L.bg!=='plain'?` style="--ir:${side?ir:90}deg;--bg:url(bg/lore${bi}.jpg),url(https://raw.githubusercontent.com/${OTA_REPO}/main/www/bg/lore${bi}.jpg)"`:'';
-    return `<div class="lz${rot?' rot':''}${v>=20?' win':''}" data-lz="${i}"${bg}>${bg?'<span class="lbg"></span>':''}<button class="lzu" data-a="lore" data-p="${i}" data-d="1" aria-label="Joueur ${i+1} : +1 lore"></button><button class="lzd" data-a="lore" data-p="${i}" data-d="-1" aria-label="Joueur ${i+1} : −1 lore"></button>
-    <div class="lzc"><div class="lzrow"><div class="ldia">${LDIA}<span class="lzn num${v>9?' two':''}">${v}</span></div></div><div class="lzname">Joueur ${n===2?2-i:i+1}</div>${tour?`<div class="lwins">${[...Array(boNeed(L)).keys()].map(k=>`<span class="lwi${k<(L.w[i]||0)?' on':''}${L.pend===i&&k===(L.w[i]||0)?' pend':''}">${LWI}</span>`).join('')}</div>`:''}<b class="lzw">Victoire !</b></div></div>`};
+    const won=team?tt[i<2?1:0]>=40:v>=20;
+    return `<div class="lz${rot?' rot':''}${won?' win':''}" data-lz="${i}"${bg}>${bg?'<span class="lbg"></span>':''}<button class="lzu" data-a="lore" data-p="${i}" data-d="1" aria-label="Joueur ${i+1} : +1 lore"></button><button class="lzd" data-a="lore" data-p="${i}" data-d="-1" aria-label="Joueur ${i+1} : −1 lore"></button>
+    <div class="lzc"><div class="lzrow"><div class="ldia">${LDIA}<span class="lzn num${v>9?' two':''}">${v}</span></div></div><div class="lzname">${team?`Équipe ${i<2?2:1} · J${i%2+1}`:`Joueur ${n===2?2-i:i+1}`}</div>${tour?`<div class="lwins">${[...Array(boNeed(L)).keys()].map(k=>`<span class="lwi${k<(L.w[i]||0)?' on':''}${L.pend===i&&k===(L.w[i]||0)?' pend':''}">${LWI}</span>`).join('')}</div>`:''}<b class="lzw">Victoire !</b></div></div>`};
   const t=tLeft(L);
-  return `<div class="lore ${tour?'tour':'n'+n}${L.bg!=='plain'?' art':''}${LUI?' ui':''}"><span class="lcor tl">${LCOR}</span><span class="lcor tr">${LCOR}</span><span class="lcor bl">${LCOR}</span><span class="lcor br">${LCOR}</span>
+  return `<div class="lore ${tour?'tour':team?'team n4':'n'+n}${L.bg!=='plain'?' art':''}${LUI?' ui':''}"><span class="lcor tl">${LCOR}</span><span class="lcor tr">${LCOR}</span><span class="lcor bl">${LCOR}</span><span class="lcor br">${LCOR}</span>
   ${[...Array(n).keys()].map(zone).join('')}<div class="ldiv">${LDIV}</div>
   ${tour&&(L.pend!=null||L.ph==='done')?(()=>{const ends=L.pend!=null&&((L.w[L.pend]||0)+1>=boNeed(L)||L.ph==='extra');return L.ph==='done'?`<div class="lres"><small>${L.bo==='1'?'BO1':'BO3'} · ${L.w[1]} – ${L.w[0]}</small><b>${esc(L.res||'')}</b><button class="btn pri" data-a="lnew">Nouveau match</button></div>`:`<div class="lres"><small>Partie gagnée</small><b>${pName(L.pend)} gagne la partie !</b><div class="btns"><button class="btn" data-a="lgcancel">Annuler</button><button class="btn pri" data-a="lgw">${ends?'Valider':'Partie suivante'}</button></div></div>`})()
   :tour&&L.ph==='extra'?`<div class="ldie" data-a="lxturn" role="button" aria-label="Tour supplémentaire ${Math.min(5,L.xt+1)} sur 5 : toucher pour passer au suivant"><div class="dcube" style="transform:${dieRot(Math.min(5,L.xt+1),L.xt)}">${[1,2,3,4,5,6].map(f=>`<div class="dface f${f}">${diePips(f)}</div>`).join('')}</div><small>Tours sup.</small></div>`
+  :team?`<div class="lteam" aria-label="Équipe 1 : ${tt[0]} sur 40, équipe 2 : ${tt[1]} sur 40"><span class="ltm r"><b data-t="1">${tt[1]}</b><small>/40</small></span><i class="lsep"></i><span class="ltm"><b data-t="0">${tt[0]}</b><small>/40</small></span></div>`
   :tour?`<div class="ltim${t<=300&&t>0?' low':''}${t<=0?' over':''}" data-a="ltimer" role="button" aria-label="${L.run?'Chrono en cours':'Démarrer le chrono'}"><span class="ltm r">${fmtT(t)}</span><span class="ltm">${fmtT(t)}</span>${L.run?'<span class="lrun" aria-hidden="true"></span>':'<span class="lbtn" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></span>'}</div>`:''}
   <div class="ltop"><button class="lbtn" data-a="lorereset" aria-label="${tour?'Remettre les scores et le chrono à zéro':'Remettre les scores à zéro'}"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.6"/><path d="M4 3.5v5.1h5.1"/></svg></button></div>
   <button class="lmenu" data-a="lmenu"><svg viewBox="0 0 22 10"><path d="M2 8l9-6 9 6"/></svg>Menu</button></div>`}
@@ -2193,14 +2203,19 @@ function loreTap(i,d){const L=loreSt();const T=L.mode==='tour';if(T&&(L.ph==='do
   if(T){if(L.v[i]>=20&&L.pend==null){L.pend=i;save('cfg');try{navigator.vibrate&&navigator.vibrate([40,60,40])}catch(e){}return render()}if(L.pend===i&&L.v[i]<20){L.pend=null;save('cfg');return render()}}
   save('cfg');try{navigator.vibrate&&navigator.vibrate(d>0?12:6)}catch(e){}
   const z=document.querySelector(`.lz[data-lz="${i}"]`);if(!z)return render();const zn=z.querySelector('.lzn');zn.textContent=L.v[i];zn.classList.toggle('two',L.v[i]>9);z.classList.toggle('win',L.v[i]>=20);
-  z.classList.remove('fu','fd');void z.offsetWidth;z.classList.add(d>0?'fu':'fd');if(d>0&&L.v[i]===20)try{navigator.vibrate&&navigator.vibrate([40,60,40])}catch(e){}}
+  z.classList.remove('fu','fd');void z.offsetWidth;z.classList.add(d>0?'fu':'fd');if(d>0&&L.v[i]===20)try{navigator.vibrate&&navigator.vibrate([40,60,40])}catch(e){}
+  if(L.mode==='team'){const tt=teamTot(L);document.querySelectorAll('.lteam [data-t]').forEach(e=>e.textContent=tt[+e.dataset.t]);
+    for(let k=0;k<4;k++){const zz=document.querySelector(`.lz[data-lz="${k}"]`);if(zz)zz.classList.toggle('win',tt[k<2?1:0]>=40)}
+    if(d>0&&tt[i<2?1:0]===40)try{navigator.vibrate&&navigator.vibrate([80,60,80,60,160])}catch(e){}}}
 function loreMenu(){const L=loreSt(),tour=L.mode==='tour',m=Math.round(L.dur/60);
   sheetModal(`<div class="lmn"><div class="lmh"><span></span><h2>Compteur</h2><button class="x xc" data-a="close" aria-label="Fermer">×</button></div>
-  <div class="seg2 wide"><button class="${tour?'':'on'}" data-a="lmode" data-v="free">Partie libre</button><button class="${tour?'on':''}" data-a="lmode" data-v="tour">Tournoi</button></div>
+  <div class="seg2 wide"><button class="${L.mode==='free'?'on':''}" data-a="lmode" data-v="free">Libre</button><button class="${L.mode==='team'?'on':''}" data-a="lmode" data-v="team">2 contre 2</button><button class="${tour?'on':''}" data-a="lmode" data-v="tour">Tournoi</button></div>
   ${tour?`<p class="lml">Format du match ${infB('À la fin du temps : 5 tours supplémentaires. Sans vainqueur, match nul.')}</p><div class="seg2 wide"><button class="${L.bo==='1'?'on':''}" data-a="lbo" data-v="1">BO1 · 1 partie</button><button class="${L.bo!=='1'?'on':''}" data-a="lbo" data-v="3">BO3 · 2 victoires</button></div>
   <p class="lml">Durée du match</p><div class="lset"><button class="btn" data-a="ldur" data-d="-5">−5</button><button class="btn" data-a="ldur" data-d="-1">−1</button><b class="num">${m} min</b><button class="btn" data-a="ldur" data-d="1">+1</button><button class="btn" data-a="ldur" data-d="5">+5</button></div>
   <div class="lgrid">${[50,40,30,20].map(v=>`<button class="btn${L.dur===v*60?' pri':''}" data-a="ldurset" data-v="${v}">${v} min</button>`).join('')}</div>
   <div class="lacts"><button class="btn" data-a="ltreset">Chrono à ${m} min</button><button class="btn" data-a="lorereset">Scores à zéro</button></div>`
+  :L.mode==='team'?`<p class="lml">Première équipe à 40 ${infB("Deux équipes de 2 : chaque joueur compte jusqu'à 20. L'équipe gagne quand ses deux joueurs ont 20, soit 40 au total.")}</p>
+  <div class="lacts one"><button class="btn" data-a="lorereset">Scores à zéro</button></div>`
   :`<p class="lml">Nombre de joueurs</p><div class="lgrid">${[1,2,3,4].map(v=>`<button class="btn${L.n===v?' pri':''}" data-a="loren" data-v="${v}">${v}</button>`).join('')}</div>
   <div class="lacts one"><button class="btn" data-a="lorereset">Scores à zéro</button></div>`}</div>`)}
 setInterval(()=>{if(view!=='lore')return;const L=loreSt();if(L.mode!=='tour')return;const t=tLeft(L),el=document.querySelector('.ltim');
