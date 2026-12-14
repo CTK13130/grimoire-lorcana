@@ -59,9 +59,11 @@ button{cursor:pointer}
 <script>(function(){var s=document.getElementById('splash');if(!s)return;
   /* robots de test : pas d'écran de chargement (sauf contrôle dédié) */
   if(navigator.webdriver&&!window.__splTest){s.remove();window.__spl=window.__splDone=function(){};return}
-  var done=0,p=8;
-  try{Promise.race([document.fonts.load("700 36px GLTitle"),new Promise(function(r){setTimeout(r,700)})]).then(function(){s.classList.add('fl')},function(){s.classList.add('fl')})}catch(e){s.classList.add('fl')}
-  window.__spl=function(v,t){if(done)return;if(v>p){p=v;s.style.setProperty('--p',v+'%')}if(t){var e=s.querySelector('.sp-st');if(e)e.textContent=t}};
+  var done=0,p=window.__splP||8;if(p>8)s.style.setProperty('--p',p+'%');
+  function fl(){window.__splFl=1;s.classList.add('fl')}
+  if(window.__splFl)s.classList.add('fl');
+  try{Promise.race([document.fonts.load("700 36px GLTitle"),new Promise(function(r){setTimeout(r,700)})]).then(fl,fl)}catch(e){fl()}
+  window.__spl=function(v,t){if(done)return;if(v>p){p=v;window.__splP=v;s.style.setProperty('--p',v+'%')}if(t){var e=s.querySelector('.sp-st');if(e)e.textContent=t}};
   window.__splDone=function(force){if(done)return;done=1;var w=force?0:Math.max(0,900-performance.now());
     setTimeout(function(){s.style.setProperty('--p','100%');setTimeout(function(){s.classList.add('out');setTimeout(function(){s.remove()},500)},force?0:220)},w)};
   setTimeout(function(){window.__splDone(true)},8000);
@@ -2524,9 +2526,12 @@ const SPL=(v,t)=>{try{window.__spl&&window.__spl(v,t)}catch(e){}};
 /* fin du chargement : polices prêtes + images visibles chargées (au plus 1,8 s), puis la page de chargement s'efface */
 async function splReady(){
   SPL(90,'Dernières images…');
-  try{await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,800))])}catch(e){}
+  const wait=(p,ms)=>Promise.race([p.catch?p.catch(()=>0):p,new Promise(r=>setTimeout(r,ms))]);
+  const ready=i=>i.complete?(i.decode?i.decode().catch(()=>0):0):new Promise(r=>{i.addEventListener('load',r,{once:true});i.addEventListener('error',r,{once:true})});
   try{const vis=[...document.querySelectorAll('#main img')].filter(i=>{const r=i.getBoundingClientRect();return r.width>0&&r.bottom>0&&r.top<innerHeight});
-    await Promise.race([Promise.all(vis.map(i=>i.complete?(i.decode?i.decode().catch(()=>0):0):new Promise(r=>{i.addEventListener('load',r,{once:true});i.addEventListener('error',r,{once:true})}))),new Promise(r=>setTimeout(r,1800))])}catch(e){}
+    const loc=vis.filter(i=>/^(blob|data):/.test(i.currentSrc||i.src||'')),net=vis.filter(i=>!loc.includes(i));
+    /* logos et icônes (dans l'appli) : on les attend ; images de cartes (internet) : 1,2 s au plus, elles ont leur reflet de chargement */
+    await Promise.all([wait(document.fonts.ready,500),wait(Promise.all(loc.map(ready)),1500),wait(Promise.all(net.map(ready)),1200)])}catch(e){}
   try{window.__splDone&&window.__splDone()}catch(e){}}
 (async()=>{
   SPL(20);
