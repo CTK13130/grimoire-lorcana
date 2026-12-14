@@ -749,7 +749,7 @@ html.lowfx .qst.foil,html.lowfx .stp.foil,html.lowfx .cap b.fo,html.lowfx .pf .p
 html.lowfx .spk{display:none}html.lowfx .tile{box-shadow:none!important}
 .inf{display:inline-grid;place-items:center;width:20px;height:20px;margin-left:8px;border-radius:50%;border:1px solid color-mix(in srgb,var(--gold) 70%,transparent);color:var(--gold);font:700 12px/1 'GLTitle',Cinzel,serif;vertical-align:2px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;position:relative}
 .inf::after{content:"";position:absolute;inset:-12px}
-.tipb{position:fixed;z-index:90;padding:8px 12px;border-radius:12px;background:light-dark(#fff8e8,#101a33);color:inherit;border:1px solid color-mix(in srgb,var(--gold) 55%,transparent);box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:14px;line-height:1.35;pointer-events:none;animation:tipin .15s ease}
+.tipb{position:fixed;z-index:90;width:max-content;padding:10px 16px;border-radius:14px;background:light-dark(#fff8e8,#101a33);color:var(--ink);border:1px solid color-mix(in srgb,var(--gold) 55%,transparent);box-shadow:0 10px 28px rgba(0,0,0,.4),inset 0 1px 0 light-dark(rgba(255,255,255,.7),rgba(255,255,255,.06));font:500 13px/1.45 'GLSans',Poppins,sans-serif;letter-spacing:.01em;text-align:center;text-wrap:balance;pointer-events:none;animation:tipin .15s ease}
 .tipb::after{content:"";position:absolute;left:var(--ax,50%);bottom:-6px;width:10px;height:10px;margin-left:-5px;transform:rotate(45deg);background:inherit;border-right:1px solid color-mix(in srgb,var(--gold) 55%,transparent);border-bottom:1px solid color-mix(in srgb,var(--gold) 55%,transparent)}
 .tipb.below::after{bottom:auto;top:-6px;border:0;border-left:1px solid color-mix(in srgb,var(--gold) 55%,transparent);border-top:1px solid color-mix(in srgb,var(--gold) 55%,transparent)}
 @keyframes tipin{from{opacity:0;transform:translateY(4px)}}
@@ -2137,8 +2137,9 @@ const ISVG='<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="4.3"
 const infB=t=>`<b class="inf" role="button" tabindex="0" aria-label="Info" data-tip="${esc(t)}">${ISVG}</b>`;
 (()=>{let tm=null,tip=null;const hide=()=>{clearTimeout(tm);tm=null;if(tip){tip.remove();tip=null}};
   const show=el=>{hide();tip=document.createElement('div');tip.className='tipb';tip.textContent=el.dataset.tip;document.body.append(tip);
-    const r=el.getBoundingClientRect(),w=Math.min(280,innerWidth-24);tip.style.width=w+'px';const x=Math.max(12,Math.min(innerWidth-w-12,r.left+r.width/2-w/2));
-    tip.style.left=x+'px';const h=tip.offsetHeight;tip.style.top=(r.top-h-10>8?r.top-h-10:r.bottom+10)+'px';tip.style.setProperty('--ax',(r.left+r.width/2-x)+'px');tip.classList.toggle('below',!(r.top-h-10>8))};
+    /* bulle à la taille du texte (240 px au plus), centrée sur le « i », flèche toujours pointée dessus */
+    const r=el.getBoundingClientRect();tip.style.maxWidth=Math.min(240,innerWidth-24)+'px';const w=tip.offsetWidth,cx=r.left+r.width/2,x=Math.max(12,Math.min(innerWidth-w-12,cx-w/2));
+    tip.style.left=x+'px';const h=tip.offsetHeight,up=r.top-h-12>8;tip.style.top=(up?r.top-h-12:r.bottom+12)+'px';tip.style.setProperty('--ax',Math.max(18,Math.min(w-18,cx-x))+'px');tip.classList.toggle('below',!up)};
   document.addEventListener('pointerdown',e=>{const el=e.target.closest&&e.target.closest('.inf');if(!el)return;e.preventDefault();tm=setTimeout(()=>show(el),250)},true);
   for(const ev of ['pointerup','pointercancel','scroll'])document.addEventListener(ev,hide,true);
   document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('.inf')){e.preventDefault();e.stopPropagation()}},true);
