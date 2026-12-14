@@ -20,7 +20,7 @@ Numérotation du cahier des charges (révision 84, section « Ordre de développ
 |---|---|---|
 | Base | Stockage, sources, cartes, pseudonymisation, import, doublons, matchs ; lots de corrections 1 (C1 à C4) et 2 (C5, C6, C7, S5) ; annulation des fusions et rejet des imports | fait (commits locaux de `meta-engine/lot-2`) |
 | 0 | Prérequis de données : jeux de données, périodes, BO1 / BO3, types de nuls, rondes, format `lme-import/2` | fait (commits locaux de `meta-engine/lot-2`) |
-| 1 | Socle : population et exclusions, dimensions, format d'indicateur, deux fichiers de sortie, listes blanches, fiabilité et refus, écriture reproductible | **en cours** (branche `meta-engine/etape-1`) : palier A (versions, clés, périmètres) validé ; palier B (format, fiabilité, registre, listes blanches) validé, ligne 20 bloquée en attente d’interprétation ; palier C à faire |
+| 1 | Socle : population et exclusions, dimensions, format d'indicateur, deux fichiers de sortie, listes blanches, fiabilité et refus, écriture reproductible | **en cours** (branche `meta-engine/etape-1`) : palier A (versions, clés, périmètres) validé ; palier B (format, fiabilité, registre, listes blanches) validé, ligne 20 bloquée en attente d’interprétation ; palier C (sorties, commandes, rapport, contrat de lecture) à valider |
 | 2 | Simulateur et protocole de simulation | à faire |
 | 3 | Variance et intervalles | à faire |
 | 4 à 9 | Deck Analytics, Archetype Intelligence, Meta Overview, Performance Engine, Matchup Engine, Meta Evolution | à faire |
@@ -576,6 +576,95 @@ Quand un intervalle existera, son statut sera dans `interval`.
 
 **Dépendance du palier C** : à l'écriture de `meta-stats.json`, refuser tout indicateur d'un
 jeu non réel (`public_problems(ind, "real")`, déjà testé pour test, simulation et reference).
+Remplie au palier C : barrière B4 ci-dessous.
+
+## Sorties, commandes et contrat de lecture (étape 1, palier C)
+
+Décisions validées le 10 décembre : D1 à D9 et barrières B1 à B5. Aucun indicateur de module
+n'est calculé : la commande écrit des listes d'indicateurs vides ; les cloisons sont prouvées avec
+des indicateurs fictifs passés par les tests.
+
+| Fichier | Rôle |
+|---|---|
+| `stats/fingerprints.py` | Empreintes SHA-256 sur une représentation canonique : dossier de données (indépendante de l'ordre des lignes), cartes, politique, table des périodes |
+| `stats/output.py` | Écriture des deux fichiers ensemble ou de rien ; barrières B2 à B5, destination recalculée, blocages rejoués |
+| `stats/reader.py` | Relecture indépendante (B5) et contrat de lecture du Coach et de Meta Evolution |
+| `stats/report.py` | Rapport HTML autonome construit à partir des deux fichiers seulement |
+| `tests/demo.py` | Jeu de démonstration fictif (dossier temporaire) |
+
+**Fichiers** (D1, D4, D7) : `meta-stats.json` et `meta-stats-expert.json` pour `real` seulement,
+lu dans le vrai `meta/db` ; `meta-stats.test.json`, `meta-stats.simulation.json` (et leurs
+fichiers experts) sinon ; `reference` refusé à l'étape 1. Le fichier publiable ne contient que ce
+qu'il faut pour le lire : `fichier`, `format`, `jeu`, `moteur`, `empreintes` (base, cartes,
+politique de population, table des périodes, grille, registre), `execution_sha256`,
+`regles_de_lecture`, `indicateurs` (publiables de niveau faible à bonne). Le fichier expert porte
+l'en-tête complet, la politique et les effectifs de la population, les périmètres et leurs
+effectifs, les exclusions par motif (`exclusions`), le nombre d'enregistrements écartés
+(`enregistrements_exclus`), les formats refusés, les anecdotiques, exploratoires et refus (une
+seule liste ; un refus porte `status: "refus"`), et l'empreinte du fichier publiable de la même
+exécution. Chaque indicateur est dans un seul fichier.
+
+**Motifs d'exclusion** : un même enregistrement peut porter plusieurs motifs. Exemple du jeu de
+démonstration : une seconde saisie du même tournoi est fusionnée automatiquement ; ses
+participations sont « absorbées par une fusion » (`inactive`) et appartiennent à un tournoi non
+actif (`tournament_not_active`) ; son match porte en plus `entry_excluded`. Un tel enregistrement
+est écarté une fois (`enregistrements_exclus`, effectifs de population) et compte une fois par
+motif (`exclusions`, champ `excluded` des indicateurs) : la somme des motifs peut dépasser le
+nombre d'enregistrements écartés. Les effectifs comptés ne comptent jamais un enregistrement
+écarté. Le rapport affiche les deux nombres séparément.
+
+**Empreintes** (D2, D3) : SHA-256, résistant aux collisions (aucune collision connue ; ce n'est
+pas une impossibilité absolue), calculé sur une forme canonique : pour chaque table, lignes
+réécrites en JSON canonique et triées ; marqueur compris ; seul `README.md` exclu ; tout autre
+fichier (journal d'écriture, temporaire, inconnu) fait refuser le calcul. Le champ `inputs` de
+chaque indicateur porte les empreintes de la base, des cartes (identité), de la politique de
+population et de la table des périodes, du moteur, de la grille et du registre (décision 5 du plan
+d'étape, confirmée le 14 décembre) ; les mêmes sont dans l'en-tête publiable.
+
+**Chemin de la base** : résolu une seule fois au début de l'exécution (liens symboliques suivis),
+puis réutilisé pour l'empreinte, la lecture, B1 et B2. Un lien vers `meta/db` désigne le même
+dossier et est accepté ; une copie de `meta/db`, un dossier temporaire ou un `meta/db` devenu
+lui-même un lien sont refusés comme `real`. Un clone complet du dépôt a son propre `meta/db` :
+la publication devra se faire depuis le dépôt officiel.
+
+**Barrières contre les données non réelles** (chacune dans un code distinct, chacune prouvée
+seule par un test qui neutralise réellement les quatre autres) :
+
+| Barrière | Code | Rôle |
+|---|---|---|
+| B1 | `dataset.py`, `integrity.py`, `scope.prepare()` | `real` seulement dans le vrai `meta/db` ; chaque enregistrement du jeu du dossier |
+| B2 | `output._b2_noms()` | Noms déduits du jeu, aucun paramètre de nom ; noms sans suffixe seulement pour le vrai `meta/db` |
+| B3 | `output._b3_rattachement()` | Indicateur rattaché à un périmètre de cette exécution : périmètre, exclusions, effectif, grille, registre, moteur, empreintes |
+| B4 | `output._b4_jeu()` → `reliability.public_problems()` | Jeu de l'indicateur = jeu du fichier publiable |
+| B5 | `reader.verify_publication()` | Relecture de la paire, écrite sans importer `output.py` ni `reliability.py` ; échec : fichiers retirés |
+
+Limites conservées : B1 et B2 dépendent du même chemin de référence de `meta/db` ; B5 vérifie la
+cohérence d'un fichier, pas son authenticité (un fichier modifié à la main de façon cohérente lui
+échappe ; parade à décider à l'intégration : l'appli ne reçoit le fichier que par la publication
+du moteur, qui le recalcule) ; une donnée fictive importée comme `real` dans `meta/db` porterait
+l'étiquette `real` partout. Un refus « mélange de périmètres » n'a pas de périmètre unique :
+l'écrivain le refuse (rattachement impossible) ; les modules devront l'écrire par périmètre.
+
+**Dossier de sortie et écriture par paire** (D6) : `--out` obligatoire, chemin résolu, jamais dans
+le dépôt (donc ni `meta/db` ni `www/`) ; fichiers existants refusés sans `--remplacer`. Ordre :
+deux temporaires synchronisés, journal d'écriture (`.meta-stats[.jeu].ecriture.json`) écrit de
+façon atomique, renommage de l'expert puis du publiable, relecture B5, suppression du journal
+(point de validation). Une interruption brutale entre les deux renommages laisse le journal : la
+publication n'est jamais tenue pour valide ; `recover()` (appelé au début de l'écriture suivante)
+termine les renommages si la paire se vérifie, sinon retire les fichiers de cette publication. Si
+la relecture B5 elle-même échoue (exception), le journal reste : publication non valide, lecture du
+Coach refusée, commande en échec (code 2) ; la reprise relit la paire avant de la valider.
+
+**Contrat de lecture du futur onglet Deck → Coach** (D8, aucune modification de `www/`) :
+`reader.lire(lecteur, chemin)` lit `meta-stats.json` seul (jamais le fichier expert), refuse un
+journal d'écriture présent, un fichier d'un autre jeu, une forme non canonique, des règles de
+lecture différentes du registre, un indicateur bloqué ; puis applique la liste blanche et le
+complément obligatoire (`perf.wr` → `perf.pilot_level`). `regles_de_lecture` est tiré du
+registre (liste blanche, compléments, statut et niveaux admis, empreinte du registre), sans texte
+du cahier ; une liste blanche ne lève aucun blocage : `matchup.ev_observed` reste refusé
+(`regle_non_validee`). Restent à décider à l'intégration : emplacement et livraison du fichier
+dans l'appli, canal `stable` seul accepté pour les données réelles (D9), écrans et phrases du
+Coach.
 
 ## Versions
 
@@ -615,6 +704,8 @@ python3 -m meta.engine.cli init-db /tmp/essai --dataset test   # dossier de test
 python3 -m meta.engine.cli divergences --cards www/data/cards.json
 python3 -m meta.engine.cli check --cards www/data/cards.json   # intégrité de meta/db
 python3 -m meta.engine.cli version                             # version, canal, empreinte du code
+python3 -m meta.engine.cli --db /tmp/demo stats --dataset test --cards www/data/cards.json --out /tmp/sortie [--remplacer]
+python3 -m meta.engine.cli report --dataset test --out /tmp/sortie   # rapport HTML des deux fichiers
 ```
 
 ## Tests
@@ -634,7 +725,10 @@ annulation complète d'un import ou d'une fusion qui échoue, reprise après int
 `save()`, phases Swiss / Top Cut, annulation d'une fusion (statut d'avant restauré, demande
 rouverte), rejet d'un import erroné (motif, refus, exclusion, non-réactivation, intégrité), version et
 empreinte du moteur, clés d'identification, périmètres, mélanges refusés, contrôle avant calcul,
-règle de la période inconnue à ses bornes exactes.
+règle de la période inconnue à ses bornes exactes ; palier C : empreintes canoniques, noms et
+cloisons des deux fichiers, écriture par paire et reprise après interruption, commandes et
+contrôles préalables, jeu de démonstration, rapport, contrat de lecture du Coach, tests
+transverses 3 à 6, indépendance des barrières B1 à B5.
 
 La CI (`.github/workflows/meta-engine.yml`) télécharge la vraie base de cartes et **échoue** si
 elle est indisponible ; avec `META_REQUIRE_REAL=1`, le test sur la vraie base ne peut pas être

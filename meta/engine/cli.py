@@ -20,6 +20,11 @@
   python3 -m meta.engine.cli divergences --cards www/data/cards.json
   python3 -m meta.engine.cli check --cards www/data/cards.json
   python3 -m meta.engine.cli version                     # numéro, canal et empreinte du code du moteur
+  python3 -m meta.engine.cli stats --dataset real|test|simulation --cards CARTES.json --out DOSSIER [--remplacer]
+        # écrit meta-stats.json et meta-stats-expert.json (suffixés hors real) hors du dépôt ; étape 1 : aucun
+        # indicateur de module, listes d'indicateurs vides ; reference refusé
+  python3 -m meta.engine.cli report --dataset real|test|simulation --out DOSSIER [--html FICHIER]
+        # rapport HTML autonome construit à partir des deux fichiers seulement
 
 Options communes : --db meta/db (dossier des données brutes)
 """
@@ -113,10 +118,22 @@ def main(argv=None):
     pc = sub.add_parser("check")
     pc.add_argument("--cards", required=True)
     sub.add_parser("version")
+    pst = sub.add_parser("stats")
+    pst.add_argument("--dataset", required=True, choices=["real", "test", "simulation", "reference"])
+    pst.add_argument("--cards", required=True)
+    pst.add_argument("--en")
+    pst.add_argument("--out", required=True)
+    pst.add_argument("--remplacer", action="store_true")
+    prp = sub.add_parser("report")
+    prp.add_argument("--dataset", required=True, choices=["real", "test", "simulation"])
+    prp.add_argument("--out", required=True)
+    prp.add_argument("--html")
     a = ap.parse_args(argv)
     if a.cmd == "version":                 # n'ouvre aucun dossier de données
         print(json.dumps(version_info(), ensure_ascii=False, indent=2, sort_keys=True))
         return 0
+    if a.cmd in ("stats", "report"):       # le dossier de données est lu par l'écrivain, jamais modifié
+        return _stats_commands(a)
     try:
         if a.cmd == "upgrade-import":   # n'ouvre aucun dossier de données
             upgrade_file(a.file, a.out, dataset=a.dataset, best_of=a.best_of, best_of_top=a.best_of_top, draws=a.draws)
@@ -214,6 +231,37 @@ def main(argv=None):
         print("ERREUR :", e, file=sys.stderr)
         return 2
     return 0
+
+
+def _stats_commands(a):
+    """Commandes stats et report (étape 1, palier C) : 0 écrit, 2 refusé (rien n'est écrit)."""
+    from .stats import output as O
+    from .stats import report as RP
+    try:
+        if a.cmd == "stats":
+            if a.dataset == "reference":
+                raise O.OutputRefused(["jeu « reference » : jamais calculé à l'étape 1 (listes lues au calcul à "
+                                       "partir de l'étape 4)"])
+            index = CardIndex.load(a.cards, a.en)
+            res = O.write(a.db, index, a.out, a.dataset, (), replace=a.remplacer)
+            print(json.dumps(res, ensure_ascii=False, indent=2, sort_keys=True))
+            return 0
+        html_path = a.html or os.path.join(a.out, f"rapport-{O.file_names(a.dataset)['public'][:-5]}.html")
+        why = O.out_dir_problem(os.path.dirname(os.path.abspath(html_path)))
+        if why:
+            raise O.OutputRefused([why.replace("dossier de sortie", "rapport")])
+        text = RP.render(a.out, a.dataset)
+        with open(html_path, "w", encoding="utf-8") as f:
+            f.write(text)
+        print(html_path)
+        return 0
+    except (O.OutputRefused, OSError, ValueError) as e:
+        print("ERREUR :", e, file=sys.stderr)
+        return 2
+    except Exception as e:              # contrôle impossible (ex. relecture B5 en échec) : jamais publié
+        print(f"ERREUR interne ({type(e).__name__}) : {e} — publication non valide ; une écriture "
+              "interrompue laisse son journal et sera reprise ou annulée à l'écriture suivante", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

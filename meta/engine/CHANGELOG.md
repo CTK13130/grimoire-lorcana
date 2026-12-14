@@ -3,6 +3,40 @@
 Chaque palier, chaque correction et chaque changement de comportement, du plus récent au plus
 ancien. Numérotation : `meta/engine/version.py` et section « Versions » du README.
 
+## 0.2.0-preview.3 — étape 1, palier C (à valider, non committé)
+
+Branche locale `meta-engine/etape-1`, après `b7b41f2` (palier B). Décisions D1 à D9 et barrières
+B1 à B5 validées le 10 décembre.
+
+- C1 : `stats/fingerprints.py`, empreintes SHA-256 canoniques (dossier de données indépendant de
+  l'ordre des lignes, cartes, politique, table des périodes, exports du cahier).
+- C2 : `stats/output.py`, écriture des deux fichiers ensemble ou de rien, noms déduits du jeu,
+  barrières B2 à B5, destination recalculée, blocages du registre, de la grille et des méthodes
+  rejoués, journal d'écriture et reprise après interruption.
+- C3 : commande `stats` (contrôles préalables, sortie hors du dépôt, `--remplacer`) ; aucun
+  indicateur de module n'est calculé.
+- C4 : `tests/demo.py`, jeu de démonstration fictif.
+- C5 : `stats/report.py` et commande `report`, rapport HTML autonome.
+- C6 : `stats/reader.py`, relecture indépendante (B5) et contrat de lecture du Coach.
+- C7 : tests transverses 3 à 6, indépendance des barrières B1 à B5, série de défauts réintroduits.
+- Changement de comportement : aucun sur les commandes existantes ; `cli.py` gagne `stats` et
+  `report`.
+- Corrections du 14 décembre (examen avant commit) :
+  1. empreintes de la politique de population et de la table des périodes dans `inputs` de chaque
+     indicateur et dans l'en-tête publiable (décision 5) ; toutes les empreintes restent dans
+     l'en-tête expert ;
+  2. liste unique d'indicateurs dans le fichier expert, refus repérés par `status: "refus"`
+     (confirmé) ;
+  3. jeu de démonstration : la demande en attente a de vraies participations et de vrais matchs ;
+     cas « demande en attente » et « absorbé par une fusion » distingués (`demo.EXPECTED`,
+     `demo.cases()`) ;
+  4. `enregistrements_exclus` dans le fichier expert ; rapport et README : un enregistrement peut
+     porter plusieurs motifs, nombres d'enregistrements et de motifs affichés séparément ;
+  5. B5 qui échoue pendant la relecture : publication non valide, journal conservé, commande en
+     échec (code 2), test dédié ;
+  6. chemin de la base résolu une seule fois au début et réutilisé pour l'empreinte, la lecture,
+     B1 et B2.
+
 ## 0.2.0-preview.2 — étape 1, palier B (validé le 10 décembre 2026)
 
 Branche locale `meta-engine/etape-1`, après `67718a9` (palier A).
