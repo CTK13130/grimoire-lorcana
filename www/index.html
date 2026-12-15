@@ -477,6 +477,7 @@ body{font-feature-settings:"lnum" 1;letter-spacing:.005em}
 .wv{display:flex;gap:8px}.wv button{flex:1;padding:8px 8px;border-radius:12px;border:1px solid var(--line);background:none;color:var(--mut);font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:4px}
 .wv button.on{border-color:var(--gold);color:var(--ink);background:color-mix(in srgb,var(--gold) 14%,transparent)}
 .wv .wvf.on{border-color:#b79cf5;background:color-mix(in srgb,#b79cf5 16%,transparent)}
+.wv.sfv{margin-top:8px}.wv.sfv button{min-height:40px;font-size:13px;border-radius:99px}
 .wp{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end}
 .wp small{display:block;font-size:12px;color:var(--mut);margin-bottom:2px}
 .wp b{font-size:20px}
@@ -1756,7 +1757,7 @@ function vCoach(){
   <p class="mut" style="font-size:14px;margin:8px 0 0">${ms.length?'Les decks méta collés servent à repérer les cartes qui marchent ensemble : le coach les favorise dans ses propositions.':'Ajoute quelques decks méta pour que le coach repère les cartes qui marchent ensemble en tournoi.'}</p></div>`;
 }
 
-const SF0=()=>({q:'',own:'',wish:false,inkMode:'',inks:[],iw:false,types:[],cls:[],rar:[],kw:[],sets:[],costMin:'',costMax:'',loreMin:'',loreMax:'',strMin:'',strMax:'',wilMin:'',wilMax:'',mvMin:'',mvMax:'',legal:[]});
+const SF0=()=>({q:'',own:'',fv:'',wish:false,inkMode:'',inks:[],iw:false,types:[],cls:[],rar:[],kw:[],sets:[],costMin:'',costMax:'',loreMin:'',loreMax:'',strMin:'',strMax:'',wilMin:'',wilMax:'',mvMin:'',mvMax:'',legal:[]});
 let SF=SF0(),SFopen={inks:true},SFres=false,SFlim=120,SFG={};
 const nOr=v=>v===''||v==null?null:+v;
 const RNG={cost:['costMin','costMax',12,'Coût en encre'],lore:['loreMin','loreMax',5,'Valeur de lore'],str:['strMin','strMax',12,'Force'],wil:['wilMin','wilMax',30,'Volonté'],mv:['mvMin','mvMax',6,'Coût de déplacement']};
@@ -1786,7 +1787,7 @@ function sMatch(c){
   if(!c.name||c.stub)return false;
   const f=SF,q=f.q.trim().toLowerCase();
   if(f.own==='1'&&!owned(c.id))return false;
-  if(f.own==='0'&&owned(c.id))return false;
+  if(f.own==='0'){const k=cnt(c.id);if(f.fv==='n'?(!hasV(c,0)||k[0]>0):f.fv==='f'?(!hasV(c,1)||k[1]>0):k[0]+k[1]>0)return false}
   if(f.wish&&!(ST.wish||{})[c.id])return false;
   const ci=inkOf(c);
   if(f.inks.length&&!ci.some(i=>f.inks.includes(i)))return false;
@@ -1835,6 +1836,7 @@ function vSearch(){
   <div class="sfh"><h3>Filtres</h3></div>
   ${sActive()?`<button class="lnk ctr big" data-a="sclear">Effacer tous les filtres</button>`:''}
   <div class="seg2 wide">${[['','Toutes les cartes'],['1','Mes cartes'],['0','Manquantes']].map(([v,t])=>`<button class="${SF.own===v?'on':''}" data-a="sset" data-k="own" data-v="${v}">${t}</button>`).join('')}</div>
+  ${SF.own==='0'?`<div class="wv sfv"><button class="${SF.fv==='n'?'on':''}" data-a="sfv" data-v="n" aria-pressed="${SF.fv==='n'}">Normale</button><button class="wvf${SF.fv==='f'?' on':''}" data-a="sfv" data-v="f" aria-pressed="${SF.fv==='f'}">${FOIL} Foil</button></div>`:''}
   <label class="tgl"><span>Liste de souhaits uniquement</span><input type="checkbox" data-sb="wish"${SF.wish?' checked':''}><i></i></label>
   ${sec('inks','Couleurs des encres',`<div class="hexes">${Object.keys(INKS).map(k=>`<button class="hex${SF.inks.includes(k)?' on':''}" data-a="sch" data-k="inks" data-v="${k}" style="--c:${INKS[k][1]}">${iIcon(k,'hi')}${INKS[k][0]}</button>`).join('')}</div>
     <button class="lnk ctr" data-a="sallinks">${SF.inks.length===6?'Tout désélectionner':'Tout sélectionner'}</button>
@@ -2399,7 +2401,8 @@ document.addEventListener('click',e=>{
   else if(a==='wdel'){delete ST.wish[id];save('wish');render()}
   else if(a==='sopen'){const v=b.dataset.v;SFopen[v]=!SFopen[v];render()}
   else if(a==='sch'){const k=b.dataset.k,v=b.dataset.v,l=SF[k];const i=l.indexOf(v);if(i>=0)l.splice(i,1);else l.push(v);render()}
-  else if(a==='sset'){SF[b.dataset.k]=b.dataset.v;render()}
+  else if(a==='sset'){SF[b.dataset.k]=b.dataset.v;if(b.dataset.k==='own'&&b.dataset.v!=='0')SF.fv='';render()}
+  else if(a==='sfv'){SF.fv=SF.fv===b.dataset.v?'':b.dataset.v;render()}
   else if(a==='sallinks'){SF.inks=SF.inks.length===6?[]:Object.keys(INKS);render()}
   else if(a==='sgall'){const g=SFG[b.dataset.g];if(g){const all=g.list.every(v=>SF[g.k].includes(v));SF[g.k]=all?SF[g.k].filter(v=>!g.list.includes(v)):[...new Set(SF[g.k].concat(g.list))];render()}}
   else if(a==='sreset'){const r=RNG[b.dataset.v];SF[r[0]]='';SF[r[1]]='';render()}
