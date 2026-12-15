@@ -644,8 +644,11 @@ body{background:radial-gradient(130% 55% at 50% -8%,light-dark(#fff9ea,#1c2c55) 
 input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--gold)}
 .ptitle,.stitle,.top h1 span{background:linear-gradient(180deg,light-dark(#c4913a,#fff5d6) 0%,light-dark(#9a6a14,#f1cf7f) 50%,light-dark(#6e4a0c,#c9922f) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
 .chapl{border-color:color-mix(in srgb,var(--gold) 30%,transparent)}
-.it.crow{grid-template-columns:28px minmax(0,1fr) 30px auto;gap:8px;padding:8px 8px;min-height:96px}
-.cri{display:grid;place-items:center;gap:2px}.crii{width:28px;height:28px;object-fit:contain}.cri.two .crii{width:22px;height:22px}
+.it.crow{grid-template-columns:56px minmax(0,1fr) auto;gap:10px;padding:8px 8px 8px 10px;min-height:96px;background:linear-gradient(90deg,color-mix(in srgb,var(--ic) 30%,transparent) 0%,color-mix(in srgb,var(--ic2) 14%,transparent) 45%,transparent 80%)}
+.crimg{width:56px;aspect-ratio:5/7;padding:0;border:0;border-radius:6px;overflow:hidden;background:color-mix(in srgb,var(--ic) 25%,var(--pan));box-shadow:0 2px 8px rgba(0,0,0,.35);display:grid;place-items:center}
+.crimg .crp{width:100%;height:100%;object-fit:cover;display:block}
+.qsr{display:flex;align-items:center;gap:2px}
+
 .crm{display:grid;justify-items:center;align-content:center;gap:2px;text-align:center;background:none;border:0;padding:0;color:inherit;min-width:0}
 .crn{font-weight:700;font-size:16px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-wrap:balance}
 .crv{font-size:12px;line-height:1.25;color:var(--mut);font-style:italic;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-wrap:balance}
@@ -1540,12 +1543,15 @@ function tile(c,v){const k0=cnt(c.id),k=v===0?[k0[0],0]:v===1?[0,k0[1]]:k0;retur
 const tiles=c=>c&&c.dual?tile(c,0)+tile(c,1):tile(c);
 const FOIL='<svg class="fic" viewBox="0 0 24 24" aria-hidden="true"><path class="ficf" d="M10.1 6.9Q11.32 13.28 17.7 14.5Q11.32 15.72 10.1 22.1Q8.88 15.72 2.5 14.5Q8.88 13.28 10.1 6.9ZM18.3 3.3Q18.94 6.66 22.3 7.3Q18.94 7.94 18.3 11.3Q17.66 7.94 14.3 7.3Q17.66 6.66 18.3 3.3ZM19.5 14.4Q19.96 16.84 22.4 17.3Q19.96 17.76 19.5 20.2Q19.04 17.76 16.6 17.3Q19.04 16.84 19.5 14.4Z"/><path class="fics" d="M9.2 6Q10.42 12.38 16.8 13.6Q10.42 14.82 9.2 21.2Q7.98 14.82 1.6 13.6Q7.98 12.38 9.2 6ZM17.4 2.4Q18.04 5.76 21.4 6.4Q18.04 7.04 17.4 10.4Q16.76 7.04 13.4 6.4Q16.76 5.76 17.4 2.4ZM18.6 13.5Q19.06 15.94 21.5 16.4Q19.06 16.86 18.6 19.3Q18.14 16.86 15.7 16.4Q18.14 15.94 18.6 13.5Z"/></svg>';
 function qStep(id,f,n){return `<div class="qst${f?' foil':''}${n?' has':''}"><span class="ql">${f?FOIL:'N'}</span><button data-a="q" data-id="${esc(id)}" data-f="${f}" data-d="-1" aria-label="Retirer une ${f?'foil':'normale'}">−</button><b class="num">${n}</b><button data-a="q" data-id="${esc(id)}" data-f="${f}" data-d="1" aria-label="Ajouter une ${f?'foil':'normale'}">+</button></div>`}
+/* ligne de la vue liste : image de la carte à gauche, fond aux couleurs de l'encre, un cœur à côté de chaque compteur */
+const HEART='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.6C1.5 7.4 3.7 4 7.1 4c2 0 3.6 1.1 4.9 2.9C13.3 5.1 14.9 4 16.9 4c3.4 0 5.6 3.4 4.4 6.9-1.8 5-9.3 9.6-9.3 9.6z"/></svg>';
+function wishBtn(id,f,two){const w=(ST.wish||{})[id],on=!!w&&(two?(+(wObj(id).f||0))===f:true);
+  return `<button class="wh${on?' on':''}" data-a="wishv" data-id="${esc(id)}" data-f="${f}"${two?'':' data-one="1"'} aria-pressed="${on}" aria-label="${on?'Retirer':'Ajouter'} la version ${f?'foil':'normale'} ${on?'de':'à'} la liste de souhaits">${HEART}</button>`}
 function row(c,ctx){
-  const k=cnt(c.id),ik=inkOf(c);
-  return `<div class="it crow"><span class="cri${ik.length>1?' two':''}" aria-label="${esc(ik.map(i=>(INKS[i]||[i])[0]).join(' / '))}">${ik.map(i=>iIcon(i,'crii')).join('')||`<span class="dot" style="background:${dotBg(c)}"></span>`}</span>
+  const k=cnt(c.id),ik=inkOf(c),c1=(INKS[ik[0]]||[0,'#6b6577'])[1],c2=(INKS[ik[1]]||[0,c1])[1],n0=hasV(c,0),n1=hasV(c,1),two=n0&&n1;
+  return `<div class="it crow" style="--ic:${c1};--ic2:${c2}"><button class="crimg" data-a="card" data-id="${esc(c.id)}" aria-label="Voir ${esc(full(c))}">${pic(c,'crp')||`<span class="dot" style="background:${dotBg(c)}"></span>`}</button>
   <button class="crm" data-a="card" data-id="${esc(c.id)}"><b class="crn">${esc(c.name)}</b>${c.ver?`<span class="crv">${esc(c.ver)}</span>`:''}<span class="crr">${rIcon(c.rar,'crri')}<span class="num">${esc(cardNo(c))}</span></span></button>
-  <span class="crc">${c.cost!=null?`<span class="ccost" aria-label="Coût ${c.cost}">${c.cost}</span>`:''}</span>
-  <div class="qs">${hasV(c,0)?qStep(c.id,0,k[0]):''}${hasV(c,1)?qStep(c.id,1,k[1]):''}</div></div>`;
+  <div class="qs">${n0?`<div class="qsr">${wishBtn(c.id,0,two)}${qStep(c.id,0,k[0])}</div>`:''}${n1?`<div class="qsr">${wishBtn(c.id,1,two)}${qStep(c.id,1,k[1])}</div>`:''}</div></div>`;
 }
 function chap(c){if(/^\d+$/.test(c.set))return c.set;const m=/^S(\d+)$/.exec(c.set);if(m)return m[1];return c.ch||c.set}
 function chapOrder(a,b){const na=/^\d+$/.test(a),nb=/^\d+$/.test(b);if(na&&nb)return +a-+b;if(na)return -1;if(nb)return 1;return a.localeCompare(b)}
@@ -2126,7 +2132,7 @@ function bigSwap(nb,ob,same,open){
   if(!imgs.length)fin();else imgs.forEach(ready);setTimeout(fin,900);
 }
 function openCard(id){
-  setTimeout(()=>preloadNear(id),50);sheetId=id;const c=BY[id]||{id,name:id,ver:''},only=c.dual&&SHV!=null?SHV:null,hv=f=>hasV(c,f)&&(only==null||only===f),two=hv(0)&&hv(1),wh=f=>{const w=(ST.wish||{})[id],on=!!w&&(two?(+(wObj(id).f||0))===f:true);return `<button class="wh${on?' on':''}" data-a="wishv" data-id="${esc(id)}" data-f="${f}"${two?'':' data-one="1"'} aria-pressed="${on}" aria-label="${on?'Retirer':'Ajouter'} la version ${f?'foil':'normale'} ${on?'de':'à'} la liste de souhaits"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 20.5s-7.5-4.6-9.3-9.6C1.5 7.4 3.7 4 7.1 4c2 0 3.6 1.1 4.9 2.9C13.3 5.1 14.9 4 16.9 4c3.4 0 5.6 3.4 4.4 6.9-1.8 5-9.3 9.6-9.3 9.6z\"/></svg></button>`},k=cnt(id);
+  setTimeout(()=>preloadNear(id),50);sheetId=id;const c=BY[id]||{id,name:id,ver:''},only=c.dual&&SHV!=null?SHV:null,hv=f=>hasV(c,f)&&(only==null||only===f),two=hv(0)&&hv(1),wh=f=>wishBtn(id,f,two),k=cnt(id);
   const enName=(c.en||(c.name+(c.ver?' '+c.ver:''))).replace(/\s+-\s+/g,' '),nm=encodeURIComponent(enName);
   const cmUrl=c.cm?c.cm.replace(/cardmarket\.com\/(?:[a-z]{2}\/)?Lorcana\//,'cardmarket.com/fr/Lorcana/').split('?')[0]+'?language=2':'https://www.cardmarket.com/fr/Lorcana/Products/Search?searchString='+nm;
   const SH=$('#sheet'),open=SH.classList.contains('on'),oldBig=SH.querySelector('.big[data-cid]'),same=!!oldBig&&oldBig.dataset.cid===String(id),st0=SH.scrollTop;
