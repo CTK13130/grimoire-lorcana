@@ -896,6 +896,11 @@ html.lowfx .oke svg{animation:none}
 .wb .nm{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25}
 .hexes.all .hi{opacity:.9;filter:none}
 .irow.all .ib img{opacity:.85;filter:none}
+/* mots-clés touchables dans l'effet d'une carte */
+.kwl{color:var(--gold);font-weight:600;text-decoration:underline dotted color-mix(in srgb,var(--gold) 65%,transparent);text-decoration-thickness:1.5px;text-underline-offset:3px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.kwl:active{opacity:.7}
+.tipb.kwb{max-width:min(280px,calc(100vw - 24px))!important;text-align:left;text-wrap:pretty}
+.tipb .kwh{display:block;margin-bottom:4px;color:var(--gold);font-weight:700;font-size:14px}
 </style>
 <div class="ov" id="ov" data-a="close"></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true"></section>
@@ -2099,6 +2104,28 @@ function showRef(k,i){const r=refRes(k,i,{fmt:CO.fmt,style:CO.style,own:CO.own})
 const SYM={E:['↻','Exerter'],I:['⬡','Encre'],L:['◆','Lore'],S:['⚔','Force'],W:['⛨','Volonté'],C:['¤','Coût']};
 const SYMSVG={"E": "<path d=\"M12 4a8 8 0 1 1-7.4 5\" /><path d=\"M4 4v5h5\"/>", "I": "<path d=\"M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z\"/>", "L": "<path d=\"M12 3l6 9-6 9-6-9z\"/>", "S": "<path d=\"M5 19l9-9M14 4h6v6l-8 8-3-3z\"/><path d=\"M4 16l4 4\"/>", "W": "<path d=\"M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z\"/>", "C": "<circle cx=\"12\" cy=\"12\" r=\"7\"/>"};const SYMU={'⟳':'E','⬡':'I','◊':'L','¤':'S','⛉':'W'};
 function fxInline(t){return esc(t).replace(/\{([A-Z])\}|([⟳⬡◊¤⛉])/g,(m,k,u)=>{k=k||SYMU[u];return SYM[k]?`<span class="sy" title="${SYM[k][1]}" aria-label="${SYM[k][1]}"><svg viewBox="0 0 24 24">${SYMSVG[k]}</svg></span>`:m})}
+/* mots-clés : définitions tirées des rappels imprimés sur les cartes elles-mêmes */
+const KWEN={Evasive:'Insaisissable',Resist:'Résistance',Bodyguard:'Rempart',Reckless:'Combattant',Singer:'Mélomane',Support:'Soutien',Ward:"Hors d'atteinte",Challenger:'Offensif',Rush:'Charge',Shift:'Alter','Sing Together':"À l'unisson",Vanish:'Dissipation',Alert:'Agilité'};
+let KWD=null,KWRE=null;const KWT=[],KWI={};
+const kwRx=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function kwDict(){if(KWD&&Object.keys(KWD).length)return KWD;const cnt={};
+  for(const c of CARDS){if(!c.txtfr||!c.kw||!c.kw.length)continue;const t=c.txtfr.replace(/\s*\n\s*/g,' ');
+    for(const k of c.kw){if(KWEN[k])continue;const m=new RegExp('(?:^|[\\s.])'+kwRx(k)+'((?:\\s*\\+?\\d+)?(?:\\s*⬡)?)\\s*\\(([^)]*)\\)').exec(t);if(!m)continue;
+      const v=(m[1].match(/\d+/)||[])[0];let r=m[2].trim();if(v)r=r.replace(new RegExp('(^|[^\\d])'+v+'(?!\\d)','g'),'$1{X}');if(c.name&&r.includes(c.name))r=r.split(c.name).join('{N}');
+      (cnt[k]=cnt[k]||{})[r]=(cnt[k][r]||0)+1}}
+  /* Rempart : la formulation officielle la plus claire (chapitres 1 à 6) */
+  const PREF={Rempart:/^Ce personnage peut entrer en jeu épuisé\. Lorsqu'un adversaire défie/};
+  KWD={};for(const k in cnt){const e=Object.entries(cnt[k]).sort((a,b)=>b[1]-a[1]);KWD[k]=((PREF[k]&&e.find(x=>PREF[k].test(x[0])))||e[0])[0]}
+  const ks=Object.keys(KWD).sort((a,b)=>b.length-a.length);
+  KWRE=ks.length?new RegExp('(?<![A-Za-zÀ-ÿ])('+ks.map(kwRx).join('|')+')(?![A-Za-zÀ-ÿ])((?:\\s*\\+)?\\s*\\d+(?:\\s*⬡)?)?','g'):null;
+  return KWD}
+function kwDef(k,v,nm){const D=kwDict(),t=D[KWEN[k]||k];if(!t)return '';return t.replace(/\{X\}/g,v!=null?v:'X').replace(/ ?\{N\}/g,nm?' '+nm:' du même nom')}
+function kwFind(x,c){const D=kwDict(),ks=Object.keys(D).sort((a,b)=>b.length-a.length),k=ks.find(k=>x===k||x.startsWith(k+' '));if(!k)return '';const v=(x.slice(k.length).match(/\d+/)||[])[0];return kwDef(k,v,c&&c.name)}
+function fxInlineK(t){kwDict();if(!KWRE)return fxInline(t);let o='',i=0;KWRE.lastIndex=0;let m;
+  while((m=KWRE.exec(t))){const hx=/\{X\}/.test(KWD[m[1]]||''),mt=hx?m[0]:m[1],v=hx&&m[2]?(m[2].match(/\d+/)||[])[0]:null,d=kwDef(m[1],v);KWRE.lastIndex=m.index+mt.length;if(!d)continue;const key=m[1]+'|'+(v||'');
+    if(KWI[key]==null)KWI[key]=KWT.push(`<b class="kwh">${esc(mt.trim())}</b>${fxInline(d)}`)-1;
+    o+=fxInline(t.slice(i,m.index))+`<span class="kwl" role="button" tabindex="0" data-kw="${KWI[key]}">${fxInline(mt)}</span>`;i=m.index+mt.length}
+  return o+fxInline(t.slice(i))}
 function fxHTML(txt,c){
   const kws=(c&&c.kw||[]).map(k=>String(k).toLowerCase());
   const up=w=>{const r=w.replace(/\{[A-Z]\}/g,'');return /[A-ZÀ-ÖØ-Þ]/.test(r)&&!/[a-zß-öø-ÿ]/.test(r)};
@@ -2112,10 +2139,10 @@ function fxHTML(txt,c){
     if(kwm&&!up(kwm[1].split(' ')[0])&&(kws.some(k=>kwm[1].toLowerCase().startsWith(k))||kwm[1].split(' ').length<=3))
       return `<div class="fxk"><b>${fxInline(kwm[1])}</b><span>${fxInline(kwm[2])}</span></div>`;
     if(/^\(.*\)$/.test(l))return `<p class="fxr">${fxInline(l.slice(1,-1))}</p>`;
-    if(isKw(l))return `<div class="fxk"><b>${fxInline(l)}</b></div>`;
+    if(isKw(l)){const ps=l.split(/,\s*/).map(x=>{const d=kwFind(x,c);return `<div class="fxk"><b>${fxInline(x)}</b>${d?`<span>${fxInline(d)}</span>`:''}</div>`});return ps.length>1?`<div class="fxa">${ps.join('')}</div>`:ps[0]}
     const w=l.split(' ');let n=0;while(n<w.length-1&&((up(w[n])&&w[n].replace(/[^A-Za-zÀ-ÿ]/g,'').length>0)||(n>0&&/^[!?…:]+$/.test(w[n]))))n++;
-    if(n>0&&!(n===1&&w[0].replace(/[^A-Za-zÀ-ÿ]/g,'').length<2))return `<div class="fxa"><span class="fxn">${fxInline(w.slice(0,n).join(' '))}</span><p>${fxInline(w.slice(n).join(' '))}</p></div>`;
-    return `<p class="fxp">${fxInline(l)}</p>`});
+    if(n>0&&!(n===1&&w[0].replace(/[^A-Za-zÀ-ÿ]/g,'').length<2))return `<div class="fxa"><span class="fxn">${fxInline(w.slice(0,n).join(' '))}</span><p>${fxInlineK(w.slice(n).join(' '))}</p></div>`;
+    return `<p class="fxp">${fxInlineK(l)}</p>`});
   const col=(c&&inkOf(c).map(i=>(INKS[i]||[0,'var(--gold)'])[1]))||[];
   return `<div class="fxbox" style="--k1:${col[0]||'var(--gold)'};--k2:${col[1]||col[0]||'var(--gold)'}">${out.join('<i class="fxsep"></i>')}</div>`}
 const SETTOT={};
@@ -2203,12 +2230,14 @@ try{navigator.getBattery&&navigator.getBattery().then(b=>{const u=()=>{const l=!
 const ISVG='<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="4.3" r="1.75"/><path d="M10 8.3v8.1"/></svg>';
 const infB=t=>`<b class="inf" role="button" tabindex="0" aria-label="Info" data-tip="${esc(t)}">${ISVG}</b>`;
 (()=>{let tm=null,tip=null;const hide=()=>{clearTimeout(tm);tm=null;if(tip){tip.remove();tip=null}};
-  const show=el=>{hide();tip=document.createElement('div');tip.className='tipb';tip.textContent=el.dataset.tip;document.body.append(tip);
+  const show=el=>{hide();tip=document.createElement('div');tip.className='tipb'+(el.dataset.kw!=null?' kwb':'');if(el.dataset.kw!=null)tip.innerHTML=KWT[+el.dataset.kw]||'';else tip.textContent=el.dataset.tip;kwOpen=el.dataset.kw!=null?el:null;document.body.append(tip);
     /* bulle à la taille du texte (240 px au plus), centrée sur le « i », flèche toujours pointée dessus */
     const r=el.getBoundingClientRect();tip.style.maxWidth=Math.min(240,innerWidth-24)+'px';const w=tip.offsetWidth,cx=r.left+r.width/2,x=Math.max(12,Math.min(innerWidth-w-12,cx-w/2));
     tip.style.left=x+'px';const h=tip.offsetHeight,up=r.top-h-12>8;tip.style.top=(up?r.top-h-12:r.bottom+12)+'px';tip.style.setProperty('--ax',Math.max(18,Math.min(w-18,cx-x))+'px');tip.classList.toggle('below',!up)};
   document.addEventListener('pointerdown',e=>{const el=e.target.closest&&e.target.closest('.inf');if(!el)return;e.preventDefault();tm=setTimeout(()=>show(el),250)},true);
   for(const ev of ['pointerup','pointercancel','scroll'])document.addEventListener(ev,hide,true);
+  let kwOpen=null,kwLast=null;document.addEventListener('pointerdown',e=>{const k=e.target.closest&&e.target.closest('.kwl');kwLast=k&&tip&&kwOpen===k?k:null},true);
+  document.addEventListener('click',e=>{const k=e.target.closest&&e.target.closest('.kwl');if(!k)return;e.preventDefault();e.stopPropagation();if(k!==kwLast)show(k);kwLast=null},true);
   document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('.inf')){e.preventDefault();e.stopPropagation()}},true);
   document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('.inf'))e.preventDefault()},true);
 })();
