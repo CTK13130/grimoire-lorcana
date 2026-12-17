@@ -597,6 +597,8 @@ jobs:
         run: |
           npx cap add android
           python3 .github/scripts/app_icon.py android/app/src/main/res .github/icon
+          # sauvegarde automatique : module natif « Sauvegarde » (sélecteur de fichiers Android → Drive…)
+          python3 .github/scripts/add_backup_plugin.py android
           # écran de démarrage natif à la couleur de la page de chargement (plus de flash blanc)
           S=android/app/src/main/res/values/styles.xml
           sed -i 's|<item name="android:background">@drawable/splash</item>|<item name="android:background">#090e1c</item>|' "$S" || true

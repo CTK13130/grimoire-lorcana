@@ -901,6 +901,14 @@ html.lowfx .oke svg{animation:none}
 .kwl:active{opacity:.7}
 .tipb.kwb{max-width:min(280px,calc(100vw - 24px))!important;text-align:left;text-wrap:pretty}
 .tipb .kwh{display:block;margin-bottom:4px;color:var(--gold);font-weight:700;font-size:14px}
+/* sauvegarde automatique */
+.bkc .bkw{display:flex;width:100%;justify-content:center}
+.bkf{display:grid;gap:4px;justify-items:center;text-align:center}
+.bkf b{font-size:16px;word-break:break-word}
+.bkf small{font-size:14px}
+.bkh{font-size:14px;text-align:center;margin:8px 0 4px}
+.bkq{text-align:center;font-weight:600;margin:0 0 8px}
+.bkc details.upx{margin-top:12px}
 </style>
 <div class="ov" id="ov" data-a="close"></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true"></section>
@@ -983,6 +991,47 @@ const SRC={ff:'Forfait',cm:'Cardmarket'};
 const MAN=['cm','wn','eb','vi'];
 const DEF={rate:0.86,order:['cm'],ff:{},illegal:{},lastSync:0};
 const KEYS=['coll','decks','prices','cfg','meta','wish'];
+/* ===== Sauvegarde automatique : un fichier choisi avec le sélecteur d'Android (Google Drive conseillé).
+   L'appli n'a accès qu'à ce fichier ; rien ne passe par un serveur. ===== */
+const BK={pend:null,busy:false,tm:null};
+const BKP=()=>CAPP().Sauvegarde;
+function bkGet(){try{return JSON.parse(localStorage.getItem('grim:bk')||'null')}catch(e){return null}}
+function bkSet(o){try{if(o)localStorage.setItem('grim:bk',JSON.stringify(o));else localStorage.removeItem('grim:bk')}catch(e){}}
+function bkData(){const o={app:'grimoire',v:2,t:new Date().toISOString(),n:(typeof APPN!=='undefined'&&APPN)||null};for(const k of KEYS)if(ST[k]!=null)o[k]=ST[k];return o}
+function bkHash(t){let h=2166136261;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)+':'+t.length}
+/* lit la sauvegarde même si des restes d'une ancienne version traînent après la fin du fichier */
+function bkParse(t){t=String(t||'').replace(/^\uFEFF/,'');const i=t.indexOf('{');if(i<0)throw new Error('vide');let d=0,q=false,e=false;
+  for(let j=i;j<t.length;j++){const c=t[j];if(q){if(e)e=false;else if(c==='\\')e=true;else if(c==='"')q=false;continue}
+    if(c==='"')q=true;else if(c==='{')d++;else if(c==='}'&&--d===0){const o=JSON.parse(t.slice(i,j+1));if(!o||o.app!=='grimoire')throw new Error('format');return o}}
+  throw new Error('incomplet')}
+function bkApply(j){for(const k of KEYS)if(j[k]!=null){ST[k]=k==='cfg'?{...DEF,...j[k]}:j[k];save(k)}}
+function bkSum(j){const c=j.coll||{};let n=0;for(const v of Object.values(c))n+=Array.isArray(v)?(+v[0]||0)+(+v[1]||0):(+v||0);return {cartes:n,souhaits:Object.keys(j.wish||{}).length,decks:Object.keys(j.decks||{}).length,date:j.t?new Date(j.t):null}}
+function bkWhen(t){const d=new Date(t),h=d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});return d.toDateString()===new Date().toDateString()?'aujourd\u2019hui à '+h:'le '+d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' à '+h}
+function bkStatus(){const b=bkGet()||{};
+  if(b.err==='acces')return `<span class="stt ko"><i></i>Accès perdu : touche « Changer » et choisis à nouveau le fichier</span>`;
+  if(b.err)return `<span class="stt ko"><i></i>Échec ${b.errAt?bkWhen(b.errAt):''}${b.ok?' · dernière réussie '+bkWhen(b.ok):''}</span>`;
+  return b.ok?`<span class="stt ok"><i></i>Faite ${bkWhen(b.ok)}</span>`:`<span class="stt warn"><i></i>En attente</span>`}
+function bkPaint(){const e=document.getElementById('bkst');if(e)e.innerHTML=bkStatus()}
+async function bkWrite(force){const P=BKP(),b=bkGet();if(!P||!b||!b.uri||BK.busy)return false;
+  const body=bkData(),txt=JSON.stringify(body),h=bkHash(JSON.stringify({...body,t:0}));if(!force&&b.h===h&&!b.err)return true;
+  BK.busy=true;try{await P.ecrire({uri:b.uri,texte:txt});bkSet({...bkGet(),h,ok:Date.now(),err:null});return true}
+  catch(e){const m=String(e&&(e.code||e.message)||e),ac=/ACCES|acces|permission|denied/i.test(m);bkSet({...bkGet(),err:ac?'acces':'ecriture',errAt:Date.now(),msg:m.slice(0,120)});
+    if(force)toast(ac?'Accès perdu : choisis à nouveau le fichier':'Sauvegarde impossible pour le moment');return false}
+  finally{BK.busy=false;bkPaint()}}
+function bkSoon(){try{if(!bkGet())return;clearTimeout(BK.tm);BK.tm=setTimeout(()=>{BK.tm=null;bkWrite(false)},15000)}catch(e){}}
+/* en quittant l'appli : on écrit tout de suite ce qui attendait */
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&BK.tm){clearTimeout(BK.tm);BK.tm=null;bkWrite(false)}});
+function bkBoot(){const P=BKP(),b=bkGet();if(!P||!b||!b.uri)return;
+  P.etat({uri:b.uri}).then(r=>{if(r&&!r.ecriture){bkSet({...bkGet(),err:'acces',errAt:Date.now()});bkPaint();return}
+    if(!b.ok||Date.now()-b.ok>12*3600e3||b.err)bkWrite(false)}).catch(()=>{})}
+function bkUI(){const P=BKP(),b=bkGet();let body;
+  if(BK.pend){const s=bkSum(BK.pend.j);
+    body=`<p class="bkq">Remplacer tes données par cette sauvegarde ?</p><div class="bkf"><b>${esc(BK.pend.nom||'Sauvegarde')}</b><small class="mut">${s.date&&!isNaN(s.date)?esc(bkWhen(s.date))+' · ':''}${s.cartes.toLocaleString('fr-FR')} cartes · ${s.souhaits} souhaits · ${s.decks} decks</small></div><div class="btns"><button class="btn" data-a="bkno">Annuler</button><button class="btn pri" data-a="bkyes">Restaurer</button></div>`}
+  else if(!P)body=`<p class="mut bkh">Installe la dernière version de l'appli (APK) pour activer la sauvegarde automatique.</p>`;
+  else if(!b||!b.uri)body=`<button class="btn pri bkw" data-a="bkpick">Choisir où sauvegarder</button><p class="mut bkh">Conseil : choisis un dossier de ton Google Drive.</p><div class="btns" style="margin-top:0"><button class="lnk" data-a="bkopen">Restaurer une sauvegarde</button></div>`;
+  else body=`<div class="bkf"><b>${esc(b.nom||'Grimoire-sauvegarde.json')}</b><small id="bkst">${bkStatus()}</small></div><div class="btns" style="margin-top:12px"><button class="btn" data-a="bknow">Sauvegarder</button><button class="btn" data-a="bkpick">Changer</button></div><div class="btns" style="margin-top:4px"><button class="lnk" data-a="bkopen">Restaurer…</button><button class="lnk" data-a="bkstop">Arrêter</button></div>`;
+  return `<div class="sec"><h2>Sauvegarde ${infB("Ta collection, tes souhaits, tes decks et tes réglages sont copiés tout seuls dans le fichier choisi, après chaque modification. Sur un nouveau téléphone : « Restaurer une sauvegarde ».")}</h2><div class="card bkc">${body}
+  <details class="upx"><summary>Sauvegarde manuelle</summary><div class="btns" style="margin-top:8px"><button class="btn" data-a="backup">Copier la sauvegarde</button></div><textarea class="in" id="rest" style="margin-top:8px" placeholder="Colle ici une sauvegarde pour la restaurer"></textarea><button class="btn" style="margin-top:8px" data-a="restore">Restaurer</button></details></div></div>`}
 const normRar=s=>{s=String(s||'').toLowerCase().normalize('NFD').replace(/[^a-z]/g,'');return {commune:'common',inhabituelle:'uncommon',peucommune:'uncommon',tresrare:'superrare',legendaire:'legendary',enchantee:'enchanted',epique:'epic',iconique:'iconic'}[s]||s};
 const normInk=s=>{s=String(s||'').trim();const k=s.toLowerCase();return INKFR[k]||(s?s[0].toUpperCase()+s.slice(1).toLowerCase():'')};
 const full=c=>c.name+(c.ver?' - '+c.ver:'');
@@ -1031,7 +1080,7 @@ async function loadLocal(){
   ST.cfg.order=['cm'];ST.cfg.ff={};moversCache=null;try{applyFx()}catch(e){}
 }
 function save(k){
-  persistLocal(k);moversCache=null;if(k==='coll'){VHC=null;clearTimeout(save.rv);save.rv=setTimeout(recordValue,1500)}if(k==='wish'){clearTimeout(save.sw);save.sw=setTimeout(()=>{try{syncWish()}catch(e){}},400)}
+  persistLocal(k);if(KEYS.includes(k))bkSoon();moversCache=null;if(k==='coll'){VHC=null;clearTimeout(save.rv);save.rv=setTimeout(recordValue,1500)}if(k==='wish'){clearTimeout(save.sw);save.sw=setTimeout(()=>{try{syncWish()}catch(e){}},400)}
   if(!DB)return;
   clearTimeout(tm[k]);
   tm[k]=setTimeout(()=>{ch[k]=(ch[k]||Promise.resolve()).then(()=>DB.doc('data/users/'+UID+'/'+k).set({v:ST[k],t:Date.now()})).then(()=>{if(cloud!=='ok'){cloud='ok';top()}}).catch(e=>{cloud='err';top();if(e&&e.code==='quota_exceeded')toast('Espace de synchro plein : fais une sauvegarde dans Réglages.')})},900);
@@ -1915,6 +1964,7 @@ function vCfg(){
   <label class="btn pri" for="csvf">Choisir collection.csv</label><input id="csvf" type="file" accept=".csv,text/csv,text/plain" hidden>
   <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:16px"><input type="checkbox" id="repl" checked style="width:20px;height:20px"> Remplacer la collection actuelle</label>
   <details style="margin-top:8px"><summary class="mut">Ou coller le contenu du CSV</summary><textarea class="in" id="csvt" style="margin-top:8px"></textarea><button class="btn" style="margin-top:8px" data-a="csvpaste">Importer le texte</button></details></div></div>
+  ${bkUI()}
   <div class="sec"><h2>Apparence</h2><label class="tgl"><span>Ciel étoilé animé</span><input type="checkbox" data-sky="1"${cf.sky!==false?' checked':''}><i></i></label>
   <label class="tgl"><span>Animations réduites <b class="inf" role="button" tabindex="0" aria-label="Info : Coupe les effets décoratifs (bordures irisées, étoiles, reflets) pour économiser la batterie." data-tip="Coupe les effets décoratifs (bordures irisées, étoiles, reflets) pour économiser la batterie.">${ISVG}</b></span><input type="checkbox" data-lowfx="1"${cf.lowfx===true?' checked':''}><i></i></label>
   ${cf.lowfx===true?'':`<label class="tgl"><span>Auto si batterie ≤ 20 %</span><input type="checkbox" data-lowauto="1"${cf.lowauto!==false?' checked':''}><i></i></label>`}</div>
@@ -1928,7 +1978,6 @@ function vCfg(){
   <div class="updr"><small class="mut">État</small><b class="stt ${lvl}"><i></i>${bad?'Échec de l\'enregistrement':noidb?'Mémoire indisponible':[l.length?l.length+' erreur'+(l.length>1?'s':''):'',SAVEINFO.ok?(l.length?'fait':'Fait')+' à '+new Date(SAVEINFO.ok).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):''].filter(Boolean).join(' · ')||'OK'}</b></div>
   ${otaReady?'<div class="btns"><button class="btn pri" data-a="otago">Redémarrer sur la nouvelle version</button></div>':''}
   ${l.length?`<details class="upx"><summary>Voir les erreurs</summary><div class="elog">${l.slice(-8).reverse().map(x=>`<div><small class="mut">${esc(new Date(x.t).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</small><span>${esc(x.m)}</span></div>`).join('')}</div><div class="btns" style="margin-top:8px"><button class="btn" data-a="errcopy">Copier pour Claude</button><button class="btn" data-a="errclear">Effacer</button></div></details>`:''}
-  <details class="upx"><summary>Sauvegarde manuelle</summary><div class="btns" style="margin-top:8px"><button class="btn" data-a="backup">Copier la sauvegarde</button></div><textarea class="in" id="rest" style="margin-top:8px" placeholder="Colle ici une sauvegarde pour la restaurer"></textarea><button class="btn" style="margin-top:8px" data-a="restore">Restaurer</button></details>
   </div></div>`})()}`;
 }
 
@@ -2503,8 +2552,14 @@ document.addEventListener('click',e=>{
   else if(a==='ord'){const o=ST.cfg.order,i=+b.dataset.i,j=i+(+b.dataset.d);if(j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];save('cfg');render()}
   else if(a==='csvpaste'){importColl($('#csvt').value,$('#repl').checked)}
   else if(a==='bulk'){let n=0,bad=0;const d=today();for(const ln of $('#bulk').value.split(/\r?\n/)){const p=ln.split(/[;\t]/).map(x=>x.trim());if(p.length<4)continue;const set=String(parseInt(p[0])||p[0]),idx=set+'-'+p[1].replace(/^0+(?=\d)/,''),s=p[2].toLowerCase(),v=num(p[3]),f=p[4]==='1'?1:0;if(!MAN.includes(s)||v==null||v===undefined){bad++;continue}const pr=ST.prices[idx]||(ST.prices[idx]={});(pr[s]=pr[s]||[null,null])[f]=v;(pr.h=pr.h||[]).push([d,s,f,v]);if(pr.h.length>30)pr.h.splice(0,pr.h.length-30);n++}save('prices');toast(n+' prix enregistrés'+(bad?', '+plur(bad,'ligne ignorée','lignes ignorées'):''));render()}
-  else if(a==='backup')copy(JSON.stringify({app:'grimoire',v:1,coll:ST.coll,decks:ST.decks,prices:ST.prices,cfg:ST.cfg}),'Sauvegarde copiée');
-  else if(a==='restore'){try{const j=JSON.parse($('#rest').value);if(j.app!=='grimoire')throw 0;for(const k of KEYS)if(j[k]){ST[k]=k==='cfg'?{...DEF,...j[k]}:j[k];save(k)}toast('Sauvegarde restaurée');render()}catch(e){toast('Sauvegarde illisible')}}
+  else if(a==='backup')copy(JSON.stringify(bkData()),'Sauvegarde copiée');
+  else if(a==='restore'){try{bkApply(bkParse($('#rest').value));toast('Sauvegarde restaurée');render()}catch(e){toast('Sauvegarde illisible')}}
+  else if(a==='bkpick'){const P=BKP();if(!P)return toast('Installe la dernière version de l\'appli');P.creer({nom:'Grimoire-sauvegarde.json'}).then(r=>{bkSet({uri:r.uri,nom:r.nom||'Grimoire-sauvegarde.json'});render();if(r.ecriture===false)toast('Ce fichier ne peut pas être modifié : choisis un autre emplacement');else bkWrite(true).then(ok=>ok&&toast('Sauvegarde faite'))}).catch(e=>{if(!/ANNULE|annule/.test(String(e&&(e.code||e.message))))toast('Choix impossible : réessaie')})}
+  else if(a==='bkopen'){const P=BKP();if(!P)return toast('Installe la dernière version de l\'appli');P.ouvrir().then(r=>P.lire({uri:r.uri}).then(x=>{let j;try{j=bkParse(x.texte)}catch(e){return toast('Ce fichier n\'est pas une sauvegarde Grimoire')}BK.pend={j,uri:r.uri,nom:r.nom,ecriture:r.ecriture!==false};render()})).catch(e=>{if(!/ANNULE|annule/.test(String(e&&(e.code||e.message))))toast('Lecture impossible : réessaie')})}
+  else if(a==='bkyes'){const p=BK.pend;BK.pend=null;if(!p)return render();bkApply(p.j);if(p.ecriture)bkSet({uri:p.uri,nom:p.nom||'Grimoire-sauvegarde.json'});toast('Sauvegarde restaurée');render()}
+  else if(a==='bkno'){BK.pend=null;render()}
+  else if(a==='bknow'){bkWrite(true).then(ok=>ok&&toast('Sauvegarde faite'))}
+  else if(a==='bkstop'){const P=BKP(),b=bkGet();if(P&&b&&b.uri)P.oublier({uri:b.uri}).catch(()=>{});bkSet(null);clearTimeout(BK.tm);BK.tm=null;toast('Sauvegarde automatique arrêtée');render()}
 });
 document.addEventListener('input',e=>{
   const t=e.target;
@@ -2682,7 +2737,7 @@ async function splReady(){
   if(await OTAQ==='ready'){const d=String(localStorage.getItem('grim:otaDate')||'');let again=false;try{again=sessionStorage.getItem('grim:otaq')===d;sessionStorage.setItem('grim:otaq',d)}catch(e){}
     if(!again){SPL(100,'Nouvelle version installée');location.reload();return}}
   splReady();
-  setTimeout(notifNow,600);
+  setTimeout(notifNow,600);setTimeout(()=>{try{bkBoot()}catch(e){}},3000);
   cloudInit();
   daily(false).then(()=>remoteData(false)).finally(()=>{if(!Object.keys(EO).length||Date.now()-(ST.cfg.lastEO||0)>3*86400e3)syncEN().then(async n=>{if(Object.keys(EO).length){ST.cfg.lastEO=Date.now();save('cfg');await idb.set('sets',SETS)}moversCache=null;render()})});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){otaCheck(false);notifNow()}});
