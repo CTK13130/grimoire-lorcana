@@ -909,17 +909,17 @@ html.lowfx .oke svg{animation:none}
 .bkh{font-size:14px;text-align:center;margin:8px 0 4px}
 .bkq{text-align:center;font-weight:600;margin:0 0 8px}
 .bkc details.upx{margin-top:12px}
-/* bulle tutoriel */
-.tipb.tut{max-width:min(300px,calc(100vw - 24px))!important;padding:12px 16px}
-.tipb.tut p{margin:0 0 8px}
-.tipb.tut p:last-child{margin:0}
-.tipb.tut .kwh+p,.tipb.tut .kwh+ol{margin-top:0}
-.tipb.tut p+.kwh{margin-top:4px}
-.tipb ol.tuo{margin:0 0 8px;padding:0;list-style:none;counter-reset:t;display:grid;gap:4px}
-.tipb ol.tuo li{counter-increment:t;display:grid;grid-template-columns:18px 1fr;gap:8px;align-items:start}
-.tipb ol.tuo li::before{content:counter(t);width:18px;height:18px;margin-top:1px;border-radius:50%;background:var(--gold);color:light-dark(#fff,#1b1526);font:700 11px/18px 'GLSans',Poppins,sans-serif;text-align:center}
-.tipb.tut b:not(.kwh){font-weight:600;color:var(--ink)}
+/* bulle tutoriel : titres centrés façon grimoire, étapes d'une ligne, séparateurs dorés */
+.tipb.tut{max-width:min(290px,calc(100vw - 24px))!important;padding:14px 16px;text-align:center}
+.tipb .tuh{display:block;font:700 12px/1.2 'GLTitle',Cinzel,Georgia,serif;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin:0 0 8px}
+.tipb ol.tuo{margin:0;padding:0;list-style:none;counter-reset:t;display:grid;gap:8px;text-align:left}
+.tipb ol.tuo li{counter-increment:t;display:grid;grid-template-columns:20px 1fr;gap:8px;align-items:center}
+.tipb ol.tuo li::before{content:counter(t);width:20px;height:20px;border-radius:50%;background:linear-gradient(180deg,#f6dc9a,#d39a3a);color:#1b1526;font:700 11px/20px 'GLSans',Poppins,sans-serif;text-align:center}
+.tipb.tut b:not(.tuh){font-weight:600;color:var(--ink)}
+.tipb.tut p{margin:0;text-wrap:balance}
+.tipb.tut p+p{margin-top:4px}
 .tipb .tun{font-size:12px;color:var(--mut)}
+.tipb .tus{display:block;height:1px;margin:12px 8px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--gold) 55%,transparent),transparent)}
 </style>
 <div class="ov" id="ov" data-a="close"></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true"></section>
@@ -1005,7 +1005,7 @@ const KEYS=['coll','decks','prices','cfg','meta','wish'];
 /* ===== Sauvegarde automatique : un fichier choisi avec le sélecteur d'Android (Google Drive conseillé).
    L'appli n'a accès qu'à ce fichier ; rien ne passe par un serveur. ===== */
 const BK={pend:null,busy:false,tm:null};
-const TUTO={bk:`<b class="kwh">Sauvegarde automatique</b><ol class="tuo"><li><span>Touche <b>« Choisir où sauvegarder »</b>.</span></li><li><span>Dans la fenêtre qui s'ouvre, touche <b>☰</b> en haut à gauche, puis <b>Drive</b>.</span></li><li><span>Choisis un dossier, puis touche <b>Enregistrer</b>.</span></li></ol><p>Ensuite, tout est automatique : le fichier se met à jour après chaque changement et quand tu quittes l'appli.</p><p class="tun">Drive n'apparaît pas ? Installe l'appli Google Drive et connecte ton compte.</p><b class="kwh">Nouveau téléphone</b><p>Installe l'appli, puis touche <b>« Restaurer une sauvegarde »</b> et choisis le fichier dans Drive.</p>`};
+const TUTO={bk:`<b class="tuh">Sauvegarde automatique</b><ol class="tuo"><li><span>Touche <b>Choisir&nbsp;où&nbsp;sauvegarder</b></span></li><li><span>Ouvre le menu <b>☰</b>, puis <b>Drive</b></span></li><li><span>Choisis un dossier › <b>Enregistrer</b></span></li></ol><i class="tus"></i><p>Ensuite, tout se sauvegarde tout seul.</p><p class="tun">Drive absent ? Installe l'appli Drive.</p><i class="tus"></i><b class="tuh">Nouveau téléphone</b><p>Touche <b>Restaurer&nbsp;une&nbsp;sauvegarde</b>, puis choisis le fichier dans Drive.</p>`};
 const BKP=()=>CAPP().Sauvegarde;
 function bkGet(){try{return JSON.parse(localStorage.getItem('grim:bk')||'null')}catch(e){return null}}
 function bkSet(o){try{if(o)localStorage.setItem('grim:bk',JSON.stringify(o));else localStorage.removeItem('grim:bk')}catch(e){}}
