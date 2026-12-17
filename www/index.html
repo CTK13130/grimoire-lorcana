@@ -371,7 +371,7 @@ textarea.in{min-height:120px;font-size:14px}
 .face .typ{position:absolute;left:0;right:0;top:79%;bottom:0;background:#f8f3ea;color:#3a2e22;padding:2cqw 5cqw;font-size:6.5cqw;line-height:1.3;overflow:hidden}
 .face .st{position:absolute;right:3%;top:47%;display:flex;gap:2cqw;z-index:2}
 .face .st span{min-width:13cqw;height:13cqw;padding:0 2cqw;border-radius:3cqw;display:grid;place-items:center;font:700 8cqw/1 'GLSans',Poppins,sans-serif;background:rgba(0,0,0,.6)}
-.face .lr{position:absolute;right:3%;bottom:3%;font:700 7cqw/1 sans-serif;color:var(--c)}
+.face .lr{position:absolute;right:3%;bottom:3%;font:700 7cqw/1 'GLSans',Poppins,sans-serif;color:var(--c)}
 .big .face{position:relative;display:block;width:min(300px,78vw);aspect-ratio:5/7;margin:12px auto;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
 .big{position:relative;width:min(300px,78vw);margin:12px auto}
 .big img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:16px;z-index:3}
@@ -886,6 +886,16 @@ html.lowfx .oke svg{animation:none}
 .lore .ltop,.lore .lmenu{transition:opacity .4s ease}.lore .ltop .lbtn{position:relative}.lore .ltop .lbtn::before,.lore .lmenu::before{content:"";position:absolute;inset:-10px}.lore:not(.ui) .ltop,.lore:not(.ui) .lmenu{opacity:0}.lnk.ctr{min-height:44px}
 .rfr.rrf{right:auto;left:62px}
 .cfgh{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px}.cfgh .ptitle{margin:0}.cfgh .btn{width:44px;padding:0;justify-content:center}
+/* finitions visuelles (DA Grimoire luxe) */
+.chlogo{filter:drop-shadow(0 1px 0 light-dark(rgba(110,70,0,.55),transparent)) drop-shadow(0 4px 12px light-dark(rgba(110,70,0,.16),rgba(0,0,0,.35)))}
+.qst.foil button,.stp.foil button{background:linear-gradient(135deg,light-dark(color-mix(in srgb,#f59ec4 34%,#fff),color-mix(in srgb,#f59ec4 22%,transparent)),light-dark(color-mix(in srgb,#6cb6f5 34%,#fff),color-mix(in srgb,#6cb6f5 22%,transparent)) 55%,light-dark(color-mix(in srgb,#5ee0c0 34%,#fff),color-mix(in srgb,#5ee0c0 22%,transparent)));color:light-dark(#4a2f6b,#fff)}
+.hero .prb{background:light-dark(var(--deep),rgba(255,255,255,.08))}
+.seg2.wide button{white-space:nowrap}
+.grid.nofade .tile.no::after{display:none}
+.wfr{white-space:nowrap}
+.wb .nm{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25}
+.hexes.all .hi{opacity:.9;filter:none}
+.irow.all .ib img{opacity:.85;filter:none}
 </style>
 <div class="ov" id="ov" data-a="close"></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true"></section>
@@ -1252,7 +1262,7 @@ function fixCsvIds(){
     for(const w of ['wish'])if(ST[w]&&ST[w][k]&&!ST[w][to]){ST[w][to]=ST[w][k];delete ST[w][k]}}
   const st=CARDS.filter(c=>c.stub&&String(c.id).includes('/')&&!(ST.coll[c.id]&&(ST.coll[c.id][0]||ST.coll[c.id][1])));
   if(st.length){const rm=new Set(st.map(c=>c.id));CARDS=CARDS.filter(c=>!rm.has(c.id));index();idb.set('cards',CARDS)}
-  if(moved){save('coll');if(ST.wish)save('wish');moversCache=null;setTimeout(()=>toast(moved+' promo(s) de ton import remise(s) sur la bonne carte'),800)}
+  if(moved){save('coll');if(ST.wish)save('wish');moversCache=null;setTimeout(()=>toast((moved>1?moved+' promos de ton import remises':'1 promo de ton import remise')+' sur la bonne carte'),800)}
   return moved>0||st.length>0}
 function importColl(text,replace){
   const rows=parseCSV(text);if(rows.length<2)return toast('Fichier vide ou illisible');
@@ -1566,19 +1576,19 @@ function vChapters(home){
   const rows=Object.keys(by).sort(chapRecent).map(code=>{const l=by[code],own=l.filter(c=>owned(c.id)).length,val=l.reduce((a,c)=>a+lineVal(c.id),0);const cover=l.filter(c=>/Personnage|Character/.test(c.type||'')).concat(l.filter(c=>!/Lieu|Location/.test(c.type||''))).concat(l).sort((a,b)=>(/Personnage|Character/.test(b.type||''))-(/Personnage|Character/.test(a.type||''))||unit(b.id,0)[0]-unit(a.id,0)[0]||(b.rar==='enchanted')-(a.rar==='enchanted'))[0];
     const lg=CLOGO[code],ik=[...new Set(l.flatMap(c=>c.inks||[]))].slice(0,2).map(i=>(INKS[i]||[0,'#3a3150'])[1]);return `<button class="chap chapl" data-a="chap" data-s="${esc(code)}" aria-label="${esc(setName(code))}">${lg?`<img class="chapimg" decoding="async" src="${lg}" alt="">`:`<span class="chapgen${CHBG[code]?' chapc2':''}" style="--a:${ik[0]||'#3a3150'};--b:${ik[1]||ik[0]||'#1c1826'};${chBg(code)}">${pic(cover,'chapbg')}${CMARK[code]?mk(code):chapName(code)}</span>`}<span class="chapt"><small class="mut">${/^\d+$/.test(code)?'Chapitre '+esc(code):/^Q/.test(code)?'Quête '+esc(code.slice(1)):'Hors chapitre · '+esc(code)}</small>${progRows(l)}${val?`<small class="mut num cval">${E(val)}</small>`:''}</span></button>`}).join('');
   return (home?'':`<h2 class="ptitle">Collection</h2><p class="mut pdesc" style="font-size:14px">${t.n.toLocaleString('fr-FR')} cartes · ${t.u.toLocaleString('fr-FR')} uniques · ${E(t.v)}</p>`)+`
-  ${home?'':`<input class="in" type="search" placeholder="Chercher une carte dans tous les chapitres…" value="${esc(F.coll.q)}" data-f="coll" data-k="q" aria-label="Rechercher" style="margin-bottom:12px">`}
+  ${home?'':`<input class="in" type="search" placeholder="Chercher une carte…" value="${esc(F.coll.q)}" data-f="coll" data-k="q" aria-label="Rechercher" style="margin-bottom:12px">`}
   <div class="chaps">${rows}</div>`;
 }
 function progRows(l,big){const ln=l.filter(c=>hasV(c,0)),lf=l.filter(c=>hasV(c,1)),a=ln.filter(c=>cnt(c.id)[0]>0).length,b=lf.filter(c=>cnt(c.id)[1]>0).length,pc=(x,n)=>(n?x/n*100:0).toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1})+' %';
   const r=(lab,x,n,cls)=>`<div class="pr ${cls}"><div class="prh"><span class="prl">${lab}</span><span class="prn num"><b>${x}</b> / ${n}</span><span class="prp num">${pc(x,n)}</span></div><span class="prb"><i style="width:${(n?x/n*100:0).toFixed(2)}%"></i></span></div>`;
-  return `<div class="prog${big?' big':''}">${r('Normales',a,ln.length,'pn')}${r(FOIL+' Foils',b,lf.length,'pf')}</div>`}
+  return `<div class="prog${big?' big':''}">${ln.length||!lf.length?r('Normales',a,ln.length,'pn'):''}${lf.length?r(FOIL+' Foils',b,lf.length,'pf'):''}</div>`}
 function chapTools(f){
   const ljOn=CARDS.some(c=>c.lj),all=CARDS.filter(c=>c.name&&!c.stub&&chap(c)===f.set&&!(ljOn&&!c.lj&&!/^\d+$/.test(c.set)&&!owned(c.id)));
   const rs=Object.keys(RAR).filter(k=>all.some(c=>c.rar===k)),ik=Object.keys(INKS).filter(k=>all.some(c=>inkOf(c).includes(k)));
   const R=f.rars||[],I=f.inks||[];
   return `<div class="ifil cfil" style="--n:${Math.max(rs.length,ik.length,1)}">
-    <div class="irow" style="--c:${rs.length}">${rs.map(k=>`<button class="ib${R.includes(k)?' on':''}" data-a="cf" data-k="rars" data-v="${k}" aria-pressed="${R.includes(k)}" aria-label="${esc(RAR[k])}">${RIMG[k]?`<img src="${RIMG[k]}" alt="">`:esc(RAR[k][0])}</button>`).join('')}</div>
-    <div class="irow" style="--c:${ik.length}">${ik.map(k=>`<button class="ib ink${I.includes(k)?' on':''}" data-a="cf" data-k="inks" data-v="${k}" aria-pressed="${I.includes(k)}" aria-label="${esc(INKS[k][0])}">${iIcon(k,'')}</button>`).join('')}</div>
+    <div class="irow${R.length?'':' all'}" style="--c:${rs.length}">${rs.map(k=>`<button class="ib${R.includes(k)?' on':''}" data-a="cf" data-k="rars" data-v="${k}" aria-pressed="${R.includes(k)}" aria-label="${esc(RAR[k])}">${RIMG[k]?`<img src="${RIMG[k]}" alt="">`:esc(RAR[k][0])}</button>`).join('')}</div>
+    <div class="irow${I.length?'':' all'}" style="--c:${ik.length}">${ik.map(k=>`<button class="ib ink${I.includes(k)?' on':''}" data-a="cf" data-k="inks" data-v="${k}" aria-pressed="${I.includes(k)}" aria-label="${esc(INKS[k][0])}">${iIcon(k,'')}</button>`).join('')}</div>
     ${R.length||I.length?`<button class="lnk ctr" data-a="cfclear">Effacer les filtres</button>`:''}
   </div>`}
 function chapList(){const lj=CARDS.some(c=>c.lj),k=new Set();for(const c of CARDS){if(!c.name||c.stub)continue;if(lj&&!c.lj&&!/^\d+$/.test(c.set))continue;k.add(chap(c))}return [...k].sort(chapRecent)}
@@ -1611,7 +1621,7 @@ function dOwned(id,c){c=c||BY[id];if(!c||!c.name)return owned(id);let s=0;for(co
 const DV={tab:'deck',inks:[],rars:[],cost:'',type:'',iw:'',own:'',q:'',lim:60,coach:false,list:false};
 function nameCount(d,c){const fn=full(c);let n=0;for(const id in d.cards){const x=BY[id];if(x&&full(x)===fn)n+=d.cards[id]}return n}
 function hyp(k,n){if(k<=0)return 0;let p=1;for(let i=0;i<n;i++)p*=(60-k-i)/(60-i);return 1-p}
-function deckAlerts(d,s){const a=[];if(s.tot<60)a.push((60-s.tot)+' carte'+(60-s.tot>1?'s':'')+' à ajouter pour atteindre 60');if(s.inks.length>2)a.push(s.inks.length+' encres : 2 maximum');if(s.over.length)a.push('Plus de 4 exemplaires d\'une même carte (toutes versions confondues) : '+s.over.map(x=>{const c=CARDS.find(y=>y.name&&ckey(y)===x[0]);return c?full(c):x[0]}).join(', '));if(s.illegal.length)a.push(s.illegal.length+' carte(s) non légale(s) en '+(d.fmt==='inf'?'Infinity':'Core'));return a}
+function deckAlerts(d,s){const a=[];if(s.tot<60)a.push((60-s.tot)+' carte'+(60-s.tot>1?'s':'')+' à ajouter pour atteindre 60');if(s.inks.length>2)a.push(s.inks.length+' encres : 2 maximum');if(s.over.length)a.push('Plus de 4 exemplaires d\'une même carte (toutes versions confondues) : '+s.over.map(x=>{const c=CARDS.find(y=>y.name&&ckey(y)===x[0]);return c?full(c):x[0]}).join(', '));if(s.illegal.length)a.push(plur(s.illegal.length,'carte non légale','cartes non légales')+' en '+(d.fmt==='inf'?'Infinity':'Core'));return a}
 function inkDots(inks){return inks.map(i=>IIMG[i]?iIcon(i):`<span class="dot"></span>`).join('')}
 function coverOf(d){return Object.keys(d.cards).map(id=>BY[id]).filter(Boolean).sort((a,b)=>(unit(b.id,0)[0]-unit(a.id,0)[0])||((b.cost??0)-(a.cost??0)))[0]}
 function vDecks(){
@@ -1811,7 +1821,7 @@ function vSearch(){
   const res=sResults();
   if(SFres){
     return `<div class="dtop"><button class="x xc" data-a="sback" aria-label="Retour aux filtres">×</button><h2 style="font-size:20px;flex:1">${res.length.toLocaleString('fr-FR')} résultat${res.length>1?'s':''}</h2><button class="btn sm" data-a="sback">Filtres${sActive()?' ('+sActive()+')':''}</button></div>
-    ${res.length?`<div class="grid">${res.slice(0,SFlim).map(tiles).join('')}</div>${res.length>SFlim?`<button class="btn" style="width:100%;margin-top:8px" data-a="smore">Afficher plus (${res.length-SFlim})</button>`:''}`:`<div class="card empty"><p>Aucune carte ne correspond à ces filtres.</p><button class="btn" data-a="sback">Modifier les filtres</button></div>`}`;
+    ${res.length?`<div class="grid${SF.own==='0'?' nofade':''}">${res.slice(0,SFlim).map(tiles).join('')}</div>${res.length>SFlim?`<button class="btn" style="width:100%;margin-top:8px" data-a="smore">Afficher plus (${res.length-SFlim})</button>`:''}`:`<div class="card empty"><p>Aucune carte ne correspond à ces filtres.</p><button class="btn" data-a="sback">Modifier les filtres</button></div>`}`;
   }
   SFG={};let gi=0;
   const base=CARDS.filter(c=>c.name&&!c.stub);
@@ -1835,10 +1845,10 @@ function vSearch(){
   <input class="in sq" type="search" placeholder="Recherche" value="${esc(SF.q)}" data-sq="1" aria-label="Rechercher">
   <div class="sfh"><h3>Filtres</h3></div>
   ${sActive()?`<button class="lnk ctr big" data-a="sclear">Effacer tous les filtres</button>`:''}
-  <div class="seg2 wide">${[['','Toutes les cartes'],['1','Mes cartes'],['0','Manquantes']].map(([v,t])=>`<button class="${SF.own===v?'on':''}" data-a="sset" data-k="own" data-v="${v}">${t}</button>`).join('')}</div>
+  <div class="seg2 wide">${[['','Toutes'],['1','Mes cartes'],['0','Manquantes']].map(([v,t])=>`<button class="${SF.own===v?'on':''}" data-a="sset" data-k="own" data-v="${v}">${t}</button>`).join('')}</div>
   ${SF.own==='0'?`<div class="wv sfv"><button class="${SF.fv==='n'?'on':''}" data-a="sfv" data-v="n" aria-pressed="${SF.fv==='n'}">Normale</button><button class="wvf${SF.fv==='f'?' on':''}" data-a="sfv" data-v="f" aria-pressed="${SF.fv==='f'}">${FOIL} Foil</button></div>`:''}
   <label class="tgl"><span>Liste de souhaits uniquement</span><input type="checkbox" data-sb="wish"${SF.wish?' checked':''}><i></i></label>
-  ${sec('inks','Couleurs des encres',`<div class="hexes">${Object.keys(INKS).map(k=>`<button class="hex${SF.inks.includes(k)?' on':''}" data-a="sch" data-k="inks" data-v="${k}" style="--c:${INKS[k][1]}">${iIcon(k,'hi')}${INKS[k][0]}</button>`).join('')}</div>
+  ${sec('inks','Couleurs des encres',`<div class="hexes${SF.inks.length?'':' all'}">${Object.keys(INKS).map(k=>`<button class="hex${SF.inks.includes(k)?' on':''}" data-a="sch" data-k="inks" data-v="${k}" style="--c:${INKS[k][1]}">${iIcon(k,'hi')}${INKS[k][0]}</button>`).join('')}</div>
     <button class="lnk ctr" data-a="sallinks">${SF.inks.length===6?'Tout désélectionner':'Tout sélectionner'}</button>
     <label class="tgl"><span>Encrable uniquement</span><input type="checkbox" data-sb="iw"${SF.iw?' checked':''}><i></i></label>`,SF.inks.length+(SF.iw?1:0))}
   ${sec('type','Type',grp('types','',types),SF.types.length)}
@@ -1870,7 +1880,7 @@ function vWish(){
     <div class="wb"><button class="nm" data-a="card" data-id="${esc(x.id)}">${esc(full(x.c))}</button><div class="sub">${esc(x.c.set+'-'+x.c.num)} · ${rIcon(x.c.rar)}${esc(RAR[x.c.rar]||'')}</div>
       ${x.v==='both'?`<div class="wv"><button class="${x.f?'':'on'}" data-a="wf" data-id="${esc(x.id)}" data-v="0">Normale</button><button class="${x.f?'on':''} wvf" data-a="wf" data-id="${esc(x.id)}" data-v="1">${FOIL} Foil</button></div>`:`<div class="sub">${x.v==='foil'?FOIL+' Foil uniquement':'Normale uniquement'}</div>`}
       <div class="wp"><div><small>${x.lo!=null?'Prix le plus bas':'Moyenne 30 j'}</small><b class="num">${x.p!=null?E(x.p):'—'}</b>${x.lo!=null&&x.avg!=null?`<small class="wavg">moyenne 30 j ${E(x.avg)}</small>`:''}</div><label><small>Mon prix ${infB("Le prix maximum que tu veux payer. Vert quand la carte est en vente à ce prix ou moins cher.")}</small><span class="wtin"><input class="in num" type="number" inputmode="decimal" min="0" step="0.5" placeholder="—" value="${x.t!=null?x.t:''}" data-wt="${esc(x.id)}" aria-label="Prix que je veux payer"><i>€</i></span></label></div>
-      ${lab?`<div class="wst">${lab}</div>`:''}${x.c.cm?`<a class="wfr" href="${esc(cmFr(x.c,x.f,x.t))}" target="_blank" rel="noopener">🇫🇷 Offres en français · vendeurs FR</a>`:''}</div>
+      ${lab?`<div class="wst">${lab}</div>`:''}${x.c.cm?`<a class="wfr" href="${esc(cmFr(x.c,x.f,x.t))}" target="_blank" rel="noopener">🇫🇷 Voir les offres FR</a>`:''}</div>
     <button class="wx xc" data-a="wdel" data-id="${esc(x.id)}" aria-label="Retirer de la liste">×</button></div>`}).join('');
   return `<div class="wsum"><div><b class="num">${nOk}</b><small>au bon prix</small></div><div><b class="num">${it.length}</b><small>souhaitées</small></div><div><b class="num">${E(tot)}</b><small>au prix actuel</small></div></div>
   ${nT&&!ST.cfg.notif?`<button class="btn" style="display:flex;margin:0 auto 12px" data-a="notifon">🔔 Me prévenir quand une carte est à mon prix</button>`:''}
@@ -2333,6 +2343,7 @@ const num=v=>{v=String(v).trim().replace(/\s/g,'').replace(',','.');return v==='
 /* ---------- actions ---------- */
 function setQty(id,f,d){const k=ST.coll[id]||(ST.coll[id]=[0,0]);k[f]=Math.max(0,k[f]+d);if(!k[0]&&!k[1])delete ST.coll[id];save('coll');render()}
 function deckQty(id,d){const dk=ST.decks[deckId];if(!dk)return;if(d>0&&BY[id]){const k=ckey(BY[id]);let t=0;for(const j in dk.cards)if(BY[j]&&ckey(BY[j])===k)t+=dk.cards[j];if(t+d>4){toast('4 exemplaires maximum par carte, toutes versions confondues');return}}dk.cards[id]=Math.max(0,(dk.cards[id]||0)+d);if(!dk.cards[id])delete dk.cards[id];dk.upd=Date.now();save('decks');render()}
+function plur(n,a,b){return n+' '+(n>1?b:a)}
 function newDeck(name,cards){const id='d'+Date.now().toString(36);ST.decks[id]={id,name:name||'Nouveau deck',cards:cards||{},upd:Date.now()};save('decks');deckId=id;return id}
 let FUZ=null;
 function fuzIdx(){if(FUZ&&FUZ.n===CARDS.length)return FUZ;const m={};const put=(k,c)=>{k=nrm(k);if(k&&(!m[k]||(/^\d+$/.test(c.set)&&!/^\d+$/.test(m[k].set))))m[k]=c};
@@ -2391,7 +2402,7 @@ document.addEventListener('click',e=>{
   else if(a==='metaadd')sheetModal(`<div class="shd"><h2>Coller un deck méta ${infB("Noms en français ou en anglais. Tu peux coller plusieurs decks d'un coup : mets le nom de chaque deck sur une ligne avant sa liste.")}</h2><button class="x xc" data-a="close" aria-label="Fermer">×</button></div><input class="in" id="mname" placeholder="Nom (ex. Émeraude/Acier Évasif, 1er Challenge Lyon)" style="margin:8px 0"><select class="in" id="mfmt" style="margin-bottom:8px"><option value="core">Core</option><option value="inf">Infinity</option></select><button class="btn" style="width:100%;margin-bottom:8px" data-a="metaclip">📋 Coller depuis le presse-papiers</button><textarea class="in" id="mlist" style="min-height:220px" placeholder="4 Elsa - Spirit of Winter&#10;4 Tipo - Growing Son&#10;…"></textarea><button class="btn pri" style="margin-top:8px;width:100%" data-a="metasave">Ajouter à la bibliothèque</button>`);
   else if(a==='metasave'){const ds=parseDecks($('#mlist').value).filter(d=>d.n>=20);if(!ds.length)return toast('Liste non reconnue : une carte par ligne, « 4 Nom - Version »');ST.meta=ST.meta||[];const nm0=$('#mname').value.trim(),fmt=$('#mfmt').value;let miss=[];
     ds.forEach((d,k)=>{ST.meta.push({id:'m'+Date.now().toString(36)+k,name:(ds.length===1&&nm0)||d.title||(nm0?nm0+' '+(k+1):deckInks(d.cards).map(i=>(INKS[i]||[i])[0]).join('/')),fmt,cards:d.cards,date:today()});miss=miss.concat(d.miss)});save('meta');
-    sheetModal(`<div class="shd"><h2>${ds.length} deck${ds.length>1?'s':''} ajouté${ds.length>1?'s':''}</h2><button class="x xc" data-a="close" aria-label="Fermer">×</button></div>${ds.map(d=>`<div class="it" style="grid-template-columns:auto minmax(0,1fr) auto"><span class="dinks">${inkDots(deckInks(d.cards))}</span><b class="nm">${esc(d.title||'Deck')}</b><span class="num ${d.n===60?'up':''}">${d.n} cartes</span></div>`).join('')}${miss.length?`<p class="mut" style="font-size:14px;margin-top:8px"><b class="dn">${miss.length} carte(s) non reconnue(s) :</b> ${esc([...new Set(miss)].slice(0,12).join(', '))}</p>`:'<p class="up" style="margin-top:8px">Toutes les cartes ont été reconnues.</p>'}<div class="btns" style="margin-top:8px"><button class="btn pri" data-a="metaadd">Ajouter d'autres decks</button><button class="btn" data-a="close">Terminé</button></div>`);render()}
+    sheetModal(`<div class="shd"><h2>${ds.length} deck${ds.length>1?'s':''} ajouté${ds.length>1?'s':''}</h2><button class="x xc" data-a="close" aria-label="Fermer">×</button></div>${ds.map(d=>`<div class="it" style="grid-template-columns:auto minmax(0,1fr) auto"><span class="dinks">${inkDots(deckInks(d.cards))}</span><b class="nm">${esc(d.title||'Deck')}</b><span class="num ${d.n===60?'up':''}">${d.n} cartes</span></div>`).join('')}${miss.length?`<p class="mut" style="font-size:14px;margin-top:8px"><b class="dn">${plur(miss.length,'carte non reconnue','cartes non reconnues')} :</b> ${esc([...new Set(miss)].slice(0,12).join(', '))}</p>`:'<p class="up" style="margin-top:8px">Toutes les cartes ont été reconnues.</p>'}<div class="btns" style="margin-top:8px"><button class="btn pri" data-a="metaadd">Ajouter d'autres decks</button><button class="btn" data-a="close">Terminé</button></div>`);render()}
   else if(a==='metaclip'){(async()=>{try{const t=await navigator.clipboard.readText();$('#mlist').value=t;toast('Liste collée')}catch(e){toast('Appuie longuement dans la zone pour coller')}})()}
   else if(a==='metadel'){ST.meta=(ST.meta||[]).filter(m=>m.id!==id);save('meta');render()}
   else if(a==='wish'){ST.wish=ST.wish||{};if(ST.wish[id])delete ST.wish[id];else ST.wish[id]={f:b.dataset.f!==''&&b.dataset.f!=null?+b.dataset.f:fvOf(BY[id])==='foil'?1:0};save('wish');render()}
@@ -2458,11 +2469,11 @@ document.addEventListener('click',e=>{
   else if(a==='deldeck2'){if(!DELID||!ST.decks[DELID])return closeSheet();delete ST.decks[DELID];if(deckId===DELID)deckId=null;DELID=null;save('decks');closeSheet();render()}
   else if(a==='exportdeck'){const d=ST.decks[deckId];copy(Object.keys(d.cards).map(i=>d.cards[i]+' '+(BY[i]?full(BY[i]):i)).join('\n'),'Liste copiée')}
   else if(a==='importdeck')sheetModal(`<div class="shd"><h2>Importer une liste</h2><button class="x xc" data-a="close" aria-label="Fermer">×</button></div><input class="in" id="ldn" placeholder="Nom du deck" style="margin:8px 0"><textarea class="in" id="ldl" placeholder="4 Elsa - Spirit of Winter&#10;3 Tipo - Growing Son"></textarea><button class="btn pri" data-a="importdeck2">Créer le deck</button>`);
-  else if(a==='importdeck2'){const r=parseList($('#ldl').value);newDeck($('#ldn').value.trim()||'Deck importé',r.cards);closeSheet();view='decks';render();toast(r.miss.length?r.miss.length+' carte(s) non reconnue(s) : '+r.miss.slice(0,3).join(', '):'Deck créé')}
+  else if(a==='importdeck2'){const r=parseList($('#ldl').value);newDeck($('#ldn').value.trim()||'Deck importé',r.cards);closeSheet();view='decks';render();toast(r.miss.length?plur(r.miss.length,'carte non reconnue','cartes non reconnues')+' : '+r.miss.slice(0,3).join(', '):'Deck créé')}
   else if(a==='todeck'){const dk=ST.decks[$('#tdeck').value];if(dk){dk.cards[id]=(dk.cards[id]||0)+1;dk.upd=Date.now();save('decks');toast('Ajoutée à '+dk.name)}}
   else if(a==='ord'){const o=ST.cfg.order,i=+b.dataset.i,j=i+(+b.dataset.d);if(j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];save('cfg');render()}
   else if(a==='csvpaste'){importColl($('#csvt').value,$('#repl').checked)}
-  else if(a==='bulk'){let n=0,bad=0;const d=today();for(const ln of $('#bulk').value.split(/\r?\n/)){const p=ln.split(/[;\t]/).map(x=>x.trim());if(p.length<4)continue;const set=String(parseInt(p[0])||p[0]),idx=set+'-'+p[1].replace(/^0+(?=\d)/,''),s=p[2].toLowerCase(),v=num(p[3]),f=p[4]==='1'?1:0;if(!MAN.includes(s)||v==null||v===undefined){bad++;continue}const pr=ST.prices[idx]||(ST.prices[idx]={});(pr[s]=pr[s]||[null,null])[f]=v;(pr.h=pr.h||[]).push([d,s,f,v]);if(pr.h.length>30)pr.h.splice(0,pr.h.length-30);n++}save('prices');toast(n+' prix enregistrés'+(bad?', '+bad+' ligne(s) ignorée(s)':''));render()}
+  else if(a==='bulk'){let n=0,bad=0;const d=today();for(const ln of $('#bulk').value.split(/\r?\n/)){const p=ln.split(/[;\t]/).map(x=>x.trim());if(p.length<4)continue;const set=String(parseInt(p[0])||p[0]),idx=set+'-'+p[1].replace(/^0+(?=\d)/,''),s=p[2].toLowerCase(),v=num(p[3]),f=p[4]==='1'?1:0;if(!MAN.includes(s)||v==null||v===undefined){bad++;continue}const pr=ST.prices[idx]||(ST.prices[idx]={});(pr[s]=pr[s]||[null,null])[f]=v;(pr.h=pr.h||[]).push([d,s,f,v]);if(pr.h.length>30)pr.h.splice(0,pr.h.length-30);n++}save('prices');toast(n+' prix enregistrés'+(bad?', '+plur(bad,'ligne ignorée','lignes ignorées'):''));render()}
   else if(a==='backup')copy(JSON.stringify({app:'grimoire',v:1,coll:ST.coll,decks:ST.decks,prices:ST.prices,cfg:ST.cfg}),'Sauvegarde copiée');
   else if(a==='restore'){try{const j=JSON.parse($('#rest').value);if(j.app!=='grimoire')throw 0;for(const k of KEYS)if(j[k]){ST[k]=k==='cfg'?{...DEF,...j[k]}:j[k];save(k)}toast('Sauvegarde restaurée');render()}catch(e){toast('Sauvegarde illisible')}}
 });
