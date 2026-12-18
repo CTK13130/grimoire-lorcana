@@ -900,7 +900,8 @@ html.lowfx .oke svg{animation:none}
 .bkc .bkw{display:flex;width:100%;justify-content:center}
 .bkf{display:grid;gap:4px;justify-items:center;text-align:center}
 .bkf b{font-size:16px;word-break:break-word}
-.bkf small{font-size:14px}
+.bkf small{font-size:14px;display:grid;gap:4px;justify-items:center}
+.bkf .bkd{font-size:12px;color:var(--mut);word-break:break-word;max-width:100%}
 .bkh{font-size:14px;text-align:center;margin:8px 0 4px}
 .bkq{text-align:center;font-weight:600;margin:0 0 8px}
 .bkc details.upx{margin-top:12px}
@@ -1016,13 +1017,13 @@ function bkSum(j){const c=j.coll||{};let n=0;for(const v of Object.values(c))n+=
 function bkWhen(t){const d=new Date(t),h=d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});return d.toDateString()===new Date().toDateString()?'aujourd\u2019hui à '+h:'le '+d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' à '+h}
 function bkStatus(){const b=bkGet()||{};
   if(b.err==='acces')return `<span class="stt ko"><i></i>Accès perdu : touche « Changer » et choisis à nouveau le fichier</span>`;
-  if(b.err)return `<span class="stt ko"><i></i>Échec ${b.errAt?bkWhen(b.errAt):''}${b.ok?' · dernière réussie '+bkWhen(b.ok):''}</span>`;
+  if(b.err)return `<span class="stt ko"><i></i>Échec ${b.errAt?bkWhen(b.errAt):''}${b.ok?' · dernière réussie '+bkWhen(b.ok):''}</span>${b.msg?`<span class="bkd">Détail : ${esc(b.msg)}</span>`:''}`;
   return b.ok?`<span class="stt ok"><i></i>Faite ${bkWhen(b.ok)}</span>`:`<span class="stt warn"><i></i>En attente</span>`}
 function bkPaint(){const e=document.getElementById('bkst');if(e)e.innerHTML=bkStatus()}
 async function bkWrite(force){const P=BKP(),b=bkGet();if(!P||!b||!b.uri||BK.busy)return false;
   const body=bkData(),txt=JSON.stringify(body),h=bkHash(JSON.stringify({...body,t:0}));if(!force&&b.h===h&&!b.err)return true;
   BK.busy=true;try{await P.ecrire({uri:b.uri,texte:txt});bkSet({...bkGet(),h,ok:Date.now(),err:null});return true}
-  catch(e){const m=String(e&&(e.code||e.message)||e),ac=/ACCES|acces|permission|denied/i.test(m);bkSet({...bkGet(),err:ac?'acces':'ecriture',errAt:Date.now(),msg:m.slice(0,120)});
+  catch(e){const m=((e&&e.message)||String(e))+(e&&e.code?' ['+e.code+']':''),ac=/ACCES|acces|permission|denied/i.test(m);bkSet({...bkGet(),err:ac?'acces':'ecriture',errAt:Date.now(),msg:m.slice(0,200)});
     if(force)toast(ac?'Accès perdu : choisis à nouveau le fichier':'Sauvegarde impossible pour le moment');return false}
   finally{BK.busy=false;bkPaint()}}
 function bkSoon(){try{if(!bkGet())return;clearTimeout(BK.tm);BK.tm=setTimeout(()=>{BK.tm=null;bkWrite(false)},15000)}catch(e){}}
