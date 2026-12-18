@@ -28,5 +28,22 @@ if "registerPlugin(SauvegardePlugin.class)" not in txt:
         sys.exit("MainActivity a déjà un onCreate : à adapter à la main")
     txt = txt[:m.end()] + hook + rest.lstrip()
     main.write_text(txt, encoding="utf-8")
+# Android 11+ : sans déclaration, l'appli peut « perdre de vue » Google Drive après un redémarrage
+# (erreur « No content provider » à l'écriture). On déclare Drive et tous les services de fichiers.
+man = root / "app/src/main/AndroidManifest.xml"
+mx = man.read_text(encoding="utf-8")
+QUERIES = (
+    '        <provider android:authorities="com.google.android.apps.docs.storage" />\n'
+    '        <package android:name="com.google.android.apps.docs" />\n'
+    '        <intent>\n            <action android:name="android.content.action.DOCUMENTS_PROVIDER" />\n        </intent>\n'
+)
+if "com.google.android.apps.docs.storage" not in mx:
+    if "<queries>" in mx:
+        mx = mx.replace("<queries>", "<queries>\n" + QUERIES, 1)
+    else:
+        mx = mx.replace("</manifest>", "    <queries>\n" + QUERIES + "    </queries>\n</manifest>", 1)
+    man.write_text(mx, encoding="utf-8")
+print("visibilité Drive déclarée :", "com.google.android.apps.docs.storage" in man.read_text(encoding="utf-8"))
+
 print(f"module Sauvegarde ajouté ({pkg})")
 print(main.read_text(encoding="utf-8"))
