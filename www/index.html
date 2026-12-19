@@ -905,6 +905,8 @@ html.lowfx .oke svg{animation:none}
 .bkh{font-size:14px;text-align:center;margin:8px 0 4px}
 .bkq{text-align:center;font-weight:600;margin:0 0 8px}
 .bkc details.upx{margin-top:12px}
+.cfil .cown{margin-top:16px}
+.cfil .sfv{margin-top:8px}
 /* bulle tutoriel : titres centrés façon grimoire, étapes d'une ligne, séparateurs dorés */
 .tipb.tut{max-width:min(290px,calc(100vw - 24px))!important;padding:14px 16px;text-align:center;text-wrap:pretty}
 .tipb .tuh{display:block;font:700 12px/1.2 'GLTitle',Cinzel,Georgia,serif;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin:0 0 8px}
@@ -1355,7 +1357,7 @@ function filtered(ctx){
     if(ljOn&&!c.lj&&!/^\d+$/.test(c.set)&&!owned(c.id))return false;
     if(VARB().has(c.id)&&!owned(c.id))return false;
     if(f.own==='1'&&!owned(c.id))return false;
-    if(f.own==='0'&&owned(c.id))return false;
+    if(f.own==='0'){const k=cnt(c.id);if(f.fv==='n'?(!hasV(c,0)||k[0]>0):f.fv==='f'?(!hasV(c,1)||k[1]>0):k[0]+k[1]>0)return false}
     if(f.ink&&!inkOf(c).includes(f.ink))return false;
     if(f.core==='1'&&c.core===false)return false;
     if(f.set&&chap(c)!==f.set)return false;
@@ -1651,11 +1653,13 @@ function chapTools(f){
   return `<div class="ifil cfil" style="--n:${Math.max(rs.length,ik.length,1)}">
     <div class="irow${R.length?'':' all'}" style="--c:${rs.length}">${rs.map(k=>`<button class="ib${R.includes(k)?' on':''}" data-a="cf" data-k="rars" data-v="${k}" aria-pressed="${R.includes(k)}" aria-label="${esc(RAR[k])}">${RIMG[k]?`<img src="${RIMG[k]}" alt="">`:esc(RAR[k][0])}</button>`).join('')}</div>
     <div class="irow${I.length?'':' all'}" style="--c:${ik.length}">${ik.map(k=>`<button class="ib ink${I.includes(k)?' on':''}" data-a="cf" data-k="inks" data-v="${k}" aria-pressed="${I.includes(k)}" aria-label="${esc(INKS[k][0])}">${iIcon(k,'')}</button>`).join('')}</div>
-    ${R.length||I.length?`<button class="lnk ctr" data-a="cfclear">Effacer les filtres</button>`:''}
+    <div class="seg2 wide cown" role="group" aria-label="Cartes">${[['','Toutes'],['1','Mes cartes'],['0','Manquantes']].map(([v,t])=>`<button class="${(f.own||'')===v?'on':''}" data-a="cown" data-v="${v}" aria-pressed="${(f.own||'')===v}">${t}</button>`).join('')}</div>
+    ${f.own==='0'?`<div class="wv sfv"><button class="${f.fv==='n'?'on':''}" data-a="cfv" data-v="n" aria-pressed="${f.fv==='n'}">Normale</button><button class="wvf${f.fv==='f'?' on':''}" data-a="cfv" data-v="f" aria-pressed="${f.fv==='f'}">${FOIL} Foil</button></div>`:''}
+    ${R.length||I.length||f.own?`<button class="lnk ctr" data-a="cfclear">Effacer les filtres</button>`:''}
   </div>`}
 function chapList(){const lj=CARDS.some(c=>c.lj),k=new Set();for(const c of CARDS){if(!c.name||c.stub)continue;if(lj&&!c.lj&&!/^\d+$/.test(c.set))continue;k.add(chap(c))}return [...k].sort(chapRecent)}
 function chapStep(d){const l=chapList(),i=l.indexOf(F.coll.set);if(i<0||l.length<2)return false;const j=(i+d+l.length)%l.length;F.coll.set=l[j];F.coll.q='';window.scrollTo(0,0);render();return true}
-function chapBack(){F.coll.set='';F.coll.q='';F.coll.rars=[];F.coll.inks=[];const fr=F.coll.from;F.coll.from='';window.scrollTo(0,0);if(fr==='home')go('home');else render()}
+function chapBack(){F.coll.set='';F.coll.q='';F.coll.rars=[];F.coll.inks=[];F.coll.own='';F.coll.fv='';const fr=F.coll.from;F.coll.from='';window.scrollTo(0,0);if(fr==='home')go('home');else render()}
 function vColl(){
   if(!F.coll.set&&!F.coll.q.trim())return vChapters();
   const l=filtered('coll'),f=F.coll;
@@ -1663,7 +1667,7 @@ function vColl(){
   return `${f.set?`<div class="chhd">${CMARK[f.set]?(()=>{const ar=CMAR[f.set]||2;let w=Math.sqrt(19000*ar),h=w/ar;if(h>110){h=110;w=h*ar}if(w>260){w=260;h=w/ar}return `<img class="chlogo" decoding="async" src="${CMARK[f.set]}" alt="${esc(setName(f.set))}" style="width:${Math.round(w)}px;height:${Math.round(h)}px">`})():`<h2 style="font-size:20px;margin:0;text-align:center">${esc(setName(f.set))}</h2>`}${tip}</div>`:'<div style="display:flex;align-items:center;gap:8px"><h2 style="font-size:20px;flex:1;text-align:center">Recherche</h2></div>'}${f.set?'':filtersUI('coll')}
   ${f.set?'':`<p class="mut" style="font-size:14px;margin:0 0 8px">${l.length.toLocaleString('fr-FR')} cartes</p>`}
   <div class="vsw" role="group" aria-label="Affichage"><button class="vb${f.grid?' on':''}" data-a="view" data-g="1" aria-label="Grille d'images" aria-pressed="${!!f.grid}"><i class="vi vi-g"></i><i class="vi-e"></i></button><button class="vb${f.grid?'':' on'}" data-a="view" data-g="0" aria-label="Liste" aria-pressed="${!f.grid}"><i class="vi vi-l"></i></button></div>${f.set?chapTools(f):''}
-  ${l.length?(f.grid?`<div class="grid">${l.slice(0,f.lim).map(tiles).join('')}</div>${l.length>f.lim?`<button class="btn" style="width:100%;margin-top:8px" data-a="more" data-c="coll">Afficher plus (${l.length-f.lim})</button>`:''}`:`<div class="list">${l.slice(0,f.lim).map(c=>row(c,'coll')).join('')}${l.length>f.lim?`<button class="more" data-a="more" data-c="coll">Afficher plus (${l.length-f.lim})</button>`:''}</div>`):`<div class="card empty"><p>Aucune carte ne correspond.${CARDS.length?'':' Importe ta collection dans Réglages.'}</p></div>`}`;
+  ${l.length?(f.grid?`<div class="grid${f.set&&f.own==='0'?' nofade':''}">${l.slice(0,f.lim).map(tiles).join('')}</div>${l.length>f.lim?`<button class="btn" style="width:100%;margin-top:8px" data-a="more" data-c="coll">Afficher plus (${l.length-f.lim})</button>`:''}`:`<div class="list">${l.slice(0,f.lim).map(c=>row(c,'coll')).join('')}${l.length>f.lim?`<button class="more" data-a="more" data-c="coll">Afficher plus (${l.length-f.lim})</button>`:''}</div>`):`<div class="card empty"><p>Aucune carte ne correspond.${CARDS.length?'':' Importe ta collection dans Réglages.'}</p></div>`}`;
 }
 function deckStats(d){
   const ids=Object.keys(d.cards).filter(id=>d.cards[id]>0);
@@ -2441,9 +2445,11 @@ document.addEventListener('click',e=>{
   else if(a==='otacheck'){otaCheck(true)}
   else if(a==='otareset'){try{localStorage.removeItem('grim:otaDate')}catch(e){}idb.set('ota',null).then(()=>location.reload())}
   else if(a==='cf'){const k=b.dataset.k,v=b.dataset.v,arr=F.coll[k]=F.coll[k]||[];const i=arr.indexOf(v);if(i>=0)arr.splice(i,1);else arr.push(v);F.coll.lim=240;render()}
-  else if(a==='cfclear'){F.coll.rars=[];F.coll.inks=[];render()}
+  else if(a==='cfclear'){F.coll.rars=[];F.coll.inks=[];F.coll.own='';F.coll.fv='';render()}
+  else if(a==='cown'){F.coll.own=b.dataset.v;if(b.dataset.v!=='0')F.coll.fv='';F.coll.lim=240;render()}
+  else if(a==='cfv'){F.coll.fv=F.coll.fv===b.dataset.v?'':b.dataset.v;F.coll.lim=240;render()}
   else if(a==='dfmt'){const d=ST.decks[deckId];if(d){d.fmt=b.dataset.v==='inf'?'inf':'core';d.upd=Date.now();save('decks');render()}}
-  else if(a==='chap'){F.coll.from=view;F.coll.set=b.dataset.s;F.coll.q='';F.coll.own='';F.coll.sort='set';F.coll.lim=240;F.coll.grid=1;if(view!=='coll'){view='coll'}window.scrollTo(0,0);render()}
+  else if(a==='chap'){F.coll.from=view;F.coll.set=b.dataset.s;F.coll.q='';F.coll.own='';F.coll.fv='';F.coll.sort='set';F.coll.lim=240;F.coll.grid=1;if(view!=='coll'){view='coll'}window.scrollTo(0,0);render()}
   else if(a==='chapback')chapBack();
   else if(a==='coset'){CO[b.dataset.k]=b.dataset.v;render()}
   else if(a==='coink'){const v=b.dataset.v,l=[CO.i1,CO.i2].filter(Boolean);const i=l.indexOf(v);if(i>=0)l.splice(i,1);else{l.push(v);if(l.length>2)l.shift()}CO.i1=l[0]||'';CO.i2=l[1]||'';render()}
