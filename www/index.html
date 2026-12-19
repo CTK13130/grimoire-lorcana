@@ -906,6 +906,7 @@ html.lowfx .oke svg{animation:none}
 .bkq{text-align:center;font-weight:600;margin:0 0 8px}
 .bkc details.upx{margin-top:12px}
 .cfil .cown{margin-top:16px}
+.wcsv{display:flex;margin:0 auto 16px}
 .cfil .sfv{margin-top:8px}
 /* bulle tutoriel : titres centrés façon grimoire, étapes d'une ligne, séparateurs dorés */
 .tipb.tut{max-width:min(290px,calc(100vw - 24px))!important;padding:14px 16px;text-align:center;text-wrap:pretty}
@@ -1934,6 +1935,16 @@ function vMkt(){
   const seg=`<div class="seg2 wide" style="margin-bottom:16px"><button class="${MK.tab==='wish'?'on':''}" data-a="mktab" data-v="wish">Liste de souhaits</button><button class="${MK.tab==='coll'?'on':''}" data-a="mktab" data-v="coll">Cotes de ma collection</button></div>`;
   return `<h2 class="ptitle">Souhaits</h2>${seg}${MK.tab==='coll'?vMktColl():vWish()}`}
 function cmFr(c,f,t){const b=c.cm.replace(/cardmarket\.com\/(?:[a-z]{2}\/)?Lorcana\//,'cardmarket.com/fr/Lorcana/').split('?')[0];return b+'?language=2&sellerCountry=12&isFoil='+(f?'Y':'N')}
+/* liste de souhaits au format CSV (mêmes colonnes que collection.csv, puis les prix) */
+function csvQ(v){v=v==null?'':String(v);return /[",;\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+function wishCSV(){const H=['Set Number','Card Number','Variant','Count','Name','Color','Rarity','Prix souhaité','Prix le plus bas','Moyenne 30 j','Cardmarket'];
+  const p2=x=>x!=null&&isFinite(x)?(+x).toFixed(2):'';
+  const it=Object.keys(ST.wish||{}).filter(id=>BY[id]).map(id=>{const c=BY[id],w=wObj(id),v=fvOf(c),f=v==='foil'?1:v==='normal'?0:(w.f?1:0),u=unit(id,f),
+    lo=(()=>{const a=f?c.cmlf:c.cml,b=f?c.cml:c.cmlf;return a!=null?a:(v!=='both'&&b!=null?b:null)})();
+    return {c,r:[/^\d+$/.test(c.set)?String(c.set).padStart(3,'0'):c.set,c.num,f?'foil':'normal',1,full(c),inkOf(c).map(k=>(INKS[k]||[k])[0]).join(' / '),RAR[c.rar]||c.rar||'',w.t>0?p2(w.t):'',p2(lo),u[1]?p2(u[0]):'',c.cm?cmCardUrl(c,f):'']}});
+  const rk=c=>/^\d+$/.test(c.set)?0:1;
+  it.sort((a,b)=>rk(a.c)-rk(b.c)||(rk(a.c)?String(a.c.set).localeCompare(String(b.c.set)):(+a.c.set)-(+b.c.set))||(parseInt(a.c.num)||0)-(parseInt(b.c.num)||0));
+  return {n:it.length,txt:[H,...it.map(x=>x.r)].map(r=>r.map(csvQ).join(',')).join('\n')}}
 function vWish(){
   const ids=Object.keys(ST.wish||{}).filter(id=>BY[id]);
   if(!ids.length)return `<p class="mut" style="text-align:center;font-size:14px;margin:24px 0">Touche le ♡ d'une carte pour la retrouver ici.</p>`;
@@ -1950,6 +1961,7 @@ function vWish(){
     <button class="wx xc" data-a="wdel" data-id="${esc(x.id)}" aria-label="Retirer de la liste">×</button></div>`}).join('');
   return `<div class="wsum"><div><b class="num">${nOk}</b><small>au bon prix</small></div><div><b class="num">${it.length}</b><small>souhaitées</small></div><div><b class="num">${E(tot)}</b><small>au prix actuel</small></div></div>
   ${nT&&!ST.cfg.notif?`<button class="btn" style="display:flex;margin:0 auto 12px" data-a="notifon">🔔 Me prévenir quand une carte est à mon prix</button>`:''}
+  <button class="btn wcsv" data-a="wcsv">Copier la liste (CSV)</button>
   <div class="wl">${rows}</div>`}
 function hDelta(id){const h=HIST[id]||[];if(h.length<2)return {n:null,f:null,since:null};const a=h[h.length-2],b=h[h.length-1];
   return {n:a[1]!=null&&b[1]!=null?b[1]-a[1]:null,f:a[2]!=null&&b[2]!=null?b[2]-a[2]:null,pn:a[1],pf:a[2],since:a[0]}}
@@ -2445,6 +2457,7 @@ document.addEventListener('click',e=>{
   else if(a==='otacheck'){otaCheck(true)}
   else if(a==='otareset'){try{localStorage.removeItem('grim:otaDate')}catch(e){}idb.set('ota',null).then(()=>location.reload())}
   else if(a==='cf'){const k=b.dataset.k,v=b.dataset.v,arr=F.coll[k]=F.coll[k]||[];const i=arr.indexOf(v);if(i>=0)arr.splice(i,1);else arr.push(v);F.coll.lim=240;render()}
+  else if(a==='wcsv'){const r=wishCSV();copy(r.txt,`Liste copiée (${plur(r.n,'carte','cartes')})`)}
   else if(a==='cfclear'){F.coll.rars=[];F.coll.inks=[];F.coll.own='';F.coll.fv='';render()}
   else if(a==='cown'){F.coll.own=b.dataset.v;if(b.dataset.v!=='0')F.coll.fv='';F.coll.lim=240;render()}
   else if(a==='cfv'){F.coll.fv=F.coll.fv===b.dataset.v?'':b.dataset.v;F.coll.lim=240;render()}
