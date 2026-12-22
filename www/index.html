@@ -948,6 +948,20 @@ html.lowfx .oke svg{animation:none}
 .rch span{min-width:0}
 .rch b{font:700 12px/20px 'GLSans',Poppins,sans-serif;letter-spacing:0;min-width:20px;padding:0 6px;border-radius:99px;background:var(--goldbg);color:var(--gold)}
 .vsw+.rch{margin-top:4px}
+/* trier les résultats */
+.rtools{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}
+.rtools .vsw{margin:0}
+.srtb{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:var(--pan);color:var(--ink);font:500 14px/1 'GLSans',Poppins,sans-serif;white-space:nowrap}
+.srtb b{font-weight:700;color:var(--gold)}
+.srtb .srta{font-style:normal;font-weight:700;color:var(--gold)}
+.srtb.on{border-color:var(--gold);background:var(--goldbg)}
+.srtp{display:grid;gap:12px;margin:0 0 8px;padding:12px;border-radius:16px;border:1px solid color-mix(in srgb,var(--gold) 34%,transparent);background:var(--panG);box-shadow:var(--sh)}
+.srtg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.srtg .tb{min-height:40px;padding:6px 4px;font-size:13px}
+.srtd{margin:0}
+.cap b.pv,.crm .pv{background:var(--pan2);color:var(--ink);border-radius:99px;padding:0 8px;font-weight:700}
+.crm .pv{display:inline-block;margin-top:4px;font-size:12px;line-height:20px}
+.srtp+.rch,.rtools+.rch{margin-top:8px}
 .impg{display:flex;width:100%;justify-content:center;margin-top:8px}
 .cfil .sfv{margin-top:8px}
 /* bulle tutoriel : titres centrés façon grimoire, étapes d'une ligne, séparateurs dorés */
@@ -1677,7 +1691,7 @@ function ownOk(c,own,fv){if(own==='1')return owned(c.id);
   if(own==='0'){const k=cnt(c.id);return !(fv==='n'?(!hasV(c,0)||k[0]>0):fv==='f'?(!hasV(c,1)||k[1]>0):k[0]+k[1]>0)}
   if(own==='g'){if(!goals().length)return true;const m=missOf(c);return !!m&&(fv==='n'?m[0]>0:fv==='f'?m[1]>0:m[0]+m[1]>0)}
   return true}
-function tile(c,v){const k0=cnt(c.id),k=v===0?[k0[0],0]:v===1?[0,k0[1]]:k0;return `<div class="cell"><button class="tile${k[0]+k[1]?'':' no'}" data-a="card" data-id="${esc(c.id)}"${v!=null?` data-v="${v}"`:''} aria-label="${esc(full(c))}${v===0?' (normale)':v===1?' (foil)':''}">${face(c)}${pic(c)}${c.eo?'<span class="vo">EN</span>':''}</button><div class="cap">${v!=null?`<span class="vlab${v?' f':''}${k[v]?' has':''}">${v?FOIL+'Foil':'Normale'}${k[v]?` <b>×${k[v]}</b>`:''}</span>`:`${k[0]?`<b>×${k[0]}</b>`:''}${k[1]?`<b class="fo">${FOIL}${k[1]}</b>`:''}`}${(()=>{const m=missOf(c);if(!m)return '';const a=v===1?0:m[0],b=v===0?0:m[1],ta=v===1?0:m[2][0],tb=v===0?0:m[2][1];if(!ta&&!tb)return '';if(!a&&!b)return '<b class="mq ok" aria-label="Objectif atteint">✓</b>';return (a?mqB(a):'')+(b?`<b class="mq f" aria-label="${b} foil manquante${b>1?'s':''}">${FOIL}−${b}</b>`:'')})()}</div></div>`}
+function tile(c,v){const k0=cnt(c.id),k=v===0?[k0[0],0]:v===1?[0,k0[1]]:k0;return `<div class="cell"><button class="tile${k[0]+k[1]?'':' no'}" data-a="card" data-id="${esc(c.id)}"${v!=null?` data-v="${v}"`:''} aria-label="${esc(full(c))}${v===0?' (normale)':v===1?' (foil)':''}">${face(c)}${pic(c)}${c.eo?'<span class="vo">EN</span>':''}</button><div class="cap">${v!=null?`<span class="vlab${v?' f':''}${k[v]?' has':''}">${v?FOIL+'Foil':'Normale'}${k[v]?` <b>×${k[v]}</b>`:''}</span>`:`${k[0]?`<b>×${k[0]}</b>`:''}${k[1]?`<b class="fo">${FOIL}${k[1]}</b>`:''}`}${valPill(c)}${(()=>{const m=missOf(c);if(!m)return '';const a=v===1?0:m[0],b=v===0?0:m[1],ta=v===1?0:m[2][0],tb=v===0?0:m[2][1];if(!ta&&!tb)return '';if(!a&&!b)return '<b class="mq ok" aria-label="Objectif atteint">✓</b>';return (a?mqB(a):'')+(b?`<b class="mq f" aria-label="${b} foil manquante${b>1?'s':''}">${FOIL}−${b}</b>`:'')})()}</div></div>`}
 const tiles=c=>c&&c.dual?tile(c,0)+tile(c,1):tile(c);
 const FOIL='<svg class="fic" viewBox="0 0 24 24" aria-hidden="true"><path class="ficf" d="M10.1 6.9Q11.32 13.28 17.7 14.5Q11.32 15.72 10.1 22.1Q8.88 15.72 2.5 14.5Q8.88 13.28 10.1 6.9ZM18.3 3.3Q18.94 6.66 22.3 7.3Q18.94 7.94 18.3 11.3Q17.66 7.94 14.3 7.3Q17.66 6.66 18.3 3.3ZM19.5 14.4Q19.96 16.84 22.4 17.3Q19.96 17.76 19.5 20.2Q19.04 17.76 16.6 17.3Q19.04 16.84 19.5 14.4Z"/><path class="fics" d="M9.2 6Q10.42 12.38 16.8 13.6Q10.42 14.82 9.2 21.2Q7.98 14.82 1.6 13.6Q7.98 12.38 9.2 6ZM17.4 2.4Q18.04 5.76 21.4 6.4Q18.04 7.04 17.4 10.4Q16.76 7.04 13.4 6.4Q16.76 5.76 17.4 2.4ZM18.6 13.5Q19.06 15.94 21.5 16.4Q19.06 16.86 18.6 19.3Q18.14 16.86 15.7 16.4Q18.14 15.94 18.6 13.5Z"/></svg>';
 function qStep(id,f,n,m){return `<div class="qst${f?' foil':''}${n?' has':''}">${m?mqB(m):''}<span class="ql">${f?FOIL:'N'}</span><button data-a="q" data-id="${esc(id)}" data-f="${f}" data-d="-1" aria-label="Retirer une ${f?'foil':'normale'}">−</button><b class="num">${n}</b><button data-a="q" data-id="${esc(id)}" data-f="${f}" data-d="1" aria-label="Ajouter une ${f?'foil':'normale'}">+</button></div>`}
@@ -1688,7 +1702,7 @@ function wishBtn(id,f,two){const w=(ST.wish||{})[id],on=!!w&&(two?(+(wObj(id).f|
 function row(c,ctx){
   const k=cnt(c.id),ik=inkOf(c),c1=(INKS[ik[0]]||[0,'#6b6577'])[1],c2=(INKS[ik[1]]||[0,c1])[1],n0=hasV(c,0),n1=hasV(c,1),two=n0&&n1,ms=missOf(c)||[0,0];
   return `<div class="it crow" style="--ic:${c1};--ic2:${c2}"><button class="crimg" data-a="card" data-id="${esc(c.id)}" aria-label="Voir ${esc(full(c))}">${pic(c,'crp')||`<span class="dot" style="background:${dotBg(c)}"></span>`}</button>
-  <button class="crm" data-a="card" data-id="${esc(c.id)}"><b class="crn">${esc(c.name)}</b>${c.ver?`<span class="crv">${esc(c.ver)}</span>`:''}<span class="crr">${rIcon(c.rar,'crri')}<span class="num">${esc(cardNo(c))}</span></span></button>
+  <button class="crm" data-a="card" data-id="${esc(c.id)}"><b class="crn">${esc(c.name)}</b>${c.ver?`<span class="crv">${esc(c.ver)}</span>`:''}<span class="crr">${rIcon(c.rar,'crri')}<span class="num">${esc(cardNo(c))}</span></span>${valPill(c)}</button>
   <div class="qs">${n0?`<div class="qsr">${wishBtn(c.id,0,two)}${qStep(c.id,0,k[0],ms[0])}</div>`:''}${n1?`<div class="qsr">${wishBtn(c.id,1,two)}${qStep(c.id,1,k[1],ms[1])}</div>`:''}</div></div>`;
 }
 function chap(c){if(/^\d+$/.test(c.set))return c.set;const m=/^S(\d+)$/.exec(c.set);if(m)return m[1];return c.ch||c.set}
@@ -1942,7 +1956,26 @@ function sMatch(c){
   if(q&&!(full(c)+' '+(c.en||'')+' '+(ALIAS[c.name]||c.alias||'')+' '+(c.cls||'')+' '+(c.type||'')+' '+(c.txtfr||'')+' '+(c.txt||'')+' '+c.set+'-'+c.num).toLowerCase().includes(q))return false;
   return true;
 }
-function sSorted(res){const rk={};chapList().forEach((k,i)=>rk[k]=i);return res.map((c,i)=>[c,i]).sort((a,b)=>((rk[chap(a[0])]??1e3)-(rk[chap(b[0])]??1e3))||a[1]-b[1]).map(x=>x[0])}
+/* tri des résultats : clé, sens (1 croissant, -1 décroissant) et regroupement éventuel */
+const SORTS=[['ch','Chapitre',-1],['num','Numéro',1],['nom','Nom',1],['ink','Couleur',1],['rar','Rareté',1],['cost','Coût',1],['val','Valeur',-1]];
+let SRTOPEN=false,TILEVAL=false;
+const valPill=c=>{if(!TILEVAL)return '';const v=cardVal(c);return v!=null?`<b class="pv num">${E(v)}</b>`:''};
+function srt(){const o=(ST.cfg&&ST.cfg.srt)||{};return {k:SORTS.some(x=>x[0]===o.k)?o.k:'ch',d:o.d===1?1:o.d===-1?-1:(SORTS.find(x=>x[0]===o.k)||SORTS[0])[2]}}
+const INKORD=Object.keys(INKS),RARORD=Object.keys(RAR);
+function cardVal(c){const u=unit(c.id,fvOf(c)==='foil'?1:0);return u&&u[1]?u[0]:null}
+const numKey=c=>{const m=/^(\d+)(.*)$/.exec(String(c.num||''));return m?[+m[1],m[2]]:[1e6,String(c.num||'')]};
+function sGroup(c,k){if(k==='ch')return chap(c);if(k==='ink'){const i=inkOf(c)[0];return i?(INKS[i]||[i])[0]:'Sans couleur'}if(k==='rar')return RAR[c.rar]||'Autre';if(k==='cost')return c.cost!=null?'Coût '+c.cost:'Sans coût';return null}
+function sSorted(res){const {k,d}=srt(),rk={};chapList().forEach((x,i)=>rk[x]=i);
+  const chR=c=>rk[chap(c)]??1e3,byNum=(a,b)=>{const x=numKey(a),y=numKey(b);return x[0]-y[0]||String(x[1]).localeCompare(String(y[1]))};
+  const base=(a,b)=>chR(a)-chR(b)||byNum(a,b);
+  const cmp={ch:(a,b)=>d*(chR(b)-chR(a))||byNum(a,b),
+    num:(a,b)=>d*byNum(a,b)||chR(a)-chR(b),
+    nom:(a,b)=>d*full(a).localeCompare(full(b),'fr',{sensitivity:'base'})||base(a,b),
+    ink:(a,b)=>{const i=c=>{const x=INKORD.indexOf(inkOf(c)[0]);return x<0?99:x};return d*(i(a)-i(b))||base(a,b)},
+    rar:(a,b)=>{const i=c=>{const x=RARORD.indexOf(c.rar);return x<0?99:x};return d*(i(a)-i(b))||base(a,b)},
+    cost:(a,b)=>{const i=c=>c.cost!=null?+c.cost:99;return d*(i(a)-i(b))||base(a,b)},
+    val:(a,b)=>{const x=cardVal(a),y=cardVal(b);if(x==null&&y==null)return base(a,b);if(x==null)return 1;if(y==null)return -1;return d*(x-y)||base(a,b)}}[k];
+  return res.slice().sort(cmp)}
 function sResults(){const lj=CARDS.some(c=>c.lj);return CARDS.filter(c=>!(lj&&!c.lj&&!/^\d+$/.test(c.set))&&sMatch(c))}
 function sActive(){const f=SF,d=SF0();let n=0;for(const k in d){if(k==='q')continue;const v=f[k];if(Array.isArray(v)?v.length:v!==d[k])n++}return n}
 const goTxt=n=>(n===1?'Résultat : ':'Résultats : ')+n.toLocaleString('fr-FR');
@@ -1950,11 +1983,12 @@ function updCount(){const b=document.querySelector('.sgo');if(b)b.textContent=go
 function vSearch(){
   const res=sResults();
   if(SFres){
-    const ord=sSorted(res),gr=F.coll.grid,shown=ord.slice(0,SFlim),cnt={};for(const c of ord){const k=chap(c);cnt[k]=(cnt[k]||0)+1}
-    const groups=[];for(const c of shown){const k=chap(c);if(!groups.length||groups[groups.length-1].k!==k)groups.push({k,l:[]});groups[groups.length-1].l.push(c)}
-    const body=groups.map(g=>`<h3 class="rch"><span>${esc(setName(g.k))}</span><b class="num">${cnt[g.k].toLocaleString('fr-FR')}</b></h3>${gr?`<div class="grid${SF.own==='0'?' nofade':''}">${g.l.map(tiles).join('')}</div>`:`<div class="list">${g.l.map(c=>row(c,'search')).join('')}</div>`}`).join('');
+    const so=srt();TILEVAL=so.k==='val';const ord=sSorted(res),gr=F.coll.grid,shown=ord.slice(0,SFlim),cnt={},gk=c=>sGroup(c,so.k);for(const c of ord){const k=gk(c);cnt[k]=(cnt[k]||0)+1}
+    const groups=[];for(const c of shown){const k=gk(c);if(!groups.length||groups[groups.length-1].k!==k)groups.push({k,l:[]});groups[groups.length-1].l.push(c)}
+    const body=(()=>{try{return groups.map(g=>`${g.k!=null?`<h3 class="rch"><span>${esc(so.k==='ch'?setName(g.k):g.k)}</span><b class="num">${cnt[g.k].toLocaleString('fr-FR')}</b></h3>`:''}${gr?`<div class="grid${SF.own==='0'?' nofade':''}">${g.l.map(tiles).join('')}</div>`:`<div class="list">${g.l.map(c=>row(c,'search')).join('')}</div>`}`).join('')}finally{TILEVAL=false}})();
     return `<div class="dtop"><button class="x xc" data-a="sback" aria-label="Retour aux filtres">×</button><h2 style="font-size:20px;flex:1">${res.length.toLocaleString('fr-FR')} résultat${res.length>1?'s':''}</h2><button class="btn sm" data-a="sback">Filtres${sActive()?' ('+sActive()+')':''}</button></div>
-    ${res.length?`<div class="vsw" role="group" aria-label="Affichage"><button class="vb${gr?' on':''}" data-a="view" data-g="1" aria-label="Grille d'images" aria-pressed="${!!gr}"><i class="vi vi-g"></i><i class="vi-e"></i></button><button class="vb${gr?'':' on'}" data-a="view" data-g="0" aria-label="Liste" aria-pressed="${!gr}"><i class="vi vi-l"></i></button></div>${body}${res.length>SFlim?`<button class="btn" style="width:100%;margin-top:8px" data-a="smore">Afficher plus (${res.length-SFlim})</button>`:''}`:`<div class="card empty"><p>Aucune carte ne correspond à ces filtres.</p><button class="btn" data-a="sback">Modifier les filtres</button></div>`}`;
+    ${res.length?`<div class="rtools"><div class="vsw" role="group" aria-label="Affichage"><button class="vb${gr?' on':''}" data-a="view" data-g="1" aria-label="Grille d'images" aria-pressed="${!!gr}"><i class="vi vi-g"></i><i class="vi-e"></i></button><button class="vb${gr?'':' on'}" data-a="view" data-g="0" aria-label="Liste" aria-pressed="${!gr}"><i class="vi vi-l"></i></button></div><button class="srtb${SRTOPEN?' on':''}" data-a="srto" aria-expanded="${SRTOPEN}"><span class="mut">Trier par</span> <b>${(SORTS.find(x=>x[0]===so.k)||SORTS[0])[1]}</b><i class="srta" aria-label="${so.d>0?'croissant':'décroissant'}">${so.d>0?'↑':'↓'}</i></button></div>
+    ${SRTOPEN?`<div class="srtp"><div class="srtg">${SORTS.map(([k,t])=>`<button class="tb${so.k===k?' on':''}" data-a="srtk" data-v="${k}" aria-pressed="${so.k===k}">${t}</button>`).join('')}</div><div class="seg2 wide srtd"><button class="${so.d>0?'on':''}" data-a="srtd" data-v="1" aria-pressed="${so.d>0}">↑ Croissant</button><button class="${so.d<0?'on':''}" data-a="srtd" data-v="-1" aria-pressed="${so.d<0}">↓ Décroissant</button></div></div>`:''}${body}${res.length>SFlim?`<button class="btn" style="width:100%;margin-top:8px" data-a="smore">Afficher plus (${res.length-SFlim})</button>`:''}`:`<div class="card empty"><p>Aucune carte ne correspond à ces filtres.</p><button class="btn" data-a="sback">Modifier les filtres</button></div>`}`;
   }
   SFG={};let gi=0;
   const base=CARDS.filter(c=>c.name&&!c.stub);
@@ -2567,6 +2601,9 @@ document.addEventListener('click',e=>{
   else if(a==='otacheck'){otaCheck(true)}
   else if(a==='otareset'){try{localStorage.removeItem('grim:otaDate')}catch(e){}idb.set('ota',null).then(()=>location.reload())}
   else if(a==='cf'){const k=b.dataset.k,v=b.dataset.v,arr=F.coll[k]=F.coll[k]||[];const i=arr.indexOf(v);if(i>=0)arr.splice(i,1);else arr.push(v);F.coll.lim=240;render()}
+  else if(a==='srto'){SRTOPEN=!SRTOPEN;render()}
+  else if(a==='srtk'){const v=b.dataset.v;ST.cfg.srt={k:v,d:(SORTS.find(x=>x[0]===v)||SORTS[0])[2]};save('cfg');render()}
+  else if(a==='srtd'){ST.cfg.srt={k:srt().k,d:+b.dataset.v};save('cfg');render()}
   else if(a==='exp')fmtPick(b.dataset.k==='wish'?'Exporter mes souhaits':b.dataset.k==='deck'?'Exporter le deck':'Exporter ma collection','expfmt',b.dataset.k);
   else if(a==='expfmt')exportData(b.dataset.k,b.dataset.v);
   else if(a==='imp')fmtPick(b.dataset.k==='deck'?'Importer un deck':'Importer ma collection','impfmt',b.dataset.k);
