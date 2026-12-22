@@ -929,6 +929,19 @@ html.lowfx .oke svg{animation:none}
 .gcard .wv{width:100%}
 .gadd{display:flex;margin:0 auto}
 .seg2.wide.four button{flex:1 1 auto;padding:8px 6px;font-size:13px;white-space:nowrap}
+/* import / export */
+.imex{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.imex .btn{width:100%;justify-content:center}
+.fmts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+.fmt{display:grid;gap:4px;justify-items:center;padding:20px 12px;border-radius:16px;border:1px solid color-mix(in srgb,var(--gold) 40%,transparent);background:var(--panG);box-shadow:var(--sh);color:var(--ink);transition:transform .12s}
+.fmt:active{transform:scale(.97)}
+.fmt b{font:700 24px/1 'GLTitle',Cinzel,Georgia,serif;letter-spacing:.06em;color:var(--gold)}
+.fmt small{font-size:13px;color:var(--mut)}
+.impb{display:flex;width:100%;justify-content:center;margin-top:8px}
+.imprp{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:12px;font-size:16px}
+.imprp input{width:20px;height:20px}
+#impt{margin-top:12px;min-height:96px}
+.impg{display:flex;width:100%;justify-content:center;margin-top:8px}
 .cfil .sfv{margin-top:8px}
 /* bulle tutoriel : titres centrés façon grimoire, étapes d'une ligne, séparateurs dorés */
 .tipb.tut{max-width:min(290px,calc(100vw - 24px))!important;padding:14px 16px;text-align:center;text-wrap:pretty}
@@ -1987,6 +2000,53 @@ function wishCSV(){const H=['Set Number','Card Number','Variant','Count','Name',
   const rk=c=>/^\d+$/.test(c.set)?0:1;
   it.sort((a,b)=>rk(a.c)-rk(b.c)||(rk(a.c)?String(a.c.set).localeCompare(String(b.c.set)):(+a.c.set)-(+b.c.set))||(parseInt(a.c.num)||0)-(parseInt(b.c.num)||0));
   return {n:it.length,txt:[H,...it.map(x=>x.r)].map(r=>r.map(csvQ).join(',')).join('\n')}}
+/* ===== Import / export : chaque fois le choix CSV (tableur) ou TXT (liste simple « 4 Elsa - Esprit de l'hiver ») ===== */
+const setPad=c=>/^\d+$/.test(c.set)?String(c.set).padStart(3,'0'):c.set;
+const inkNames=c=>inkOf(c).map(k=>(INKS[k]||[k])[0]).join(' / ');
+function bySetNum(a,b){const rk=c=>/^\d+$/.test(c.set)?0:1;return rk(a)-rk(b)||(rk(a)?String(a.set).localeCompare(String(b.set)):(+a.set)-(+b.set))||(parseInt(a.num)||0)-(parseInt(b.num)||0)}
+const csvOut=rows=>rows.map(r=>r.map(csvQ).join(',')).join('\n');
+const txtName=c=>{const f=full(c),g=findCard(f);return g&&g.id!==c.id?f+' ['+c.id+']':f};
+function fmtPick(title,act,k){sheetModal(`<div class="shd"><h2>${esc(title)}</h2><button class="x xc" data-a="close" aria-label="Fermer">×</button></div><div class="fmts"><button class="fmt" data-a="${act}" data-k="${k}" data-v="csv"><b>CSV</b><small>Tableur</small></button><button class="fmt" data-a="${act}" data-k="${k}" data-v="txt"><b>TXT</b><small>Liste simple</small></button></div>`)}
+/* lignes « 4 Elsa - Esprit de l'hiver », « Elsa x4 », « 1 Ariel - Sur des jambes humaines (foil) » */
+function parseTxtCards(t){const out=[],miss=[];
+  for(const raw of String(t||'').split(/\r?\n/)){let ln=raw.replace(/\t/g,' ').trim();if(!ln)continue;let foil=null;
+    let code='';const cd=ln.match(/\s*\[([A-Za-z0-9]+-[A-Za-z0-9]+)\]\s*$/);if(cd){code=' ['+cd[1]+']';ln=ln.slice(0,cd.index).trim()}
+    const fm=ln.match(/\s*[(\[]\s*(foil|brillante|normale?)\s*[)\]]\s*$/i)||ln.match(/\s+(foil)$/i);if(fm){foil=/foil|brillante/i.test(fm[1]);ln=ln.slice(0,fm.index).trim()}
+    ln+=code;
+    const m=ln.match(/^(\d+)\s*[x×]?\s+(.+)$/i)||ln.match(/^(.+?)\s+[x×]\s*(\d+)$/i);if(!m)continue;
+    const dig=/^\d+$/.test(m[1]),q=+(dig?m[1]:m[2]);let nm=(dig?m[2]:m[1]).replace(/[–—]/g,'-');if(!(q>0))continue;
+    const cm=nm.match(/\s*\[([^\]]+)\]\s*$/);let c=null;if(cm){c=BY[cm[1].trim()]||null;nm=nm.slice(0,cm.index).trim()}
+    if(!c)c=findCard(nm);if(!c){miss.push(nm);continue}const v=fvOf(c);out.push({c,q,foil:v==='foil'?true:v==='normal'?false:!!foil})}
+  return {out,miss}}
+function parseDeckCSV(t){const rows=parseCSV(String(t||''));if(rows.length<2)return parseTxtCards(t);
+  const h=rows[0].map(x=>x.trim().toLowerCase()),ix=(...n)=>{for(const k of n){const i=h.indexOf(k);if(i>=0)return i}for(const k of n){const i=h.findIndex(x=>x.includes(k));if(i>=0)return i}return -1};
+  const iC=ix('count','quantity','quantité','qty','nombre'),iNm=ix('name','nom'),iS=ix('set number','set','chapitre'),iN=ix('card number','number','numéro');
+  if(iNm<0&&(iS<0||iN<0))return parseTxtCards(t);const out=[],miss=[];
+  for(const r of rows.slice(1)){let c=null;if(iS>=0&&iN>=0){const set=String(parseInt(r[iS])||String(r[iS]||'').trim()),num=String(r[iN]||'').trim().replace(/^0+(?=\d)/,'');if(set&&num)c=BY[csvId(set,num)]||null}
+    if(!c&&iNm>=0&&String(r[iNm]||'').trim())c=findCard(String(r[iNm]).trim());const q=iC>=0?(parseInt(r[iC])||0):1;
+    if(c&&q>0)out.push({c,q,foil:false});else if(!c&&iNm>=0&&r[iNm])miss.push(String(r[iNm]).trim())}
+  return {out,miss}}
+function importCollTxt(text,replace){const r=parseTxtCards(text);if(!r.out.length)return toast(r.miss.length?'Aucune carte reconnue':'Texte vide ou illisible');
+  if(replace)ST.coll={};let n=0;for(const x of r.out){const k=ST.coll[x.c.id]||(ST.coll[x.c.id]=[0,0]);k[x.foil?1:0]+=x.q;n+=x.q}
+  save('coll');toast(n+' cartes importées'+(r.miss.length?' · '+plur(r.miss.length,'non reconnue','non reconnues')+' : '+r.miss.slice(0,3).join(', '):''));render()}
+function impSheet(k,f){const csv=f==='csv',deck=k==='deck';
+  sheetModal(`<div class="shd"><h2>Importer en ${csv?'CSV':'TXT'}</h2><button class="x xc" data-a="close" aria-label="Fermer">×</button></div>
+  ${deck?'<input class="in" id="ldn" placeholder="Nom du deck" style="margin:8px 0">':''}
+  <label class="btn pri impb" for="impf">Choisir un fichier .${csv?'csv':'txt'}</label><input id="impf" type="file" accept="${csv?'.csv,text/csv':'.txt,text/plain'},text/plain" data-ik="${k}" data-if="${f}" hidden>
+  ${deck?'':'<label class="imprp"><input type="checkbox" id="repl" checked> Remplacer la collection actuelle</label>'}
+  <textarea class="in" id="impt" placeholder="${csv?(deck?'Count,Name&#10;4,Elsa - Esprit de l\u2019hiver':'Set Number,Card Number,Variant,Count,Name&#10;001,1,normal,2,Ariel - Sur des jambes humaines'):'4 Elsa - Esprit de l\u2019hiver&#10;1 Ariel - Sur des jambes humaines (foil)'}"></textarea>
+  <button class="btn impg" data-a="impgo" data-ik="${k}" data-if="${f}">${deck?'Créer le deck':'Importer le texte'}</button>`)}
+function runImport(k,f,x){const rp=$('#repl')?$('#repl').checked:true,nm=$('#ldn')?$('#ldn').value.trim():'';closeSheet();
+  if(k==='coll')return f==='csv'?importColl(x,rp):importCollTxt(x,rp);
+  const r=f==='csv'?parseDeckCSV(x):parseTxtCards(x);if(!r.out.length)return toast('Aucune carte reconnue');const cards={};for(const y of r.out)cards[y.c.id]=(cards[y.c.id]||0)+y.q;
+  newDeck(nm||'Deck importé',cards);view='decks';render();toast(r.miss.length?plur(r.miss.length,'carte non reconnue','cartes non reconnues')+' : '+r.miss.slice(0,3).join(', '):'Deck créé')}
+function exportData(k,f){const csv=f==='csv';let n=0,txt='',what='';
+  if(k==='wish'){if(csv){const r=wishCSV();n=r.n;txt=r.txt}else{const l=Object.keys(ST.wish||{}).filter(id=>BY[id]).map(id=>{const c=BY[id],v=fvOf(c),w=wObj(id);return {c,f:v==='foil'?1:v==='normal'?0:(w.f?1:0)}}).sort((a,b)=>bySetNum(a.c,b.c));n=l.length;txt=l.map(x=>'1 '+txtName(x.c)+(x.f?' (foil)':'')).join('\n')}what='Souhaits'}
+  else if(k==='coll'){const l=[];for(const id of Object.keys(ST.coll||{})){const c=BY[id],q=ST.coll[id];if(!c||!q)continue;for(const v of [0,1])if(q[v]>0)l.push({c,v,q:q[v]})}l.sort((a,b)=>bySetNum(a.c,b.c)||a.v-b.v);n=l.reduce((s,x)=>s+x.q,0);
+    txt=csv?csvOut([['Set Number','Card Number','Variant','Count','Name','Color','Rarity'],...l.map(x=>[setPad(x.c),x.c.num,x.v?'foil':'normal',x.q,full(x.c),inkNames(x.c),RAR[x.c.rar]||x.c.rar||''])]):l.map(x=>x.q+' '+txtName(x.c)+(x.v?' (foil)':'')).join('\n');what='Collection'}
+  else if(k==='deck'){const d=ST.decks[deckId];if(!d)return;const l=Object.keys(d.cards).filter(i=>d.cards[i]>0).map(i=>({id:i,c:BY[i],q:d.cards[i]}));n=l.reduce((s,x)=>s+x.q,0);
+    txt=csv?csvOut([['Count','Name','Set Number','Card Number','Color','Rarity','Cost'],...l.map(x=>x.c?[x.q,full(x.c),setPad(x.c),x.c.num,inkNames(x.c),RAR[x.c.rar]||x.c.rar||'',x.c.cost!=null?x.c.cost:'']:[x.q,x.id,'','','','',''])]):l.map(x=>x.q+' '+(x.c?txtName(x.c):x.id)).join('\n');what='Deck'}
+  closeSheet();if(!n)return toast('Rien à exporter');copy(txt,`${what} ${k==='wish'?'copiés':k==='coll'?'copiée':'copié'} en ${csv?'CSV':'TXT'} (${plur(n,'carte','cartes')})`)}
 function vWish(){
   const ids=Object.keys(ST.wish||{}).filter(id=>BY[id]);
   if(!ids.length)return `<p class="mut" style="text-align:center;font-size:14px;margin:24px 0">Touche le ♡ d'une carte pour la retrouver ici.</p>`;
@@ -2003,7 +2063,7 @@ function vWish(){
     <button class="wx xc" data-a="wdel" data-id="${esc(x.id)}" aria-label="Retirer de la liste">×</button></div>`}).join('');
   return `<div class="wsum"><div><b class="num">${nOk}</b><small>au bon prix</small></div><div><b class="num">${it.length}</b><small>souhaitées</small></div><div><b class="num">${E(tot)}</b><small>au prix actuel</small></div></div>
   ${nT&&!ST.cfg.notif?`<button class="btn" style="display:flex;margin:0 auto 12px" data-a="notifon">🔔 Me prévenir quand une carte est à mon prix</button>`:''}
-  <button class="btn wcsv" data-a="wcsv">Copier la liste (CSV)</button>
+  <button class="btn wcsv" data-a="exp" data-k="wish">Exporter</button>
   <div class="wl">${rows}</div>`}
 function hDelta(id){const h=HIST[id]||[];if(h.length<2)return {n:null,f:null,since:null};const a=h[h.length-2],b=h[h.length-1];
   return {n:a[1]!=null&&b[1]!=null?b[1]-a[1]:null,f:a[2]!=null&&b[2]!=null?b[2]-a[2]:null,pn:a[1],pf:a[2],since:a[0]}}
@@ -2026,10 +2086,7 @@ function vMktColl(){
 function vCfg(){
   const cf=ST.cfg;
   return `<div class="cfgh"><button class="x xc" data-a="go" data-v="home" aria-label="Retour à l'accueil">×</button><h2 class="ptitle">Réglages</h2><span></span></div>
-  <div class="sec"><h2>Ma collection ${infB('Fichier CSV avec les colonnes Set Number, Card Number, Variant, Count, Name, Color, Rarity (export Dreamborn / Lorcana).')}</h2><div class="card">
-  <label class="btn pri" for="csvf">Choisir collection.csv</label><input id="csvf" type="file" accept=".csv,text/csv,text/plain" hidden>
-  <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:16px"><input type="checkbox" id="repl" checked style="width:20px;height:20px"> Remplacer la collection actuelle</label>
-  <details style="margin-top:8px"><summary class="mut">Ou coller le contenu du CSV</summary><textarea class="in" id="csvt" style="margin-top:8px"></textarea><button class="btn" style="margin-top:8px" data-a="csvpaste">Importer le texte</button></details></div></div>
+  <div class="sec"><h2>Ma collection ${infB('CSV : colonnes Set Number, Card Number, Variant, Count, Name, Color, Rarity (format Dreamborn). TXT : une carte par ligne, ex. « 4 Elsa - Esprit de l\u2019hiver », avec « (foil) » pour une foil.')}</h2><div class="card"><div class="imex"><button class="btn pri" data-a="imp" data-k="coll">Importer</button><button class="btn" data-a="exp" data-k="coll">Exporter</button></div></div></div>
   ${goalsUI()}
   ${bkUI()}
   <div class="sec"><h2>Apparence</h2><label class="tgl"><span>Ciel étoilé animé</span><input type="checkbox" data-sky="1"${cf.sky!==false?' checked':''}><i></i></label>
@@ -2482,7 +2539,6 @@ function parseDecks(t){const decks=[];let cur=null,title='';
     if(c){cur.cards[c.id]=(cur.cards[c.id]||0)+q;cur.n+=q}else cur.miss.push(nm);
     }
   flush();return decks}
-function parseList(t){const cards={},miss=[];for(const ln of t.split(/\r?\n/)){const m=ln.trim().match(/^(\d+)\s*x?\s+(.+)$/i);if(!m)continue;const c=NAMEIDX[m[2].trim().toLowerCase()];if(c)cards[c.id]=(cards[c.id]||0)+(+m[1]);else miss.push(m[2].trim())}return {cards,miss}}
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;
   if((a==='lorereset'||a==='lmenu')&&!LUIwas&&b.closest('.lore')){LUIwas=true;return}/* bouton caché : le toucher le fait seulement réapparaître */
@@ -2500,7 +2556,11 @@ document.addEventListener('click',e=>{
   else if(a==='otacheck'){otaCheck(true)}
   else if(a==='otareset'){try{localStorage.removeItem('grim:otaDate')}catch(e){}idb.set('ota',null).then(()=>location.reload())}
   else if(a==='cf'){const k=b.dataset.k,v=b.dataset.v,arr=F.coll[k]=F.coll[k]||[];const i=arr.indexOf(v);if(i>=0)arr.splice(i,1);else arr.push(v);F.coll.lim=240;render()}
-  else if(a==='wcsv'){const r=wishCSV();copy(r.txt,`Liste copiée (${plur(r.n,'carte','cartes')})`)}
+  else if(a==='exp')fmtPick(b.dataset.k==='wish'?'Exporter mes souhaits':b.dataset.k==='deck'?'Exporter le deck':'Exporter ma collection','expfmt',b.dataset.k);
+  else if(a==='expfmt')exportData(b.dataset.k,b.dataset.v);
+  else if(a==='imp')fmtPick(b.dataset.k==='deck'?'Importer un deck':'Importer ma collection','impfmt',b.dataset.k);
+  else if(a==='impfmt')impSheet(b.dataset.k,b.dataset.v);
+  else if(a==='impgo')runImport(b.dataset.ik,b.dataset.if,($('#impt')||{}).value||'');
   else if(a==='gadd'){const G=ST.cfg.goals=Array.isArray(ST.cfg.goals)?ST.cfg.goals:[];G.push({q:4,r:['common','uncommon','rare','superrare','legendary'],n:true,f:false});save('cfg');render()}
   else if(a==='gdel'){const G=ST.cfg.goals||[];G.splice(+b.dataset.i,1);save('cfg');render()}
   else if(a==='gq'){const g=(ST.cfg.goals||[])[+b.dataset.i];if(g){g.q=Math.max(1,Math.min(99,(+g.q||1)+(+b.dataset.d)));save('cfg');render()}}
@@ -2527,7 +2587,7 @@ document.addEventListener('click',e=>{
   else if(a==='chip'){const k=b.dataset.k,v=b.dataset.v;DV[k]=DV[k]===v?'':v;DV.lim=60;render()}
   else if(a==='dmore'){DV.lim+=90;render()}
   else if(a==='addc'){const d=ST.decks[deckId],c=BY[id];if(!d||!c)return;const n=nameCount(d,c);if(n>=4)return toast('Déjà 4 exemplaires de '+full(c));d.cards[id]=(d.cards[id]||0)+1;d.upd=Date.now();save('decks');render()}
-  else if(a==='deckmenu'){sheetModal(`<div class="shd"><h2>Options du deck</h2><button class="x xc" data-a="close" aria-label="Fermer">×</button></div><div class="btns" style="flex-direction:column;align-items:stretch"><button class="btn" data-a="exportdeck">Copier la liste</button><button class="btn" data-a="dupdeck">Dupliquer</button><button class="btn" data-a="deldeck">Supprimer</button></div>`)}
+  else if(a==='deckmenu'){sheetModal(`<div class="shd"><h2>Options du deck</h2><button class="x xc" data-a="close" aria-label="Fermer">×</button></div><div class="btns" style="flex-direction:column;align-items:stretch"><button class="btn" data-a="exportdeck">Exporter</button><button class="btn" data-a="dupdeck">Dupliquer</button><button class="btn" data-a="deldeck">Supprimer</button></div>`)}
   else if(a==='dupdeck'){const d=ST.decks[deckId];if(d){const id2=newDeck(d.name+' (copie)',{...d.cards});ST.decks[id2].fmt=d.fmt;save('decks');closeSheet();render();toast('Deck dupliqué')}}
   else if(a==='buylist'){const d=ST.decks[deckId];if(d)copy(Object.keys(d.cards).filter(i=>dOwned(i,BY[i])<d.cards[i]).map(i=>(d.cards[i]-dOwned(i,BY[i]))+' '+full(BY[i])).join('\n'),'Liste d\'achat copiée')}
   else if(a==='metaadd')sheetModal(`<div class="shd"><h2>Coller un deck méta ${infB("Noms en français ou en anglais. Tu peux coller plusieurs decks d'un coup : mets le nom de chaque deck sur une ligne avant sa liste.")}</h2><button class="x xc" data-a="close" aria-label="Fermer">×</button></div><input class="in" id="mname" placeholder="Nom (ex. Émeraude/Acier Évasif, 1er Challenge Lyon)" style="margin:8px 0"><select class="in" id="mfmt" style="margin-bottom:8px"><option value="core">Core</option><option value="inf">Infinity</option></select><button class="btn" style="width:100%;margin-bottom:8px" data-a="metaclip">📋 Coller depuis le presse-papiers</button><textarea class="in" id="mlist" style="min-height:220px" placeholder="4 Elsa - Spirit of Winter&#10;4 Tipo - Growing Son&#10;…"></textarea><button class="btn pri" style="margin-top:8px;width:100%" data-a="metasave">Ajouter à la bibliothèque</button>`);
@@ -2598,12 +2658,10 @@ document.addEventListener('click',e=>{
   else if(a==='dq')deckQty(id,+b.dataset.d);
   else if(a==='deldeck'){DELID=id||deckId;const dd=ST.decks[DELID];if(!dd)return;sheetModal(`<div class="dconf"><h2>Supprimer ce deck ?</h2><p class="mut">« ${esc(dd.name)} » sera définitivement effacé.</p><div class="btns"><button class="btn" data-a="close">Annuler</button><button class="btn dang" data-a="deldeck2">Supprimer</button></div></div>`)}
   else if(a==='deldeck2'){if(!DELID||!ST.decks[DELID])return closeSheet();delete ST.decks[DELID];if(deckId===DELID)deckId=null;DELID=null;save('decks');closeSheet();render()}
-  else if(a==='exportdeck'){const d=ST.decks[deckId];copy(Object.keys(d.cards).map(i=>d.cards[i]+' '+(BY[i]?full(BY[i]):i)).join('\n'),'Liste copiée')}
-  else if(a==='importdeck')sheetModal(`<div class="shd"><h2>Importer une liste</h2><button class="x xc" data-a="close" aria-label="Fermer">×</button></div><input class="in" id="ldn" placeholder="Nom du deck" style="margin:8px 0"><textarea class="in" id="ldl" placeholder="4 Elsa - Spirit of Winter&#10;3 Tipo - Growing Son"></textarea><button class="btn pri" data-a="importdeck2">Créer le deck</button>`);
-  else if(a==='importdeck2'){const r=parseList($('#ldl').value);newDeck($('#ldn').value.trim()||'Deck importé',r.cards);closeSheet();view='decks';render();toast(r.miss.length?plur(r.miss.length,'carte non reconnue','cartes non reconnues')+' : '+r.miss.slice(0,3).join(', '):'Deck créé')}
+  else if(a==='exportdeck')fmtPick('Exporter le deck','expfmt','deck');
+  else if(a==='importdeck')fmtPick('Importer un deck','impfmt','deck');
   else if(a==='todeck'){const dk=ST.decks[$('#tdeck').value];if(dk){dk.cards[id]=(dk.cards[id]||0)+1;dk.upd=Date.now();save('decks');toast('Ajoutée à '+dk.name)}}
   else if(a==='ord'){const o=ST.cfg.order,i=+b.dataset.i,j=i+(+b.dataset.d);if(j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];save('cfg');render()}
-  else if(a==='csvpaste'){importColl($('#csvt').value,$('#repl').checked)}
   else if(a==='bulk'){let n=0,bad=0;const d=today();for(const ln of $('#bulk').value.split(/\r?\n/)){const p=ln.split(/[;\t]/).map(x=>x.trim());if(p.length<4)continue;const set=String(parseInt(p[0])||p[0]),idx=set+'-'+p[1].replace(/^0+(?=\d)/,''),s=p[2].toLowerCase(),v=num(p[3]),f=p[4]==='1'?1:0;if(!MAN.includes(s)||v==null||v===undefined){bad++;continue}const pr=ST.prices[idx]||(ST.prices[idx]={});(pr[s]=pr[s]||[null,null])[f]=v;(pr.h=pr.h||[]).push([d,s,f,v]);if(pr.h.length>30)pr.h.splice(0,pr.h.length-30);n++}save('prices');toast(n+' prix enregistrés'+(bad?', '+plur(bad,'ligne ignorée','lignes ignorées'):''));render()}
   else if(a==='backup')copy(JSON.stringify(bkData()),'Sauvegarde copiée');
   else if(a==='restore'){try{bkApply(bkParse($('#rest').value));toast('Sauvegarde restaurée');render()}catch(e){toast('Sauvegarde illisible')}}
@@ -2637,7 +2695,7 @@ document.addEventListener('change',e=>{
   if(t.dataset.lowfx){ST.cfg.lowfx=t.checked;save('cfg');applyFx();render();return}
   if(t.dataset.lowauto){ST.cfg.lowauto=t.checked;save('cfg');applyFx();render();return}
   if(t.dataset.f&&t.dataset.k&&t.dataset.k!=='q'){F[t.dataset.f][t.dataset.k]=t.value;render()}
-  else if(t.id==='csvf'&&t.files[0])t.files[0].text().then(x=>importColl(x,$('#repl').checked));
+  else if(t.id==='impf'&&t.files[0])t.files[0].text().then(x=>runImport(t.dataset.ik,t.dataset.if,x));
   else if(t.id==='jsonf'&&t.files.length)importJSONFiles([...t.files]);
   else if(t.id==='ljf'&&t.files[0])t.files[0].text().then(async x=>{let n=0;try{n=mergeLJ(JSON.parse(x))}catch(e){}if(n){await idb.set('cards',CARDS);await idb.set('setfr',SETFR);ST.cfg.lastLJ=Date.now();save('cfg')}toast(n?n+' cartes françaises importées':'Fichier non reconnu (il faut allCards.json)');render()});
   else if(a==='pr'){const v=num(t.value);if(v===undefined)return toast('Prix invalide');const pr=ST.prices[sheetId]||(ST.prices[sheetId]={});const s=t.dataset.s,f=+t.dataset.f;(pr[s]=pr[s]||[null,null])[f]=v;if(v!=null){(pr.h=pr.h||[]).push([today(),s,f,v]);if(pr.h.length>30)pr.h.splice(0,pr.h.length-30)}save('prices');render()}
