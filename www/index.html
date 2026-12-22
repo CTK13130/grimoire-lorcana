@@ -907,6 +907,22 @@ html.lowfx .oke svg{animation:none}
 .bkc details.upx{margin-top:12px}
 .cfil .cown{margin-top:16px}
 .wcsv{display:flex;margin:0 auto 16px}
+/* objectifs d'exemplaires */
+.mq{display:inline-flex;align-items:center;gap:2px;padding:0 6px;min-height:18px;border-radius:99px;background:color-mix(in srgb,var(--ruby) 88%,#000);color:#fff;font:700 11px/18px 'GLSans',Poppins,sans-serif;letter-spacing:.02em;box-shadow:0 2px 6px -2px rgba(0,0,0,.5)}
+.mq .fic{width:12px;height:12px}
+.cap .mq{margin-left:4px}
+.qst,.stp{position:relative}
+.qst>.mq,.stp>.mq{position:absolute;top:-8px;right:-6px;z-index:1;padding:0 5px;min-height:16px;line-height:16px;font-size:10px}
+.pgo .prb i{background:linear-gradient(90deg,#8e1f2f,var(--ruby) 45%,#f08a8a)}
+.prp.mqt{color:light-dark(#b3192d,#ff8a8a)}
+.prp.okt{color:var(--emerald)}
+.gcard{position:relative;display:grid;gap:12px;justify-items:center;padding:16px 12px;margin-bottom:12px}
+.gcard .gdel{position:absolute;top:8px;right:8px}
+.gcard .gq{display:grid;justify-items:center;gap:4px}
+.gcard .gq .mut{font-size:14px}
+.gfil{margin:0;padding:0;width:100%;display:grid;gap:8px}
+.gcard .wv{width:100%}
+.gadd{display:flex;margin:0 auto}
 .cfil .sfv{margin-top:8px}
 /* bulle tutoriel : titres centrés façon grimoire, étapes d'une ligne, séparateurs dorés */
 .tipb.tut{max-width:min(290px,calc(100vw - 24px))!important;padding:14px 16px;text-align:center;text-wrap:pretty}
@@ -1615,19 +1631,31 @@ const srcs=(c,big)=>{const tw=twinOf(c),vr=varOf(c),own0=srcsOf(c,big),own=vr?ow
 function pic(c,cls,big){const u=srcs(c,big);return u.length?`<img class="${cls||''}" loading="lazy" decoding="async" alt="" src="${esc(u[0])}" data-alt="${esc(u.slice(1).join(' '))}">`:''}
 function face(c){const col=(INKS[inkOf(c)[0]]||[0,'#6b6577'])[1],col2=(INKS[inkOf(c)[1]]||[0,col])[1];const ch=c.type&&/Personnage/.test(c.type);
   return `<div class="face" style="--c:${col}"><div class="art" style="${col2!==col?`background:linear-gradient(135deg,${col} 50%,${col2} 50%)`:''}"><i>${esc((c.name||'?')[0])}</i></div><div class="cost${c.iw?' iw':''}">${c.cost??'?'}</div>${ch?`<div class="st"><span>⚔${c.str??'-'}</span><span>🛡${c.wil??'-'}</span></div>`:''}<div class="ban"><b>${esc(c.name)}</b><small>${esc(c.ver||' ')}</small></div><div class="typ">${esc(c.type||'')}${c.cls?' · '+esc(c.cls):''}${c.lore?`<div class="lr">${'◆'.repeat(Math.min(5,c.lore))}</div>`:''}</div></div>`}
-function tile(c,v){const k0=cnt(c.id),k=v===0?[k0[0],0]:v===1?[0,k0[1]]:k0;return `<div class="cell"><button class="tile${k[0]+k[1]?'':' no'}" data-a="card" data-id="${esc(c.id)}"${v!=null?` data-v="${v}"`:''} aria-label="${esc(full(c))}${v===0?' (normale)':v===1?' (foil)':''}">${face(c)}${pic(c)}${c.eo?'<span class="vo">EN</span>':''}</button><div class="cap">${v!=null?`<span class="vlab${v?' f':''}${k[v]?' has':''}">${v?FOIL+'Foil':'Normale'}${k[v]?` <b>×${k[v]}</b>`:''}</span>`:`${k[0]?`<b>×${k[0]}</b>`:''}${k[1]?`<b class="fo">${FOIL}${k[1]}</b>`:''}`}</div></div>`}
+/* ===== Objectifs d'exemplaires : « je veux N exemplaires » par rareté et par version ===== */
+function goals(){const G=ST&&ST.cfg&&Array.isArray(ST.cfg.goals)?ST.cfg.goals:[];return G.filter(g=>g&&+g.q>0&&Array.isArray(g.r)&&g.r.length&&(g.n||g.f))}
+function goalOf(c){let tn=0,tf=0;if(!c)return [0,0];for(const g of goals()){if(!g.r.includes(c.rar))continue;if(g.n&&hasV(c,0))tn=Math.max(tn,+g.q);if(g.f&&hasV(c,1))tf=Math.max(tf,+g.q)}return [tn,tf]}
+function missOf(c){const t=goalOf(c);if(!t[0]&&!t[1])return null;const k=cnt(c.id);return [Math.max(0,t[0]-k[0]),Math.max(0,t[1]-k[1]),t]}
+function goalSum(l){let T=0,H=0;if(!goals().length)return null;for(const c of l){const t=goalOf(c);if(!t[0]&&!t[1])continue;const k=cnt(c.id);T+=t[0]+t[1];H+=Math.min(k[0],t[0])+Math.min(k[1],t[1])}return T?{T,H,M:T-H}:null}
+const mqB=n=>n>0?`<b class="mq" aria-label="${n} exemplaire${n>1?'s':''} manquant${n>1?'s':''}">−${n}</b>`:'';
+function goalsUI(){const G=Array.isArray(ST.cfg.goals)?ST.cfg.goals:[],ks=Object.keys(RAR),rows=[ks.slice(0,5),ks.slice(5)];
+  const card=(g,i)=>`<div class="card gcard"><button class="x xc gdel" data-a="gdel" data-i="${i}" aria-label="Supprimer cet objectif">×</button>
+    <div class="gq"><span class="mut">Exemplaires voulus</span><div class="stp"><button data-a="gq" data-i="${i}" data-d="-1" aria-label="Un de moins">−</button><b class="num">${+g.q||1}</b><button data-a="gq" data-i="${i}" data-d="1" aria-label="Un de plus">+</button></div></div>
+    <div class="ifil cfil gfil" style="--n:5">${rows.map(r=>`<div class="irow" style="--c:${r.length}">${r.map(k=>{const on=(g.r||[]).includes(k);return `<button class="ib${on?' on':''}" data-a="gr" data-i="${i}" data-v="${k}" aria-pressed="${on}" aria-label="${esc(RAR[k])}">${RIMG[k]?`<img src="${RIMG[k]}" alt="">`:esc(RAR[k][0])}</button>`}).join('')}</div>`).join('')}</div>
+    <div class="wv"><button class="${g.n?'on':''}" data-a="gv" data-i="${i}" data-v="n" aria-pressed="${!!g.n}">Normale</button><button class="wvf${g.f?' on':''}" data-a="gv" data-i="${i}" data-v="f" aria-pressed="${!!g.f}">${FOIL} Foil</button></div></div>`;
+  return `<div class="sec"><h2>Objectifs ${infB("Choisis combien d'exemplaires tu veux, pour quelles raretés et en quelle version. Les cartes et les classeurs affichent ensuite combien il t'en manque.")}</h2>${G.map(card).join('')}<button class="btn${G.length?'':' pri'} gadd" data-a="gadd">Ajouter un objectif</button></div>`}
+function tile(c,v){const k0=cnt(c.id),k=v===0?[k0[0],0]:v===1?[0,k0[1]]:k0;return `<div class="cell"><button class="tile${k[0]+k[1]?'':' no'}" data-a="card" data-id="${esc(c.id)}"${v!=null?` data-v="${v}"`:''} aria-label="${esc(full(c))}${v===0?' (normale)':v===1?' (foil)':''}">${face(c)}${pic(c)}${c.eo?'<span class="vo">EN</span>':''}</button><div class="cap">${v!=null?`<span class="vlab${v?' f':''}${k[v]?' has':''}">${v?FOIL+'Foil':'Normale'}${k[v]?` <b>×${k[v]}</b>`:''}</span>`:`${k[0]?`<b>×${k[0]}</b>`:''}${k[1]?`<b class="fo">${FOIL}${k[1]}</b>`:''}`}${(()=>{const m=missOf(c);if(!m)return '';const a=v===1?0:m[0],b=v===0?0:m[1];return (a?mqB(a):'')+(b?`<b class="mq f" aria-label="${b} foil manquante${b>1?'s':''}">${FOIL}−${b}</b>`:'')})()}</div></div>`}
 const tiles=c=>c&&c.dual?tile(c,0)+tile(c,1):tile(c);
 const FOIL='<svg class="fic" viewBox="0 0 24 24" aria-hidden="true"><path class="ficf" d="M10.1 6.9Q11.32 13.28 17.7 14.5Q11.32 15.72 10.1 22.1Q8.88 15.72 2.5 14.5Q8.88 13.28 10.1 6.9ZM18.3 3.3Q18.94 6.66 22.3 7.3Q18.94 7.94 18.3 11.3Q17.66 7.94 14.3 7.3Q17.66 6.66 18.3 3.3ZM19.5 14.4Q19.96 16.84 22.4 17.3Q19.96 17.76 19.5 20.2Q19.04 17.76 16.6 17.3Q19.04 16.84 19.5 14.4Z"/><path class="fics" d="M9.2 6Q10.42 12.38 16.8 13.6Q10.42 14.82 9.2 21.2Q7.98 14.82 1.6 13.6Q7.98 12.38 9.2 6ZM17.4 2.4Q18.04 5.76 21.4 6.4Q18.04 7.04 17.4 10.4Q16.76 7.04 13.4 6.4Q16.76 5.76 17.4 2.4ZM18.6 13.5Q19.06 15.94 21.5 16.4Q19.06 16.86 18.6 19.3Q18.14 16.86 15.7 16.4Q18.14 15.94 18.6 13.5Z"/></svg>';
-function qStep(id,f,n){return `<div class="qst${f?' foil':''}${n?' has':''}"><span class="ql">${f?FOIL:'N'}</span><button data-a="q" data-id="${esc(id)}" data-f="${f}" data-d="-1" aria-label="Retirer une ${f?'foil':'normale'}">−</button><b class="num">${n}</b><button data-a="q" data-id="${esc(id)}" data-f="${f}" data-d="1" aria-label="Ajouter une ${f?'foil':'normale'}">+</button></div>`}
+function qStep(id,f,n,m){return `<div class="qst${f?' foil':''}${n?' has':''}">${m?mqB(m):''}<span class="ql">${f?FOIL:'N'}</span><button data-a="q" data-id="${esc(id)}" data-f="${f}" data-d="-1" aria-label="Retirer une ${f?'foil':'normale'}">−</button><b class="num">${n}</b><button data-a="q" data-id="${esc(id)}" data-f="${f}" data-d="1" aria-label="Ajouter une ${f?'foil':'normale'}">+</button></div>`}
 /* ligne de la vue liste : image de la carte à gauche, fond aux couleurs de l'encre, un cœur à côté de chaque compteur */
 const HEART='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.6C1.5 7.4 3.7 4 7.1 4c2 0 3.6 1.1 4.9 2.9C13.3 5.1 14.9 4 16.9 4c3.4 0 5.6 3.4 4.4 6.9-1.8 5-9.3 9.6-9.3 9.6z"/></svg>';
 function wishBtn(id,f,two){const w=(ST.wish||{})[id],on=!!w&&(two?(+(wObj(id).f||0))===f:true);
   return `<button class="wh${on?' on':''}" data-a="wishv" data-id="${esc(id)}" data-f="${f}"${two?'':' data-one="1"'} aria-pressed="${on}" aria-label="${on?'Retirer':'Ajouter'} la version ${f?'foil':'normale'} ${on?'de':'à'} la liste de souhaits">${HEART}</button>`}
 function row(c,ctx){
-  const k=cnt(c.id),ik=inkOf(c),c1=(INKS[ik[0]]||[0,'#6b6577'])[1],c2=(INKS[ik[1]]||[0,c1])[1],n0=hasV(c,0),n1=hasV(c,1),two=n0&&n1;
+  const k=cnt(c.id),ik=inkOf(c),c1=(INKS[ik[0]]||[0,'#6b6577'])[1],c2=(INKS[ik[1]]||[0,c1])[1],n0=hasV(c,0),n1=hasV(c,1),two=n0&&n1,ms=missOf(c)||[0,0];
   return `<div class="it crow" style="--ic:${c1};--ic2:${c2}"><button class="crimg" data-a="card" data-id="${esc(c.id)}" aria-label="Voir ${esc(full(c))}">${pic(c,'crp')||`<span class="dot" style="background:${dotBg(c)}"></span>`}</button>
   <button class="crm" data-a="card" data-id="${esc(c.id)}"><b class="crn">${esc(c.name)}</b>${c.ver?`<span class="crv">${esc(c.ver)}</span>`:''}<span class="crr">${rIcon(c.rar,'crri')}<span class="num">${esc(cardNo(c))}</span></span></button>
-  <div class="qs">${n0?`<div class="qsr">${wishBtn(c.id,0,two)}${qStep(c.id,0,k[0])}</div>`:''}${n1?`<div class="qsr">${wishBtn(c.id,1,two)}${qStep(c.id,1,k[1])}</div>`:''}</div></div>`;
+  <div class="qs">${n0?`<div class="qsr">${wishBtn(c.id,0,two)}${qStep(c.id,0,k[0],ms[0])}</div>`:''}${n1?`<div class="qsr">${wishBtn(c.id,1,two)}${qStep(c.id,1,k[1],ms[1])}</div>`:''}</div></div>`;
 }
 function chap(c){if(/^\d+$/.test(c.set))return c.set;const m=/^S(\d+)$/.exec(c.set);if(m)return m[1];return c.ch||c.set}
 function chapOrder(a,b){const na=/^\d+$/.test(a),nb=/^\d+$/.test(b);if(na&&nb)return +a-+b;if(na)return -1;if(nb)return 1;return a.localeCompare(b)}
@@ -1646,7 +1674,8 @@ function vChapters(home){
 }
 function progRows(l,big){const ln=l.filter(c=>hasV(c,0)),lf=l.filter(c=>hasV(c,1)),a=ln.filter(c=>cnt(c.id)[0]>0).length,b=lf.filter(c=>cnt(c.id)[1]>0).length,pc=(x,n)=>(n?x/n*100:0).toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1})+' %';
   const r=(lab,x,n,cls)=>`<div class="pr ${cls}"><div class="prh"><span class="prl">${lab}</span><span class="prn num"><b>${x}</b> / ${n}</span><span class="prp num">${pc(x,n)}</span></div><span class="prb"><i style="width:${(n?x/n*100:0).toFixed(2)}%"></i></span></div>`;
-  return `<div class="prog${big?' big':''}">${ln.length||!lf.length?r('Normales',a,ln.length,'pn'):''}${lf.length?r(FOIL+' Foils',b,lf.length,'pf'):''}</div>`}
+  const gs=goalSum(l),gr=gs?`<div class="pr pgo"><div class="prh"><span class="prl">Objectif</span><span class="prn num"><b>${gs.H}</b> / ${gs.T}</span><span class="prp num${gs.M?' mqt':' okt'}" aria-label="${gs.M?gs.M+' exemplaires manquants':'Objectif atteint'}">${gs.M?'−'+gs.M.toLocaleString('fr-FR'):'✓'}</span></div><span class="prb"><i style="width:${(gs.H/gs.T*100).toFixed(2)}%"></i></span></div>`:'';
+  return `<div class="prog${big?' big':''}">${ln.length||!lf.length?r('Normales',a,ln.length,'pn'):''}${lf.length?r(FOIL+' Foils',b,lf.length,'pf'):''}${gr}</div>`}
 function chapTools(f){
   const ljOn=CARDS.some(c=>c.lj),all=CARDS.filter(c=>c.name&&!c.stub&&chap(c)===f.set&&!(ljOn&&!c.lj&&!/^\d+$/.test(c.set)&&!owned(c.id)));
   const rs=Object.keys(RAR).filter(k=>all.some(c=>c.rar===k)),ik=Object.keys(INKS).filter(k=>all.some(c=>inkOf(c).includes(k)));
@@ -1988,6 +2017,7 @@ function vCfg(){
   <label class="btn pri" for="csvf">Choisir collection.csv</label><input id="csvf" type="file" accept=".csv,text/csv,text/plain" hidden>
   <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:16px"><input type="checkbox" id="repl" checked style="width:20px;height:20px"> Remplacer la collection actuelle</label>
   <details style="margin-top:8px"><summary class="mut">Ou coller le contenu du CSV</summary><textarea class="in" id="csvt" style="margin-top:8px"></textarea><button class="btn" style="margin-top:8px" data-a="csvpaste">Importer le texte</button></details></div></div>
+  ${goalsUI()}
   ${bkUI()}
   <div class="sec"><h2>Apparence</h2><label class="tgl"><span>Ciel étoilé animé</span><input type="checkbox" data-sky="1"${cf.sky!==false?' checked':''}><i></i></label>
   <label class="tgl"><span>Animations réduites <b class="inf" role="button" tabindex="0" aria-label="Info : Coupe les effets décoratifs (bordures irisées, étoiles, reflets) pour économiser la batterie." data-tip="Coupe les effets décoratifs (bordures irisées, étoiles, reflets) pour économiser la batterie.">${ISVG}</b></span><input type="checkbox" data-lowfx="1"${cf.lowfx===true?' checked':''}><i></i></label>
@@ -2227,7 +2257,7 @@ function openCard(id){
   const cmUrl=c.cm?c.cm.replace(/cardmarket\.com\/(?:[a-z]{2}\/)?Lorcana\//,'cardmarket.com/fr/Lorcana/').split('?')[0]+'?language=2':'https://www.cardmarket.com/fr/Lorcana/Products/Search?searchString='+nm;
   const SH=$('#sheet'),open=SH.classList.contains('on'),oldBig=SH.querySelector('.big[data-cid]'),same=!!oldBig&&oldBig.dataset.cid===String(id),st0=SH.scrollTop;
   if(oldBig)oldBig.remove();
-  SH.innerHTML=`<div class="grab"></div>${SCN&&SCN.pend===id?`<div class="scok"><span>C\'est la bonne carte ?</span><div><button class="scbtn no" data-a="scanno" data-id="${esc(id)}" aria-label="Non, pas la bonne"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button class="scbtn ok" data-a="scanyes" data-id="${esc(id)}" aria-label="Oui, garder"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>`:''}<div class="chd"><span class="cink" aria-hidden="true"></span><div class="cht"><h2>${esc(c.name)}</h2>${c.ver?`<div class="mut chv">${esc(c.ver)}</div>`:''}</div><span class="heart ghost" aria-hidden="true"></span></div><div class="cq">${hv(0)?`<div class="cqi hl"><i></i><small class="mut">Normale</small>${wh(0)}<div class="stp"><button data-a="q" data-id="${esc(id)}" data-f="0" data-d="-1" aria-label="Retirer une normale">−</button><b class="num">${k[0]}</b><button data-a="q" data-id="${esc(id)}" data-f="0" data-d="1" aria-label="Ajouter une normale">+</button></div></div>`:''}${hv(1)?`<div class="cqi hr"><small class="mut fol">${FOIL} Foil</small><i></i><div class="stp foil"><button data-a="q" data-id="${esc(id)}" data-f="1" data-d="-1" aria-label="Retirer une foil">−</button><b class="num">${k[1]}</b><button data-a="q" data-id="${esc(id)}" data-f="1" data-d="1" aria-label="Ajouter une foil">+</button></div>${wh(1)}</div>`:''}<div class="cqv"><small class="mut">Valeur</small><b class="num">${E(lineVal(id))}</b></div></div>${NAV.indexOf(id)>=0&&NAV.length>1?`<div class="cpos mut num">${NAV.indexOf(id)+1} / ${NAV.length}</div>`:''}
+  SH.innerHTML=`<div class="grab"></div>${SCN&&SCN.pend===id?`<div class="scok"><span>C\'est la bonne carte ?</span><div><button class="scbtn no" data-a="scanno" data-id="${esc(id)}" aria-label="Non, pas la bonne"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button class="scbtn ok" data-a="scanyes" data-id="${esc(id)}" aria-label="Oui, garder"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>`:''}<div class="chd"><span class="cink" aria-hidden="true"></span><div class="cht"><h2>${esc(c.name)}</h2>${c.ver?`<div class="mut chv">${esc(c.ver)}</div>`:''}</div><span class="heart ghost" aria-hidden="true"></span></div><div class="cq">${hv(0)?`<div class="cqi hl"><i></i><small class="mut">Normale</small>${wh(0)}<div class="stp">${mqB((missOf(c)||[0])[0])}<button data-a="q" data-id="${esc(id)}" data-f="0" data-d="-1" aria-label="Retirer une normale">−</button><b class="num">${k[0]}</b><button data-a="q" data-id="${esc(id)}" data-f="0" data-d="1" aria-label="Ajouter une normale">+</button></div></div>`:''}${hv(1)?`<div class="cqi hr"><small class="mut fol">${FOIL} Foil</small><i></i><div class="stp foil">${mqB((missOf(c)||[0,0])[1])}<button data-a="q" data-id="${esc(id)}" data-f="1" data-d="-1" aria-label="Retirer une foil">−</button><b class="num">${k[1]}</b><button data-a="q" data-id="${esc(id)}" data-f="1" data-d="1" aria-label="Ajouter une foil">+</button></div>${wh(1)}</div>`:''}<div class="cqv"><small class="mut">Valeur</small><b class="num">${E(lineVal(id))}</b></div></div>${NAV.indexOf(id)>=0&&NAV.length>1?`<div class="cpos mut num">${NAV.indexOf(id)+1} / ${NAV.length}</div>`:''}
   <div class="big" data-cid="${esc(id)}">${face(c)}${bigPic(c,'bth')}${bigPic(c,'bhi',1)}</div>
   ${(()=>{const v=fvOf(c),cell=(f,lab)=>{const u=unit(id,f);return `<div><small class="mut">${lab}</small><div class="num" style="font:700 20px 'GLSans',Poppins,sans-serif;color:var(--gold)">${u[1]?E(u[0]):'—'}</div><small class="mut">${esc(SRC[u[1]]||'pas de cote')}${u[1]==='cm'?' · moy. 30 j':''}</small></div>`};
     return `<div class="card" style="display:flex;gap:8px;justify-content:space-around;text-align:center;margin-bottom:8px">${v==='both'?(only===1?'':cell(0,only===0?'Cote · version normale':'Cote normale'))+(only===0?'':cell(1,only===1?'Cote · version foil':'Cote foil')):cell(v==='foil'?1:0,v==='foil'?'Cote · existe uniquement en foil':'Cote · existe uniquement en normale')}</div>`})()}
@@ -2458,6 +2488,11 @@ document.addEventListener('click',e=>{
   else if(a==='otareset'){try{localStorage.removeItem('grim:otaDate')}catch(e){}idb.set('ota',null).then(()=>location.reload())}
   else if(a==='cf'){const k=b.dataset.k,v=b.dataset.v,arr=F.coll[k]=F.coll[k]||[];const i=arr.indexOf(v);if(i>=0)arr.splice(i,1);else arr.push(v);F.coll.lim=240;render()}
   else if(a==='wcsv'){const r=wishCSV();copy(r.txt,`Liste copiée (${plur(r.n,'carte','cartes')})`)}
+  else if(a==='gadd'){const G=ST.cfg.goals=Array.isArray(ST.cfg.goals)?ST.cfg.goals:[];G.push({q:4,r:['common','uncommon','rare','superrare','legendary'],n:true,f:false});save('cfg');render()}
+  else if(a==='gdel'){const G=ST.cfg.goals||[];G.splice(+b.dataset.i,1);save('cfg');render()}
+  else if(a==='gq'){const g=(ST.cfg.goals||[])[+b.dataset.i];if(g){g.q=Math.max(1,Math.min(99,(+g.q||1)+(+b.dataset.d)));save('cfg');render()}}
+  else if(a==='gr'){const g=(ST.cfg.goals||[])[+b.dataset.i];if(g){g.r=Array.isArray(g.r)?g.r:[];const v=b.dataset.v,j=g.r.indexOf(v);if(j>=0)g.r.splice(j,1);else g.r.push(v);save('cfg');render()}}
+  else if(a==='gv'){const g=(ST.cfg.goals||[])[+b.dataset.i];if(g){const k=b.dataset.v,nv=!g[k];if(!nv&&!(k==='n'?g.f:g.n))return toast('Garde au moins une version');g[k]=nv;save('cfg');render()}}
   else if(a==='cfclear'){F.coll.rars=[];F.coll.inks=[];F.coll.own='';F.coll.fv='';render()}
   else if(a==='cown'){F.coll.own=b.dataset.v;if(b.dataset.v!=='0')F.coll.fv='';F.coll.lim=240;render()}
   else if(a==='cfv'){F.coll.fv=F.coll.fv===b.dataset.v?'':b.dataset.v;F.coll.lim=240;render()}
