@@ -928,6 +928,7 @@ html.lowfx .oke svg{animation:none}
 .gcard .gnone{font-size:12px;margin-top:-4px}
 .gcard .wv{width:100%}
 .gadd{display:flex;margin:0 auto}
+.seg2.wide.four button{flex:1 1 auto;padding:8px 6px;font-size:13px;white-space:nowrap}
 .cfil .sfv{margin-top:8px}
 /* bulle tutoriel : titres centrés façon grimoire, étapes d'une ligne, séparateurs dorés */
 .tipb.tut{max-width:min(290px,calc(100vw - 24px))!important;padding:14px 16px;text-align:center;text-wrap:pretty}
@@ -1378,8 +1379,7 @@ function filtered(ctx){
   let l=CARDS.filter(c=>{
     if(ljOn&&!c.lj&&!/^\d+$/.test(c.set)&&!owned(c.id))return false;
     if(VARB().has(c.id)&&!owned(c.id))return false;
-    if(f.own==='1'&&!owned(c.id))return false;
-    if(f.own==='0'){const k=cnt(c.id);if(f.fv==='n'?(!hasV(c,0)||k[0]>0):f.fv==='f'?(!hasV(c,1)||k[1]>0):k[0]+k[1]>0)return false}
+    if(f.own&&!ownOk(c,f.own,f.fv))return false;
     if(f.ink&&!inkOf(c).includes(f.ink))return false;
     if(f.core==='1'&&c.core===false)return false;
     if(f.set&&chap(c)!==f.set)return false;
@@ -1649,6 +1649,14 @@ function goalsUI(){const G=Array.isArray(ST.cfg.goals)?ST.cfg.goals:[],ks=Object
     ${(g.r||[]).length?'':'<small class="mut gnone">Choisis au moins une rareté</small>'}
     <div class="wv"><button class="${g.n?'on':''}" data-a="gv" data-i="${i}" data-v="n" aria-pressed="${!!g.n}">Normale</button><button class="wvf${g.f?' on':''}" data-a="gv" data-i="${i}" data-v="f" aria-pressed="${!!g.f}">${FOIL} Foil</button></div></div>`;
   return `<div class="sec"><h2>Objectifs ${infB("Choisis combien d'exemplaires tu veux, pour quelles raretés et en quelle version. Les cartes et les classeurs affichent ensuite combien il t'en manque.")}</h2>${G.map(card).join('')}<button class="btn${G.length?'':' pri'} gadd" data-a="gadd">Ajouter un objectif</button></div>`}
+const ownOpts=()=>[['','Toutes'],['1','Mes cartes'],['0','Manquantes']].concat(goals().length?[['g','À compléter']]:[]);
+/* sous-choix Normale / Foil : Manquantes (toujours) ; À compléter (versions concernées par un objectif) */
+function fvRow(own,fv,act){if(own!=='0'&&own!=='g')return '';const G=goals(),n=own==='0'||G.some(g=>g.n),f=own==='0'||G.some(g=>g.f);if(own==='g'&&!(n&&f))return '';
+  return `<div class="wv sfv"><button class="${fv==='n'?'on':''}" data-a="${act}" data-v="n" aria-pressed="${fv==='n'}">Normale</button><button class="wvf${fv==='f'?' on':''}" data-a="${act}" data-v="f" aria-pressed="${fv==='f'}">${FOIL} Foil</button></div>`}
+function ownOk(c,own,fv){if(own==='1')return owned(c.id);
+  if(own==='0'){const k=cnt(c.id);return !(fv==='n'?(!hasV(c,0)||k[0]>0):fv==='f'?(!hasV(c,1)||k[1]>0):k[0]+k[1]>0)}
+  if(own==='g'){if(!goals().length)return true;const m=missOf(c);return !!m&&(fv==='n'?m[0]>0:fv==='f'?m[1]>0:m[0]+m[1]>0)}
+  return true}
 function tile(c,v){const k0=cnt(c.id),k=v===0?[k0[0],0]:v===1?[0,k0[1]]:k0;return `<div class="cell"><button class="tile${k[0]+k[1]?'':' no'}" data-a="card" data-id="${esc(c.id)}"${v!=null?` data-v="${v}"`:''} aria-label="${esc(full(c))}${v===0?' (normale)':v===1?' (foil)':''}">${face(c)}${pic(c)}${c.eo?'<span class="vo">EN</span>':''}</button><div class="cap">${v!=null?`<span class="vlab${v?' f':''}${k[v]?' has':''}">${v?FOIL+'Foil':'Normale'}${k[v]?` <b>×${k[v]}</b>`:''}</span>`:`${k[0]?`<b>×${k[0]}</b>`:''}${k[1]?`<b class="fo">${FOIL}${k[1]}</b>`:''}`}${(()=>{const m=missOf(c);if(!m)return '';const a=v===1?0:m[0],b=v===0?0:m[1],ta=v===1?0:m[2][0],tb=v===0?0:m[2][1];if(!ta&&!tb)return '';if(!a&&!b)return '<b class="mq ok" aria-label="Objectif atteint">✓</b>';return (a?mqB(a):'')+(b?`<b class="mq f" aria-label="${b} foil manquante${b>1?'s':''}">${FOIL}−${b}</b>`:'')})()}</div></div>`}
 const tiles=c=>c&&c.dual?tile(c,0)+tile(c,1):tile(c);
 const FOIL='<svg class="fic" viewBox="0 0 24 24" aria-hidden="true"><path class="ficf" d="M10.1 6.9Q11.32 13.28 17.7 14.5Q11.32 15.72 10.1 22.1Q8.88 15.72 2.5 14.5Q8.88 13.28 10.1 6.9ZM18.3 3.3Q18.94 6.66 22.3 7.3Q18.94 7.94 18.3 11.3Q17.66 7.94 14.3 7.3Q17.66 6.66 18.3 3.3ZM19.5 14.4Q19.96 16.84 22.4 17.3Q19.96 17.76 19.5 20.2Q19.04 17.76 16.6 17.3Q19.04 16.84 19.5 14.4Z"/><path class="fics" d="M9.2 6Q10.42 12.38 16.8 13.6Q10.42 14.82 9.2 21.2Q7.98 14.82 1.6 13.6Q7.98 12.38 9.2 6ZM17.4 2.4Q18.04 5.76 21.4 6.4Q18.04 7.04 17.4 10.4Q16.76 7.04 13.4 6.4Q16.76 5.76 17.4 2.4ZM18.6 13.5Q19.06 15.94 21.5 16.4Q19.06 16.86 18.6 19.3Q18.14 16.86 15.7 16.4Q18.14 15.94 18.6 13.5Z"/></svg>';
@@ -1689,8 +1697,8 @@ function chapTools(f){
   return `<div class="ifil cfil" style="--n:${Math.max(rs.length,ik.length,1)}">
     <div class="irow${R.length?'':' all'}" style="--c:${rs.length}">${rs.map(k=>`<button class="ib${R.includes(k)?' on':''}" data-a="cf" data-k="rars" data-v="${k}" aria-pressed="${R.includes(k)}" aria-label="${esc(RAR[k])}">${RIMG[k]?`<img src="${RIMG[k]}" alt="">`:esc(RAR[k][0])}</button>`).join('')}</div>
     <div class="irow${I.length?'':' all'}" style="--c:${ik.length}">${ik.map(k=>`<button class="ib ink${I.includes(k)?' on':''}" data-a="cf" data-k="inks" data-v="${k}" aria-pressed="${I.includes(k)}" aria-label="${esc(INKS[k][0])}">${iIcon(k,'')}</button>`).join('')}</div>
-    <div class="seg2 wide cown" role="group" aria-label="Cartes">${[['','Toutes'],['1','Mes cartes'],['0','Manquantes']].map(([v,t])=>`<button class="${(f.own||'')===v?'on':''}" data-a="cown" data-v="${v}" aria-pressed="${(f.own||'')===v}">${t}</button>`).join('')}</div>
-    ${f.own==='0'?`<div class="wv sfv"><button class="${f.fv==='n'?'on':''}" data-a="cfv" data-v="n" aria-pressed="${f.fv==='n'}">Normale</button><button class="wvf${f.fv==='f'?' on':''}" data-a="cfv" data-v="f" aria-pressed="${f.fv==='f'}">${FOIL} Foil</button></div>`:''}
+    <div class="seg2 wide cown${goals().length?' four':''}" role="group" aria-label="Cartes">${ownOpts().map(([v,t])=>`<button class="${(f.own||'')===v?'on':''}" data-a="cown" data-v="${v}" aria-pressed="${(f.own||'')===v}">${t}</button>`).join('')}</div>
+    ${fvRow(f.own,f.fv,'cfv')}
     ${R.length||I.length||f.own?`<button class="lnk ctr" data-a="cfclear">Effacer les filtres</button>`:''}
   </div>`}
 function chapList(){const lj=CARDS.some(c=>c.lj),k=new Set();for(const c of CARDS){if(!c.name||c.stub)continue;if(lj&&!c.lj&&!/^\d+$/.test(c.set))continue;k.add(chap(c))}return [...k].sort(chapRecent)}
@@ -1898,8 +1906,7 @@ const mainType=c=>(c.type||'Autre').split(' · ')[0]||'Autre';
 function sMatch(c){
   if(!c.name||c.stub)return false;
   const f=SF,q=f.q.trim().toLowerCase();
-  if(f.own==='1'&&!owned(c.id))return false;
-  if(f.own==='0'){const k=cnt(c.id);if(f.fv==='n'?(!hasV(c,0)||k[0]>0):f.fv==='f'?(!hasV(c,1)||k[1]>0):k[0]+k[1]>0)return false}
+  if(f.own&&!ownOk(c,f.own,f.fv))return false;
   if(f.wish&&!(ST.wish||{})[c.id])return false;
   const ci=inkOf(c);
   if(f.inks.length&&!ci.some(i=>f.inks.includes(i)))return false;
@@ -1947,8 +1954,8 @@ function vSearch(){
   <input class="in sq" type="search" placeholder="Recherche" value="${esc(SF.q)}" data-sq="1" aria-label="Rechercher">
   <div class="sfh"><h3>Filtres</h3></div>
   ${sActive()?`<button class="lnk ctr big" data-a="sclear">Effacer tous les filtres</button>`:''}
-  <div class="seg2 wide">${[['','Toutes'],['1','Mes cartes'],['0','Manquantes']].map(([v,t])=>`<button class="${SF.own===v?'on':''}" data-a="sset" data-k="own" data-v="${v}">${t}</button>`).join('')}</div>
-  ${SF.own==='0'?`<div class="wv sfv"><button class="${SF.fv==='n'?'on':''}" data-a="sfv" data-v="n" aria-pressed="${SF.fv==='n'}">Normale</button><button class="wvf${SF.fv==='f'?' on':''}" data-a="sfv" data-v="f" aria-pressed="${SF.fv==='f'}">${FOIL} Foil</button></div>`:''}
+  <div class="seg2 wide${goals().length?' four':''}">${ownOpts().map(([v,t])=>`<button class="${SF.own===v?'on':''}" data-a="sset" data-k="own" data-v="${v}">${t}</button>`).join('')}</div>
+  ${fvRow(SF.own,SF.fv,'sfv')}
   <label class="tgl"><span>Liste de souhaits uniquement</span><input type="checkbox" data-sb="wish"${SF.wish?' checked':''}><i></i></label>
   ${sec('inks','Couleurs des encres',`<div class="hexes${SF.inks.length?'':' all'}">${Object.keys(INKS).map(k=>`<button class="hex${SF.inks.includes(k)?' on':''}" data-a="sch" data-k="inks" data-v="${k}" style="--c:${INKS[k][1]}">${iIcon(k,'hi')}${INKS[k][0]}</button>`).join('')}</div>
     <button class="lnk ctr" data-a="sallinks">${SF.inks.length===6?'Tout désélectionner':'Tout sélectionner'}</button>
@@ -2500,7 +2507,7 @@ document.addEventListener('click',e=>{
   else if(a==='gr'){const g=(ST.cfg.goals||[])[+b.dataset.i];if(g){g.r=Array.isArray(g.r)?g.r:[];const v=b.dataset.v,j=g.r.indexOf(v);if(j>=0)g.r.splice(j,1);else g.r.push(v);save('cfg');render()}}
   else if(a==='gv'){const g=(ST.cfg.goals||[])[+b.dataset.i];if(g){const k=b.dataset.v,nv=!g[k];if(!nv&&!(k==='n'?g.f:g.n))return toast('Garde au moins une version');g[k]=nv;save('cfg');render()}}
   else if(a==='cfclear'){F.coll.rars=[];F.coll.inks=[];F.coll.own='';F.coll.fv='';render()}
-  else if(a==='cown'){F.coll.own=b.dataset.v;if(b.dataset.v!=='0')F.coll.fv='';F.coll.lim=240;render()}
+  else if(a==='cown'){F.coll.own=b.dataset.v;if(b.dataset.v!=='0'&&b.dataset.v!=='g')F.coll.fv='';F.coll.lim=240;render()}
   else if(a==='cfv'){F.coll.fv=F.coll.fv===b.dataset.v?'':b.dataset.v;F.coll.lim=240;render()}
   else if(a==='dfmt'){const d=ST.decks[deckId];if(d){d.fmt=b.dataset.v==='inf'?'inf':'core';d.upd=Date.now();save('decks');render()}}
   else if(a==='chap'){F.coll.from=view;F.coll.set=b.dataset.s;F.coll.q='';F.coll.own='';F.coll.fv='';F.coll.sort='set';F.coll.lim=240;F.coll.grid=1;if(view!=='coll'){view='coll'}window.scrollTo(0,0);render()}
@@ -2536,7 +2543,7 @@ document.addEventListener('click',e=>{
   else if(a==='wdel'){delete ST.wish[id];save('wish');render()}
   else if(a==='sopen'){const v=b.dataset.v;SFopen[v]=!SFopen[v];render()}
   else if(a==='sch'){const k=b.dataset.k,v=b.dataset.v,l=SF[k];const i=l.indexOf(v);if(i>=0)l.splice(i,1);else l.push(v);render()}
-  else if(a==='sset'){SF[b.dataset.k]=b.dataset.v;if(b.dataset.k==='own'&&b.dataset.v!=='0')SF.fv='';render()}
+  else if(a==='sset'){SF[b.dataset.k]=b.dataset.v;if(b.dataset.k==='own'&&b.dataset.v!=='0'&&b.dataset.v!=='g')SF.fv='';render()}
   else if(a==='sfv'){SF.fv=SF.fv===b.dataset.v?'':b.dataset.v;render()}
   else if(a==='sallinks'){SF.inks=SF.inks.length===6?[]:Object.keys(INKS);render()}
   else if(a==='sgall'){const g=SFG[b.dataset.g];if(g){const all=g.list.every(v=>SF[g.k].includes(v));SF[g.k]=all?SF[g.k].filter(v=>!g.list.includes(v)):[...new Set(SF[g.k].concat(g.list))];render()}}
