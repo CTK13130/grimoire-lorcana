@@ -941,6 +941,13 @@ html.lowfx .oke svg{animation:none}
 .imprp{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:12px;font-size:16px}
 .imprp input{width:20px;height:20px}
 #impt{margin-top:12px;min-height:96px}
+/* résultats de recherche : séparation par chapitre */
+.rch{display:flex;align-items:center;gap:10px;justify-content:center;margin:20px 0 12px;font:700 14px/1.2 'GLTitle',Cinzel,Georgia,serif;letter-spacing:.06em;text-transform:uppercase;color:var(--gold);text-align:center}
+.rch::before,.rch::after{content:"";flex:1;max-width:60px;height:1px;background:linear-gradient(90deg,transparent,var(--gold))}
+.rch::after{background:linear-gradient(90deg,var(--gold),transparent)}
+.rch span{min-width:0}
+.rch b{font:700 12px/20px 'GLSans',Poppins,sans-serif;letter-spacing:0;min-width:20px;padding:0 6px;border-radius:99px;background:var(--goldbg);color:var(--gold)}
+.vsw+.rch{margin-top:4px}
 .impg{display:flex;width:100%;justify-content:center;margin-top:8px}
 .cfil .sfv{margin-top:8px}
 /* bulle tutoriel : titres centrés façon grimoire, étapes d'une ligne, séparateurs dorés */
@@ -1935,6 +1942,7 @@ function sMatch(c){
   if(q&&!(full(c)+' '+(c.en||'')+' '+(ALIAS[c.name]||c.alias||'')+' '+(c.cls||'')+' '+(c.type||'')+' '+(c.txtfr||'')+' '+(c.txt||'')+' '+c.set+'-'+c.num).toLowerCase().includes(q))return false;
   return true;
 }
+function sSorted(res){const rk={};chapList().forEach((k,i)=>rk[k]=i);return res.map((c,i)=>[c,i]).sort((a,b)=>((rk[chap(a[0])]??1e3)-(rk[chap(b[0])]??1e3))||a[1]-b[1]).map(x=>x[0])}
 function sResults(){const lj=CARDS.some(c=>c.lj);return CARDS.filter(c=>!(lj&&!c.lj&&!/^\d+$/.test(c.set))&&sMatch(c))}
 function sActive(){const f=SF,d=SF0();let n=0;for(const k in d){if(k==='q')continue;const v=f[k];if(Array.isArray(v)?v.length:v!==d[k])n++}return n}
 const goTxt=n=>(n===1?'Résultat : ':'Résultats : ')+n.toLocaleString('fr-FR');
@@ -1942,8 +1950,11 @@ function updCount(){const b=document.querySelector('.sgo');if(b)b.textContent=go
 function vSearch(){
   const res=sResults();
   if(SFres){
+    const ord=sSorted(res),gr=F.coll.grid,shown=ord.slice(0,SFlim),cnt={};for(const c of ord){const k=chap(c);cnt[k]=(cnt[k]||0)+1}
+    const groups=[];for(const c of shown){const k=chap(c);if(!groups.length||groups[groups.length-1].k!==k)groups.push({k,l:[]});groups[groups.length-1].l.push(c)}
+    const body=groups.map(g=>`<h3 class="rch"><span>${esc(setName(g.k))}</span><b class="num">${cnt[g.k].toLocaleString('fr-FR')}</b></h3>${gr?`<div class="grid${SF.own==='0'?' nofade':''}">${g.l.map(tiles).join('')}</div>`:`<div class="list">${g.l.map(c=>row(c,'search')).join('')}</div>`}`).join('');
     return `<div class="dtop"><button class="x xc" data-a="sback" aria-label="Retour aux filtres">×</button><h2 style="font-size:20px;flex:1">${res.length.toLocaleString('fr-FR')} résultat${res.length>1?'s':''}</h2><button class="btn sm" data-a="sback">Filtres${sActive()?' ('+sActive()+')':''}</button></div>
-    ${res.length?`<div class="grid${SF.own==='0'?' nofade':''}">${res.slice(0,SFlim).map(tiles).join('')}</div>${res.length>SFlim?`<button class="btn" style="width:100%;margin-top:8px" data-a="smore">Afficher plus (${res.length-SFlim})</button>`:''}`:`<div class="card empty"><p>Aucune carte ne correspond à ces filtres.</p><button class="btn" data-a="sback">Modifier les filtres</button></div>`}`;
+    ${res.length?`<div class="vsw" role="group" aria-label="Affichage"><button class="vb${gr?' on':''}" data-a="view" data-g="1" aria-label="Grille d'images" aria-pressed="${!!gr}"><i class="vi vi-g"></i><i class="vi-e"></i></button><button class="vb${gr?'':' on'}" data-a="view" data-g="0" aria-label="Liste" aria-pressed="${!gr}"><i class="vi vi-l"></i></button></div>${body}${res.length>SFlim?`<button class="btn" style="width:100%;margin-top:8px" data-a="smore">Afficher plus (${res.length-SFlim})</button>`:''}`:`<div class="card empty"><p>Aucune carte ne correspond à ces filtres.</p><button class="btn" data-a="sback">Modifier les filtres</button></div>`}`;
   }
   SFG={};let gi=0;
   const base=CARDS.filter(c=>c.name&&!c.stub);
@@ -2356,7 +2367,7 @@ let NAV=[],SHV=null;
 function navList(){
   if(view==='coll')return filtered('coll').map(c=>c.id);
   if(view==='mkt')return filtered('mkt').map(c=>c.id);
-  if(view==='search')return sResults().map(c=>c.id);
+  if(view==='search')return sSorted(sResults()).map(c=>c.id);
   if(view==='decks'&&deckId&&ST.decks[deckId]){const d=ST.decks[deckId].cards;return Object.keys(d).filter(id=>d[id]>0).sort((a,b)=>((BY[a]||{}).cost??99)-((BY[b]||{}).cost??99))}
   if(view==='home')return movers().map(x=>x.id);
   return [];
