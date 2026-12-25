@@ -1202,13 +1202,18 @@ function dedupeQ(){
 const nrm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
 function sameCard(o,c){if(o.cmid&&c.cmid)return String(o.cmid)===String(c.cmid);const a=nrm(c.name),b=[nrm(o.name),nrm(o.en&&String(o.en).split(' - ')[0])];return !!a&&b.includes(a)}
 const GHOSTS=['10-0'];
+/* chapitres à venir : masqués jusqu'à leur sortie officielle (releaseDate de LorcanaJSON, date du téléphone) */
+let SDATE={};
+const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+function setDates(sets){if(!sets||typeof sets!=='object')return;for(const k in sets){const x=sets[k];if(x&&typeof x==='object'&&'releaseDate' in x)SDATE[k]=x.releaseDate?String(x.releaseDate).slice(0,10):null}}
+const avenir=code=>{if(!Object.prototype.hasOwnProperty.call(SDATE,code))return false;const d=SDATE[code];return d===null||d>todayISO()};
 function mergeLJ(){TWIN=null;return mergeLJ0.apply(null,arguments)}
 function mergeLJ0(j,prune){
   const arr=Array.isArray(j)?j:(j&&j.cards)||[];if(!arr.length)return 0;
   if(j&&j.subfr&&typeof j.subfr==='object'){SUBFR={...SUBFR,...j.subfr};try{idb.set('subfr',SUBFR)}catch(e){}}
   if(j&&j.alias&&typeof j.alias==='object'){ALIAS={...ALIAS,...j.alias};try{idb.set('alias',ALIAS)}catch(e){}}
-  const m={};for(const c of CARDS)m[c.id]=c;let n=0;const seen=new Set();
-  for(const r of arr){if(!r||r.setCode==null||r.number==null)continue;const c=fromLJ(r);const o=m[c.id];seen.add(c.id);
+  const m={};for(const c of CARDS)m[c.id]=c;let n=0;const seen=new Set();setDates(j&&j.sets);
+  for(const r of arr){if(!r||r.setCode==null||r.number==null||avenir(String(r.setCode)))continue;const c=fromLJ(r);const o=m[c.id];seen.add(c.id);
     const nn=Object.fromEntries(Object.entries(c).filter(([k,v])=>v!==''&&v!==undefined&&v!==null));
     if(o&&o.dual&&!c.dual)nn.fv='both';
     if(c.eo&&o&&!o.eo&&o.name){delete nn.name;delete nn.ver;delete nn.txtfr;delete nn.txt;nn.eo=false;nn.fr=true}
@@ -1295,8 +1300,8 @@ async function syncCM(){
   return false;
 }
 async function syncEN(){
-  try{const j=await getJSON(LJEN);const arr=j.cards||[];let n=0;const alias={},add=[],eo={};
-    for(const r of arr){if(!r||r.setCode==null||r.number==null)continue;const e=fromLJ(r);const c=BY[e.id];const im=r.images?(r.images.full||''):'';const th=r.images?(r.images.thumbnail||''):'';
+  try{const j=await getJSON(LJEN);const arr=j.cards||[];let n=0;const alias={},add=[],eo={};setDates(j.sets);
+    for(const r of arr){if(!r||r.setCode==null||r.number==null||avenir(String(r.setCode)))continue;const e=fromLJ(r);const c=BY[e.id];const im=r.images?(r.images.full||''):'';const th=r.images?(r.images.thumbnail||''):'';
       if(c&&!c.eo){if(/^https:\/\//.test(im))c.lc=im;if(!c.th&&/^https:\/\//.test(th))c.thEn=th;if(!c.txtfr&&r.fullText)c.txt=c.txt||r.fullText;if(r.name&&c.name&&nrm(r.name)!==nrm(c.name))alias[nrm(r.name)]=c.name;n++}
       else add.push([e,r,c])}
     for(const [e,r,o] of add){const enN=(r.name||'')+(r.version?' - '+r.version:'');const k=o&&o.eo?o:null;

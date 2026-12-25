@@ -60,8 +60,26 @@ jobs:
           UA = {"User-Agent": "GrimoireLorcana-build/1.0 (appli perso)"}
           OUT = "www"
 
-          def get(u, t=120):
-              return urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=t).read()
+          import time, urllib.error
+          os.makedirs("/tmp/veille", exist_ok=True)
+
+          def note(msg):
+              # incident relevé pour la veille (lue par Claude sur la branche data, jamais par l'appli)
+              print(msg)
+              with open("/tmp/veille/incidents.txt", "a", encoding="utf-8") as f:
+                  f.write(msg.replace("\n", " ")[:300] + "\n")
+
+          def get(u, t=120, essais=1):
+              for i in range(essais):
+                  try:
+                      return urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=t).read()
+                  except urllib.error.HTTPError as e:
+                      if i == essais - 1 or (e.code < 500 and e.code != 429):
+                          raise
+                  except Exception:
+                      if i == essais - 1:
+                          raise
+                  time.sleep(20 * (i + 1))
 
           def key(c):
               pg = c.get("promoGrouping")
@@ -82,10 +100,10 @@ jobs:
               return o
 
           try:
-              fr = json.loads(get("https://lorcanajson.org/files/current/fr/allCards.json"))
-              en = json.loads(get("https://lorcanajson.org/files/current/en/allCards.json"))
+              fr = json.loads(get("https://lorcanajson.org/files/current/fr/allCards.json", essais=4))
+              en = json.loads(get("https://lorcanajson.org/files/current/en/allCards.json", essais=4))
           except Exception as e:
-              print("LorcanaJSON injoignable, base intégrée conservée :", e)
+              note(f"LorcanaJSON injoignable : {e}")
               sys.exit(0)
 
           cards, jobs, seen, ids = [], [], set(), set()
@@ -108,11 +126,16 @@ jobs:
                   if url and url.startswith("https://"):
                       jobs.append((k, url))
 
+          # nom + dates de sortie : l'appli masque un chapitre jusqu'à sa sortie officielle (releaseDate)
+          SK = ("name", "releaseDate", "prereleaseDate", "hasAllCards", "type")
           sets = {}
           for code, s in (en.get("sets") or {}).items():
-              sets[code] = {"name": s.get("name")}
+              sets[code] = {k: s.get(k) for k in SK if k in s}
           for code, s in (fr.get("sets") or {}).items():
-              sets[code] = {"name": s.get("name")}
+              sets[code] = {**sets.get(code, {}), **{k: s.get(k) for k in SK if k in s}}
+          with open("/tmp/veille/sets.json", "w", encoding="utf-8") as f:
+              json.dump({"fr": {k: {"name": v.get("name")} for k, v in (fr.get("sets") or {}).items()},
+                         "en": {k: {"name": v.get("name")} for k, v in (en.get("sets") or {}).items()}}, f, ensure_ascii=False)
 
           # Promos absentes de LorcanaJSON : ajoutées depuis TCGplayer (via tcgcsv), données de jeu reprises
           # de la carte de base du même nom, cote Cardmarket retrouvée par le nom du produit.
@@ -133,7 +156,7 @@ jobs:
               try:
                   cmp = json.loads(get("https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_19.json", 120)).get("products", [])
               except Exception as e:
-                  print("Catalogue Cardmarket injoignable :", e)
+                  note(f"Catalogue Cardmarket injoignable : {e}")
                   cmp = []
               cmby = {}
               for p in cmp:
@@ -195,7 +218,7 @@ jobs:
               try:
                   pgi = {r["idProduct"]: r for r in json.loads(get("https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_19.json", 120)).get("priceGuides", [])}
               except Exception as e:
-                  print("Guide des prix Cardmarket injoignable :", e)
+                  note(f"Guide des prix Cardmarket injoignable : {e}")
               def pos(x):
                   try:
                       return float(x) > 0
@@ -294,7 +317,7 @@ jobs:
               sets["PX"] = {"name": "Promos supplémentaires"}
               print(added, "promos ajoutées depuis TCGplayer")
           except Exception as e:
-              print("Ajout des promos TCGplayer impossible :", e)
+              note(f"Ajout des promos TCGplayer impossible : {e}")
 
           os.makedirs(OUT + "/data", exist_ok=True)
           os.makedirs(OUT + "/img", exist_ok=True)
@@ -312,7 +335,7 @@ jobs:
                       if "Normal" in t and any(x != "Normal" for x in t):
                           both_tcg.add(int(pid))
           except Exception as e:
-              print("TCGplayer (tcgcsv) injoignable :", e)
+              note(f"TCGplayer (tcgcsv) injoignable : {e}")
           try:
               lsets = json.loads(get("https://api.lorcast.com/v0/sets"))
               lsets = lsets.get("results", lsets) if isinstance(lsets, dict) else lsets
@@ -330,7 +353,7 @@ jobs:
                       if pr.get("usd") and pr.get("usd_foil") and x.get("tcgplayer_id"):
                           both_tcg.add(int(x["tcgplayer_id"]))
           except Exception as e:
-              print("Lorcast injoignable :", e)
+              note(f"Lorcast injoignable : {e}")
           def finish(c):
               f = c.get("foilTypes") or []
               return "n" if f == ["None"] else ("f" if f and "None" not in f else "b")
@@ -415,7 +438,7 @@ jobs:
               print(ntag, "cartes étiquetées pour le coach,", len(SUBS), "classes suivies")
           except Exception as e:
               subfr = {}
-              print("Étiquetage du coach impossible :", e)
+              note(f"Étiquetage du coach impossible : {e}")
 
           frk = {key(c): c for c in fr.get("cards", []) if c.get("setCode") is not None and c.get("number") is not None}
           alias = {}
@@ -488,7 +511,7 @@ jobs:
                   ik_ = sorted({x for k_ in d_["cards"] for x in ([CK[k_].get("color")] if isinstance(CK[k_].get("color"), str) else (CK[k_].get("color") or [])) if x})
                   print("  ", d_["arch"], sum(d_["cards"].values()), "cartes,", "/".join(str(x) for x in ik_))
           except Exception as e:
-              print("Bibliothèque méta impossible :", e)
+              note(f"Bibliothèque méta impossible : {e}")
 
           def fetch(job):
               k, url = job
@@ -525,6 +548,8 @@ jobs:
           print(len(SCAN), "empreintes de cartes pour le scanner")
           size = sum(os.path.getsize(f"{OUT}/img/{k}.webp") for k in ok)
           print(len(ok), "/", len(jobs), "images intégrées,", round(size / 1e6, 1), "Mo")
+          if len(jobs) - len(ok) > 0:
+              note(f"Images de cartes non téléchargées : {len(jobs) - len(ok)} sur {len(jobs)}")
 
           # Cotes Cardmarket (guide des prix public, moyenne des ventes sur 30 jours) intégrées à l'apk
           cmids = {c.get("externalLinks", {}).get("cardmarketId") for c in cards}
@@ -554,7 +579,7 @@ jobs:
               print("Cotes Cardmarket : jeu", g, "-", len(p), "cartes")
               break
           else:
-              print("Guide des prix Cardmarket introuvable pour Lorcana")
+              note("Guide des prix Cardmarket introuvable pour Lorcana")
           PY
 
       - name: Historique des prix jour par jour (ajout du relevé du jour)
@@ -564,15 +589,31 @@ jobs:
           if git fetch -q --depth=1 origin data 2>/dev/null && git cat-file -e FETCH_HEAD:hist 2>/dev/null; then
             git archive FETCH_HEAD hist | tar -x -C /tmp/hist_old
           fi
+          [ -f www/data/prices.json ] || { echo "Pas de relevé de prix aujourd'hui : historique inchangé"; exit 0; }
           python3 .github/scripts/hist_update.py --prices www/data/prices.json --old /tmp/hist_old/hist --out /tmp/hist_new
           ls -la /tmp/hist_new | head -5
+
+      - name: Veille (alertes pour Claude, jamais intégrées à l'appli)
+        continue-on-error: true
+        run: |
+          mkdir -p /tmp/veille /tmp/prev
+          if git fetch -q --depth=1 origin data 2>/dev/null; then git archive FETCH_HEAD | tar -x -C /tmp/prev; fi
+          python3 .github/scripts/veille.py --cards www/data/cards.json --prev /tmp/prev --html www/index.html \
+            --veille /tmp/veille --out /tmp/veille/alertes.json --event "${{ github.event_name }}" \
+            --run "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
       - name: Publier les données pour les mises à jour instantanées (branche data)
         continue-on-error: true
         run: |
-          mkdir -p /tmp/pub && cp www/data/cards.json www/data/prices.json www/data/scan.json www/data/meta.json /tmp/pub/ 2>/dev/null || true
+          # on repart des données déjà publiées : si une source est en panne, la veille part quand même
+          # et les téléphones gardent la base précédente au lieu d'une branche vide
+          mkdir -p /tmp/pub && { [ -d /tmp/prev ] && cp -r /tmp/prev/. /tmp/pub/ 2>/dev/null || true; }
+          cp www/data/cards.json www/data/prices.json www/data/scan.json www/data/meta.json /tmp/pub/ 2>/dev/null || true
           [ -d /tmp/hist_new ] && [ "$(ls -A /tmp/hist_new 2>/dev/null)" ] && mkdir -p /tmp/pub/hist && cp /tmp/hist_new/*.json /tmp/pub/hist/ || true
+          [ -f /tmp/veille/alertes.json ] && cp /tmp/veille/alertes.json /tmp/pub/ || true
+          [ -f /tmp/pub/cards.json ] || { echo "Aucune base de cartes à publier : branche data inchangée"; exit 0; }
           cd /tmp/pub
+          rm -rf .git
           git init -q -b data
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
