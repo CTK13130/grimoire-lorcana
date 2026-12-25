@@ -55,6 +55,14 @@ jobs:
           cp node_modules/@fontsource/cinzel/files/cinzel-latin-600-normal.woff2 node_modules/@fontsource/cinzel/files/cinzel-latin-700-normal.woff2 www/fonts/
           ls -la www/fonts
 
+      - name: Copie de secours de LorcanaJSON (si le site ne répond pas)
+        continue-on-error: true
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/ljcache
+          key: lorcanajson-${{ github.run_id }}
+          restore-keys: lorcanajson-
+
       - name: Intégrer toutes les cartes, leurs images et les cotes Cardmarket
         run: |
           python3 -m pip install --quiet pillow
@@ -104,12 +112,27 @@ jobs:
                   o["allowedInFormats"] = {"Core": {k: core[k] for k in ("allowed", "bannedSince") if k in core}}
               return o
 
+          LJC = "/tmp/ljcache"
           try:
-              fr = json.loads(get("https://lorcanajson.org/files/current/fr/allCards.json", essais=4))
-              en = json.loads(get("https://lorcanajson.org/files/current/en/allCards.json", essais=4))
+              frb = get("https://lorcanajson.org/files/current/fr/allCards.json", essais=4)
+              enb = get("https://lorcanajson.org/files/current/en/allCards.json", essais=4)
+              fr, en = json.loads(frb), json.loads(enb)
+              # copie de secours pour les jours où le site ne répond pas
+              os.makedirs(LJC, exist_ok=True)
+              open(LJC + "/fr.json", "wb").write(frb)
+              open(LJC + "/en.json", "wb").write(enb)
+              jour = time.strftime("%Y-%m-%d")
+              open(LJC + "/date.txt", "w").write(jour)
+              with open(os.environ.get("GITHUB_ENV", "/dev/null"), "a") as f:
+                  f.write(f"LJ_FRAIS=1\nLJ_JOUR={jour}\n")
           except Exception as e:
-              note(f"LorcanaJSON injoignable : {e}")
-              sys.exit(0)
+              try:
+                  fr = json.load(open(LJC + "/fr.json", encoding="utf-8"))
+                  en = json.load(open(LJC + "/en.json", encoding="utf-8"))
+                  note(f"LorcanaJSON injoignable : copie du {open(LJC + '/date.txt').read().strip()} utilisée ({e})")
+              except Exception:
+                  note(f"LorcanaJSON injoignable : {e}")
+                  sys.exit(0)
 
           cards, jobs, seen, ids = [], [], set(), set()
           for lang, data in (("fr", fr), ("en", en)):
@@ -587,6 +610,14 @@ jobs:
               note("Guide des prix Cardmarket introuvable pour Lorcana")
           PY
 
+      - name: Garder la copie de LorcanaJSON du jour
+        if: env.LJ_FRAIS == '1'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/ljcache
+          key: lorcanajson-${{ env.LJ_JOUR }}
+
       - name: Symboles des promos (Disney100, D23, Challenge, Quête…)
         continue-on-error: true
         run: |
@@ -717,6 +748,14 @@ jobs:
         with:
           name: Grimoire-Lorcana-apk
           path: Grimoire-Lorcana.apk
+
+      - name: Vérifier que l'APK contient les cartes et leurs images
+        if: github.event_name != 'schedule'
+        run: |
+          unzip -l Grimoire-Lorcana.apk | grep -q "assets/public/data/cards.json" || { echo "::error::APK sans base de cartes : publication annulée"; exit 1; }
+          N=$(unzip -l Grimoire-Lorcana.apk | grep -c "assets/public/img/.*\.webp" || true)
+          echo "$N images de cartes dans l'APK"
+          [ "$N" -gt 1000 ] || { echo "::error::APK avec seulement $N images : publication annulée"; exit 1; }
 
       - name: Publier la version téléchargeable
         if: github.event_name != 'schedule'
