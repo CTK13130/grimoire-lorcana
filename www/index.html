@@ -48,6 +48,23 @@ button{cursor:pointer}
 #splash h1,#splash .sp-sub{opacity:0;transition:opacity .3s}#splash.fl h1,#splash.fl .sp-sub{opacity:1}
 #splash .sp-st{font:500 13px/1.2 'GLSans',Poppins,sans-serif;color:#cac4d0;opacity:.8;min-height:16px;margin-top:-6px}
 #splash .sp-s{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;box-shadow:0 0 6px 1px rgba(255,236,200,.7);opacity:.2;animation:sp-tw 3s ease-in-out infinite}
+#splash.maj .sp-bar,#splash.maj .sp-st{display:none}
+.sp-maj{width:min(330px,calc(100vw - 48px));margin-top:8px;padding:16px 18px 16px;border-radius:18px;box-sizing:border-box;text-align:center;
+  background:linear-gradient(180deg,rgba(30,46,88,.78),rgba(13,20,40,.9));border:1px solid rgba(232,192,113,.38);
+  box-shadow:0 14px 36px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,245,214,.1);font:500 13px/1.45 'GLSans',Poppins,sans-serif;color:#cac4d0;animation:sp-in .4s ease both}
+.sp-maj b{display:block;font:700 16px/1.2 'GLTitle',Cinzel,Georgia,serif;letter-spacing:.04em;color:#f1cf7f;margin-bottom:6px}
+.sp-maj p{margin:0}
+.sp-maj .sp-mp{height:4px;border-radius:4px;background:rgba(232,192,113,.16);overflow:hidden;margin:12px 0 0}
+.sp-maj .sp-mp i{display:block;height:100%;width:var(--m,0%);background:linear-gradient(90deg,#a8741f,#f1cf7f,#fff5d6);transition:width .3s ease}
+.sp-maj .sp-mp.ind i{width:35%;animation:sp-ind 1.2s ease-in-out infinite}
+.sp-maj .sp-mb{display:flex;gap:10px;margin-top:14px}
+.sp-maj button{flex:1;min-height:44px;border-radius:12px;font:600 14px/1 'GLSans',Poppins,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.sp-maj .sp-go{border:0;color:#1a1206;background:linear-gradient(180deg,#fff0c4,#f1cf7f 45%,#cf9a38);box-shadow:0 4px 14px rgba(240,191,90,.3)}
+.sp-maj .sp-go:disabled{opacity:.55}
+.sp-maj .sp-tard{border:1px solid rgba(232,192,113,.4);color:#e8c071;background:transparent}
+#majov{position:fixed;inset:0;z-index:9998;display:grid;place-items:center;background:rgba(6,9,20,.72);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+@keyframes sp-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes sp-ind{0%{transform:translateX(-100%)}100%{transform:translateX(290%)}}
 @keyframes sp-rot{to{transform:rotate(360deg)}}
 @keyframes sp-pulse{0%,100%{transform:scale(.92);opacity:.85}50%{transform:scale(1.06);opacity:1}}
 @keyframes sp-tw{0%,100%{opacity:.15}50%{opacity:.9}}
@@ -64,7 +81,7 @@ button{cursor:pointer}
   if(window.__splFl)s.classList.add('fl');
   try{Promise.race([document.fonts.load("700 36px GLTitle"),new Promise(function(r){setTimeout(r,700)})]).then(fl,fl)}catch(e){fl()}
   window.__spl=function(v,t){if(done)return;if(v>p){p=v;window.__splP=v;s.style.setProperty('--p',v+'%')}if(t){var e=s.querySelector('.sp-st');if(e)e.textContent=t}};
-  window.__splDone=function(force){if(done)return;done=1;var w=force?0:Math.max(0,900-performance.now());
+  window.__splDone=function(force){if(done)return;if(window.__splHold){window.__splLater=1;return}done=1;window.__splIsDone=1;var w=force?0:Math.max(0,900-performance.now());
     setTimeout(function(){s.style.setProperty('--p','100%');setTimeout(function(){s.classList.add('out');setTimeout(function(){s.remove()},500)},force?0:220)},w)};
   setTimeout(function(){window.__splDone(true)},8000);
 })();</script>
@@ -1202,10 +1219,10 @@ function dedupeQ(){
 const nrm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
 function sameCard(o,c){if(o.cmid&&c.cmid)return String(o.cmid)===String(c.cmid);const a=nrm(c.name),b=[nrm(o.name),nrm(o.en&&String(o.en).split(' - ')[0])];return !!a&&b.includes(a)}
 const GHOSTS=['10-0'];
-/* chapitres à venir : masqués jusqu'à leur sortie officielle (releaseDate de LorcanaJSON, date du téléphone) */
+/* chapitres à venir : masqués jusqu'à leur avant-première en France (prereleaseDate de LorcanaJSON, sinon releaseDate ; date du téléphone) */
 let SDATE={};
 const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-function setDates(sets){if(!sets||typeof sets!=='object')return;for(const k in sets){const x=sets[k];if(x&&typeof x==='object'&&'releaseDate' in x)SDATE[k]=x.releaseDate?String(x.releaseDate).slice(0,10):null}}
+function setDates(sets){if(!sets||typeof sets!=='object')return;for(const k in sets){const x=sets[k];if(x&&typeof x==='object'&&('releaseDate' in x||'prereleaseDate' in x)){const d=x.prereleaseDate||x.releaseDate;SDATE[k]=d?String(d).slice(0,10):null}}}
 const avenir=code=>{if(!Object.prototype.hasOwnProperty.call(SDATE,code))return false;const d=SDATE[code];return d===null||d>todayISO()};
 function mergeLJ(){TWIN=null;return mergeLJ0.apply(null,arguments)}
 function mergeLJ0(j,prune){
@@ -2798,6 +2815,38 @@ async function remoteData(force){
     await idb.set('cards',CARDS);moversCache=null;recordValue();render();try{notifCheck();syncWish()}catch(e){}
   }catch(e){}
 }
+/* ---------- nouvelle APK : proposée dès la page de chargement quand la partie Android a changé ----------
+   natif.json (dans l'APK installée) ↔ apk.json (branche data, publié avec chaque APK) */
+const isNat=()=>{try{return !!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())}catch(e){return false}};
+let MAJ=null,MAJUI=null,majBusy=false;
+async function natifLocal(){try{const r=await fetch('natif.json',{cache:'no-store'});if(r.ok){const j=await r.json();return +j.natif||0}}catch(e){}return 0}
+async function apkInfo(ms){try{const r=await Promise.race([fetch(`https://raw.githubusercontent.com/${OTA_REPO}/data/apk.json?_=${Date.now()}`,{cache:'no-store'}),new Promise((_,j)=>setTimeout(()=>j(new Error('délai')),ms||3000))]);
+  if(r.ok){const j=await r.json();if(j&&+j.natif>0&&/^https:\/\/github\.com\/.+\.apk$/.test(j.url||'')){LS.set('apk',j);return j}}}catch(e){}return null}
+async function apkBoot(){
+  if(!isNat())return;const mine=await natifLocal(),need=j=>!!(j&&+j.natif>mine);
+  const c=LS.get('apk');if(need(c))majShow(c);
+  const f=await apkInfo(15000);if(!f)return;
+  if(need(f)){MAJ=f;if(!MAJUI)majShow(f)}else if(MAJUI&&!majBusy)majTard()}
+function majShow(j){MAJ=j;if(MAJUI)return;
+  const sp=document.getElementById('splash'),onSp=!!(sp&&!window.__splIsDone),mo=+j.taille>0?' · '+Math.round(+j.taille/1048576)+' Mo':'';
+  const el=document.createElement('div');el.className='sp-maj';el.setAttribute('role','dialog');el.setAttribute('aria-label',"Nouvelle version de l'appli");
+  el.innerHTML=`<b>Nouvelle version de l'appli</b><p class="sp-mt">Une mise à jour à installer est prête${mo}. Ta collection est conservée.</p><div class="sp-mp" hidden><i></i></div><div class="sp-mb"><button type="button" class="sp-go">Installer</button><button type="button" class="sp-tard">Plus tard</button></div>`;
+  el.querySelector('.sp-go').addEventListener('click',majGo);el.querySelector('.sp-tard').addEventListener('click',majTard);
+  if(onSp){window.__splHold=1;sp.classList.add('maj');sp.appendChild(el);MAJUI={el,sp}}
+  else{const ov=document.createElement('div');ov.id='majov';ov.appendChild(el);document.body.appendChild(ov);MAJUI={el,ov}}}
+function majTxt(t,btn){if(!MAJUI)return;const e=MAJUI.el;e.querySelector('.sp-mt').textContent=t;const g=e.querySelector('.sp-go');if(btn)g.textContent=btn;g.disabled=majBusy}
+function majProg(p){if(!MAJUI)return;const b=MAJUI.el.querySelector('.sp-mp');if(p==null){b.hidden=true;return}b.hidden=false;b.classList.toggle('ind',!(p>=0));if(p>=0)b.style.setProperty('--m',p+'%')}
+function majTard(){const u=MAJUI;MAJUI=null;if(!u)return;u.el.remove();if(u.ov)u.ov.remove();
+  if(u.sp){u.sp.classList.remove('maj');window.__splHold=0;if(window.__splLater&&window.__splDone)window.__splDone(true)}}
+async function majGo(){const j=MAJ;if(!j||majBusy)return;const P=CAPP().MiseAJour;
+  if(!P||!P.installer){openExt(j.url);majTxt("Le téléchargement s'ouvre dans le navigateur : touche le fichier une fois téléchargé pour l'installer.");return}
+  majBusy=true;majTxt('Téléchargement de la mise à jour…');majProg(-1);let h=null;
+  try{h=await P.addListener('progres',e=>{const p=+(e&&e.pct);majProg(p>=0?p:-1);if(p>=0)majTxt('Téléchargement de la mise à jour… '+p+' %')})}catch(e){}
+  try{const r=await P.installer({url:j.url});majBusy=false;
+    if(r&&r.etat==='autorisation')majTxt('Autorise « Grimoire » à installer des applis, puis reviens ici et touche Installer.','Installer');
+    else majTxt("Suis les étapes d'Android pour terminer l'installation.",'Installer')}
+  catch(e){majBusy=false;majTxt('Téléchargement impossible. Vérifie ta connexion puis réessaie.','Réessayer')}
+  finally{majBusy=false;majProg(null);try{h&&h.remove&&h.remove()}catch(e){}const g=MAJUI&&MAJUI.el.querySelector('.sp-go');if(g)g.disabled=false}}
 async function otaBoot(){
   if(window.__otaApplied)return false;
   try{await idb.open();const o=await idb.get('ota');
@@ -2867,6 +2916,7 @@ async function splReady(){
 (async()=>{
   SPL(20);
   if(await otaBoot())return;
+  try{apkBoot()}catch(e){}
   if(window.__otaRollback)return;
   for(const k of KEYS){const v=LS.get(k);if(v)ST[k]=k==='cfg'?{...DEF,...v}:v}
   ST.cfg.order=['cm'];ST.cfg.ff={};

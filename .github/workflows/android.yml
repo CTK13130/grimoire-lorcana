@@ -40,6 +40,11 @@ jobs:
           N=$(git rev-list --count HEAD -- www/index.html)
           sed -i "s/__BUILD_N__/$N/g" www/index.html
           echo "Version n° $N"
+          # version de la partie Android : quand elle augmente, l'appli propose la nouvelle APK (voir .github/android/NATIF.md)
+          NATIF=$(git rev-list --count HEAD -- .github/android .github/scripts/add_backup_plugin.py .github/scripts/patch_bg_runner.py .github/scripts/app_icon.py)
+          echo "{\"natif\":$NATIF,\"version\":\"1.6.${{ github.run_number }}\"}" > www/natif.json
+          echo "NATIF=$NATIF" >> "$GITHUB_ENV"
+          echo "Version native n° $NATIF"; cat www/natif.json
           grep -o "BUILD_TIME='[^']*'" www/index.html || echo "index.html sans mises à jour instantanées"
 
       - name: Intégrer la police des titres (Cinzel) pour le hors-ligne
@@ -714,3 +719,20 @@ jobs:
           name: Grimoire Lorcana 1.6.${{ github.run_number }}
           body: Mises à jour instantanées (plus besoin de réinstaller l'APK pour les changements de l'appli), carrousel des cartes les plus cotées, glisser entre les écrans, progression normales/brillantes, filtres par icônes.
           files: Grimoire-Lorcana.apk
+
+      - name: Annoncer la nouvelle APK aux téléphones (branche data)
+        if: github.event_name != 'schedule'
+        continue-on-error: true
+        run: |
+          V=1.6.${{ github.run_number }}
+          T=$(stat -c %s Grimoire-Lorcana.apk)
+          for t in 1 2 3; do
+            rm -rf /tmp/apkpub
+            git clone -q --depth 1 -b data "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" /tmp/apkpub || { sleep 10; continue; }
+            printf '{"natif":%s,"version":"%s","url":"https://github.com/%s/releases/download/v%s/Grimoire-Lorcana.apk","taille":%s,"date":"%s"}\n' \
+              "$NATIF" "$V" "${{ github.repository }}" "$V" "$T" "$(date -u +%FT%TZ)" > /tmp/apkpub/apk.json
+            cat /tmp/apkpub/apk.json
+            (cd /tmp/apkpub && git config user.name "github-actions" && git config user.email "github-actions@users.noreply.github.com" \
+              && git add apk.json && git commit -qm "APK $V (partie Android n° $NATIF)" && git push -q origin data) && break
+            echo "Nouvel essai dans 10 s ($t)"; sleep 10
+          done

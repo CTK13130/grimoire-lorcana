@@ -153,28 +153,31 @@ def main():
         nom = s.get("name") or f"Chapitre {code}"
         lib = f"chapitre {code}" if code.isdigit() else f"quête {code}"
         n, n0 = par_chap[code], hors_promo[code]
-        date_connue = "releaseDate" in s
-        sortie = jour(s.get("releaseDate"))
+        # l'appli montre un chapitre dès son avant-première en France (prereleaseDate), sinon dès sa sortie
+        date_connue = "releaseDate" in s or "prereleaseDate" in s
+        lanc = jour(s.get("releaseDate"))
+        sortie = jour(s.get("prereleaseDate")) or lanc
+        ap_txt = f" (avant-première ; sortie officielle le {fdate(lanc)})" if lanc and sortie and lanc > sortie else ""
         sorti = (sortie is not None and sortie <= auj) if date_connue else n > 0
         dans = (sortie - auj).days if sortie else None
         bientot = dans is not None and 0 < dans <= 30
         if code not in app["cmark"] and (sorti or bientot or n > 0):
             ajoute(f"logo:{code}", "a_faire", f"Logo du {lib} « {nom} » à intégrer",
                    "Le classeur affiche son nom en texte à la place du logo." if sorti else
-                   f"Il sort le {fdate(sortie)} : sans logo, son classeur affichera le nom en texte.")
+                   f"Il apparaît dans l'appli le {fdate(sortie)}{ap_txt} : sans logo, son classeur affichera le nom en texte.")
         if (sorti or bientot or n > 0) and code.isdigit() and noms.get("fr") is not None \
                 and code not in (noms.get("fr") or {}) and code not in app["setfr"]:
             ajoute(f"nomfr:{code}", "a_faire", f"Nom français du {lib} inconnu", f"L'appli affichera « {nom} ».")
         if n > 0 and date_connue and not sorti:
-            quand = f"jusqu'au {fdate(sortie)}" if sortie else "tant que sa date de sortie n'est pas annoncée"
+            quand = f"jusqu'au {fdate(sortie)}{ap_txt}" if sortie else "tant que sa date de sortie n'est pas annoncée"
             ajoute(f"avenir:{code}", "info", f"{lib.capitalize()} « {nom} » : {n} carte{'s' if n > 1 else ''} déjà connue{'s' if n > 1 else ''}",
                    f"Masqué{'e' if code.startswith('Q') else ''} dans l'appli {quand}.")
         elif dans == 0:
-            ajoute(f"sortie:{code}", "info", f"Le {lib} « {nom} » sort aujourd'hui", "Il apparaît dans l'appli à partir de ce matin.")
+            ajoute(f"sortie:{code}", "info", f"Le {lib} « {nom} » apparaît aujourd'hui dans l'appli",
+                   f"Avant-première aujourd'hui, sortie officielle le {fdate(lanc)}." if ap_txt else "Sortie aujourd'hui.")
         elif bientot:
-            pre = jour(s.get("prereleaseDate"))
-            ajoute(f"sortie:{code}", "info", f"Le {lib} « {nom} » sort le {fdate(sortie)}",
-                   (f"Avant-première le {fdate(pre)}. " if pre and pre < sortie else "") + "Il apparaîtra dans l'appli ce jour-là.")
+            ajoute(f"sortie:{code}", "info", f"Le {lib} « {nom} » apparaîtra dans l'appli le {fdate(sortie)}",
+                   (f"Avant-première ce jour-là, sortie officielle le {fdate(lanc)}." if ap_txt else "Jour de sa sortie."))
         if sorti and n0 == 0 and date_connue:
             ajoute(f"vide:{code}", "a_surveiller", f"Le {lib} « {nom} » est sorti mais la base n'a encore aucune carte",
                    "Il apparaîtra dans l'appli dès que LorcanaJSON les aura ajoutées.")
