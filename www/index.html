@@ -672,6 +672,7 @@ input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--gold
 .crv{font-size:12px;line-height:1.25;color:var(--mut);font-style:italic;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-wrap:balance}
 .crr{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--mut);margin-top:2px}.crri{width:15px;height:15px;object-fit:contain}
 .ri.psy,.crri.psy{width:auto;max-width:46px}
+.rbi.psy{width:44px;height:40px;max-width:none;margin:0}.rb span.psy{border:0;border-radius:0;box-shadow:none;transition:none}.rb span.psy.pm,.rb.on span.psy.pm{background:light-dark(#1b2440,#f3eee2)}.rbi.psy.pm{width:min(48px,calc(36px*var(--ar)));height:auto}
 .psy.pm{display:inline-block;aspect-ratio:var(--ar);max-width:none;background:light-dark(#1b2440,#f3eee2);-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
 .crc{display:grid;place-items:center}.crc .ccost{width:30px;height:30px;font-size:14px}
 #sky{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;contain:strict;background:radial-gradient(130% 55% at 50% -8%,#1c2c55 0%,transparent 62%),radial-gradient(100% 45% at 100% 105%,#1d1745 0%,transparent 60%),radial-gradient(80% 40% at 0% 70%,#0f2040 0%,transparent 60%),#090e1c}
@@ -1969,6 +1970,8 @@ const PSYM=lazyImgs(IMGDB.PSYM||{});
 const PSYMW={"d23":2.042,"d23expo":1.521,"d100":1.323,"gencon":1.823,"gamescom":1.354};
 const cIcon=(c,cls)=>{const k=c&&c.sym,u=k&&PSYM[k];if(!u)return rIcon(c&&c.rar,cls);
   return PSYMW[k]?`<span class="${cls||'ri'} psy pm" style="--m:url(${u});--ar:${PSYMW[k]}" aria-hidden="true"></span>`:`<img class="${cls||'ri'} psy" src="${u}" alt="">`};
+/* symboles des promos proposés dans les filtres de rareté (ordre d'affichage) */
+const SYMN={quete:'Quête',globe:'Challenge',d23:'D23',d23expo:'D23 Expo',d100:'Disney100',gencon:'Gen Con',gamescom:'Gamescom',tour:'Tour',couronne:'Couronne',livre:'Livre',qcercle:'Cercle étoilé',carre:'Carré'};
 const RSYM={common:'●',uncommon:'◆',rare:'▲',superrare:'✦',legendary:'⬟',epic:'◗',enchanted:'⬢',iconic:'✺',special:'★',promo:'★'};
 const mainType=c=>(c.type||'Autre').split(' · ')[0]||'Autre';
 function sMatch(c){
@@ -1981,7 +1984,7 @@ function sMatch(c){
   if(f.iw&&!c.iw)return false;
   if(f.types.length&&!f.types.includes(mainType(c)))return false;
   if(f.cls.length){const cl=(c.cls||'').split(' · ');if(!f.cls.some(k=>cl.includes(k)||(k==='Chanson'&&/Chanson/.test(c.type||''))))return false}
-  if(f.rar.length&&!f.rar.includes(c.rar))return false;
+  if(f.rar.length&&!(f.rar.includes(c.rar)||(c.sym&&f.rar.includes('sym:'+c.sym))))return false;
   if(f.kw.length&&!f.kw.some(k=>(c.kw||[]).includes(k)))return false;
   if(f.sets.length&&!f.sets.includes(chap(c)))return false;
   const rng=(v,a,b)=>{a=nOr(a);b=nOr(b);if(a==null&&b==null)return true;if(v==null)return false;return (a==null||v>=a)&&(b==null||v<=b)};
@@ -2039,8 +2042,8 @@ function vSearch(){
   const bornFirst=l=>{const b=['Storyborn','Dreamborn','Floodborn'].filter(x=>l.includes(x));return b.concat(sortFr(l.filter(x=>!b.includes(x))))};
   const kwBy={};for(const c of base){const t=mainType(c);(c.kw||[]).forEach(k=>(kwBy[t]||(kwBy[t]=new Set())).add(k))}
   const chaps=[...new Set(base.map(chap))].sort(chapOrder),mainCh=chaps.filter(k=>/^\d+$/.test(k)),spCh=chaps.filter(k=>!/^\d+$/.test(k));
-  const rarMain=['common','uncommon','rare','superrare','legendary','epic','enchanted','iconic'].filter(r=>base.some(c=>c.rar===r)),rarSp=[...new Set(base.map(c=>c.rar))].filter(r=>r&&!rarMain.includes(r));
-  const rb=(k,v)=>`<button class="rb${SF[k].includes(v)?' on':''}" data-a="sch" data-k="${k}" data-v="${esc(v)}"><span>${RIMG[v]?rIcon(v,'rbi'):(RSYM[v]||'★')}</span>${esc(RAR[v]||v)}</button>`;
+  const rarMain=['common','uncommon','rare','superrare','legendary','epic','enchanted','iconic'].filter(r=>base.some(c=>c.rar===r)),rarSp=[...new Set(base.map(c=>c.rar))].filter(r=>r&&!rarMain.includes(r)).concat(Object.keys(SYMN).filter(k=>PSYM[k]&&base.some(c=>c.sym===k)).map(k=>'sym:'+k));
+  const rb=(k,v)=>{const sy=v.startsWith('sym:')?v.slice(4):'';return `<button class="rb${SF[k].includes(v)?' on':''}" data-a="sch" data-k="${k}" data-v="${esc(v)}"><span>${sy?cIcon({sym:sy},'rbi'):RIMG[v]?rIcon(v,'rbi'):(RSYM[v]||'★')}</span>${esc(sy?SYMN[sy]:(RAR[v]||v))}</button>`};
   const rgrp=(title,list)=>{if(!list.length)return '';const g='g'+(gi++);SFG[g]={k:'rar',list};return `${title?`<h4 class="sgt">${title}</h4>`:''}<div class="rgrid">${list.map(v=>rb('rar',v)).join('')}</div><button class="lnk ctr" data-a="sgall" data-g="${g}">${list.every(v=>SF.rar.includes(v))?'Tout désélectionner':'Tout sélectionner'}</button>`};
   return `<h2 class="stitle">Recherche</h2><button class="btn pri scanbtn" data-a="scan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><rect x="8" y="7" width="8" height="10" rx="1.5"/></svg>Scanner une carte</button>
   <input class="in sq" type="search" placeholder="Recherche" value="${esc(SF.q)}" data-sq="1" aria-label="Rechercher">
