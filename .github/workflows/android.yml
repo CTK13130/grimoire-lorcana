@@ -587,6 +587,13 @@ jobs:
               note("Guide des prix Cardmarket introuvable pour Lorcana")
           PY
 
+      - name: Symboles des promos (Disney100, D23, Challenge, Quête…)
+        continue-on-error: true
+        run: |
+          [ -f www/data/cards.json ] || { echo "Pas de base de cartes aujourd'hui"; exit 0; }
+          python3 .github/scripts/promo_symbols.py --cards www/data/cards.json --img www/img \
+            --refs .github/data/symboles-promos.json --veille /tmp/veille
+
       - name: Historique des prix jour par jour (ajout du relevé du jour)
         continue-on-error: true
         run: |

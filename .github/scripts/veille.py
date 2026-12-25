@@ -206,6 +206,17 @@ def main():
             ajoute(f"promo:{g}", "info", f"Nouveau groupe de promos {g} : {n} carte{'s' if n > 1 else ''}",
                    "Rangées dans le classeur de leur chapitre.")
 
+    # 4 bis. symboles des promos que le robot n'a pas su reconnaître (promo_symbols.py)
+    SYMFR = {"d": "promo standard", "globe": "globe du Challenge", "quete": "Quête des Illumineurs", "tour": "tour",
+             "d23": "D23", "d23expo": "D23 Expo", "d100": "Disney100", "couronne": "couronne", "qcercle": "cercle étoilé",
+             "livre": "livre", "gencon": "Gen Con 2023", "gamescom": "Gamescom 2023", "carre": "carré multicolore"}
+    sy = charger(os.path.join(a.veille, "symboles.json")) or {}
+    for x in sy.get("a_verifier", []):
+        dev = SYMFR.get(x.get("devine"), x.get("devine") or "")
+        ajoute(f"symbole:{x.get('id')}", "a_faire", f"Symbole de la promo {x.get('id')} « {x.get('nom')} » à vérifier",
+               (f"Ressemble au symbole « {dev} » (comme {x.get('comme')}), sans certitude. " if dev else "")
+               + "En attendant, la carte garde le symbole promo standard.")
+
     # 5. nouvelles cartes depuis la base précédente
     if ancien and neuf:
         avant = {cle(c) for c in ancien.get("cards", [])}
