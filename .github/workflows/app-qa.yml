@@ -42,7 +42,7 @@ jobs:
       - name: Télécharger les données (branche data, lecture seule)
         run: |
           mkdir -p /tmp/data
-          for f in cards.json prices.json scan.json meta.json; do
+          for f in cards.json prices.json scan.json scan2.json scan2.bin meta.json; do
             curl -fsSL --retry 3 --retry-delay 5 "https://raw.githubusercontent.com/${{ github.repository }}/data/$f" -o "/tmp/data/$f" || echo "::warning::$f indisponible"
           done
           ls -la /tmp/data

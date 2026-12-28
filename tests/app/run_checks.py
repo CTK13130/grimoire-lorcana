@@ -8,7 +8,7 @@ Utilisation locale :
     pip install playwright && playwright install chromium
     python tests/app/run_checks.py --data /chemin/vers/branche-data --out /tmp/qa
 
---data : dossier contenant cards.json / prices.json / scan.json / meta.json (branche « data »). Facultatif.
+--data : dossier contenant cards.json / prices.json / scan.json / scan2.bin / scan2.json / meta.json (branche « data »). Facultatif.
 """
 import argparse, json, os, re, shutil, subprocess, sys, tempfile, time, traceback
 from pathlib import Path
@@ -40,7 +40,7 @@ CHECKS = []
 SRC = APP.read_text(encoding="utf-8")
 # copie de test : même appli + quelques points d'accès internes pour les contrôles
 HOOK = ("window.__qa=()=>({render:()=>render(),BY,CARDS,ST,importColl,mergeCards,scanAdd,openScan,"
-        "openCard,closeSheet,getSCN:()=>SCN,LOCAL,srcs,otaCheck,idb});\nfunction render(){")
+        "openCard,closeSheet,getSCN:()=>SCN,LOCAL,srcs,otaCheck,idb,scanDB2,scanEng,scanTick,SE});\nfunction render(){")
 assert SRC.count("function render(){") == 1, "fonction render() introuvable ou en double"
 TEST_HTML = APP.parent / "_qa_test.html"
 TEST_HTML.write_text(SRC.replace("function render(){", HOOK, 1), encoding="utf-8")
@@ -450,6 +450,32 @@ def c_images(b):
         p.ev("""(()=>{const t=document.querySelector('#main .tile[data-id="P1-9"]');t&&t.scrollIntoView()})()"""); p.pg.wait_for_timeout(2500)
         st = p.ev("""(()=>{const t=document.querySelector('#main .tile[data-id="P1-9"]');const i=t&&t.querySelector('img');return t?[t.classList.contains('ld'),i&&i.src]:null})()""")
         if st and not st[0]: bad.append(f"promo P1-9 sans image malgré le repli : {st}")
+    bad += p.errors; p.close()
+    return bad
+
+@check("Scan : le nouveau moteur (Worker) reconnaît des cartes reconstituées, décalées dans l'image")
+def c_scan2(b):
+    if not DATA or not (DATA / "scan2.bin").exists():
+        print("    (ignoré : empreintes v2 indisponibles)"); return []
+    p = Page(b).go("coll", 4000)
+    r = p.ev("""(async()=>{const q=window.__qa(),d=await q.scanDB2();if(!d)return {err:'empreintes v2 non chargées'};
+      if(!await q.scanEng(d))return {err:'moteur non démarré'};
+      const dv=new DataView(d.buf),n=dv.getUint32(4,true),jl=dv.getUint32(8,true),j=JSON.parse(new TextDecoder().decode(new Uint8Array(d.buf,12,jl))),tb=new Uint8Array(d.buf,12+jl+n*16,n*384),out=[];
+      // image de test : l'illustration d'une carte (sa vignette agrandie) posée dans une carte décalée et plus petite que le repère
+      for(const k0 of [5,Math.floor(n/3),Math.floor(n/2),n-7]){let k=k0;while(j.lay[k]||!q.BY[j.ids[k]])k++;
+        const g=new Uint8Array(180*252).fill(30),cw=104,ch=cw*502/360,x0=(180-cw)/2+9,y0=(252-ch)/2-11;
+        for(let y=0;y<252;y++)for(let x=0;x<180;x++){const u=(x-x0)/cw,v=(y-y0)/ch;if(u>=.06&&u<.94&&v>=.06&&v<.5)g[y*180+x]=tb[k*384+Math.min(15,Math.floor((v-.06)/.44*16))*24+Math.min(23,Math.floor((u-.06)/.88*24))]}
+        let r=null;for(let i=0;i<4&&!(r&&r.ok);i++)r=await q.scanTick(g.slice());
+        out.push({want:j.ids[k],got:r&&r.id,ok:!!(r&&r.ok&&(r.id===j.ids[k]||(r.tw||[]).includes(j.ids[k]))),z:r&&+r.z.toFixed(2)})}
+      const vide=await q.scanTick(new Uint8Array(180*252).fill(90));
+      return {worker:!!q.SE.w,out,vide:!!(vide&&vide.ok)}})()""")
+    bad = []
+    if r.get("err"): bad.append(r["err"])
+    else:
+        if not r["worker"]: bad.append("le moteur ne tourne pas dans un Worker")
+        for o in r["out"]:
+            if not o["ok"]: bad.append(f"carte {o['want']} non reconnue (obtenu {o['got']}, score {o['z']})")
+        if r["vide"]: bad.append("une image vide est prise pour une carte")
     bad += p.errors; p.close()
     return bad
 

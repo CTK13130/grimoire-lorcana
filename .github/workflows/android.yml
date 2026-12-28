@@ -625,6 +625,15 @@ jobs:
           python3 .github/scripts/promo_symbols.py --cards www/data/cards.json --img www/img \
             --refs .github/data/symboles-promos.json --veille /tmp/veille
 
+      - name: Empreintes des cartes pour le scanner (moteur v2)
+        continue-on-error: true
+        run: |
+          [ -f www/data/cards.json ] || { echo "Pas de base de cartes aujourd'hui"; exit 0; }
+          mkdir -p /tmp/veille
+          python3 -m pip install --quiet numpy
+          python3 .github/scripts/scan_fingerprints.py --img www/img --cards www/data/cards.json --out www/data/scan2.bin \
+            || echo "Empreintes du scanner non générées : le scanner garde celles de la veille" >> /tmp/veille/incidents.txt
+
       - name: Historique des prix jour par jour (ajout du relevé du jour)
         continue-on-error: true
         run: |
@@ -651,7 +660,7 @@ jobs:
           # on repart des données déjà publiées : si une source est en panne, la veille part quand même
           # et les téléphones gardent la base précédente au lieu d'une branche vide
           mkdir -p /tmp/pub && { [ -d /tmp/prev ] && cp -r /tmp/prev/. /tmp/pub/ 2>/dev/null || true; }
-          cp www/data/cards.json www/data/prices.json www/data/scan.json www/data/meta.json /tmp/pub/ 2>/dev/null || true
+          cp www/data/cards.json www/data/prices.json www/data/scan.json www/data/scan2.bin www/data/scan2.json www/data/meta.json /tmp/pub/ 2>/dev/null || true
           [ -d /tmp/hist_new ] && [ "$(ls -A /tmp/hist_new 2>/dev/null)" ] && mkdir -p /tmp/pub/hist && cp /tmp/hist_new/*.json /tmp/pub/hist/ || true
           [ -f /tmp/veille/alertes.json ] && cp /tmp/veille/alertes.json /tmp/pub/ || true
           [ -f /tmp/pub/cards.json ] || { echo "Aucune base de cartes à publier : branche data inchangée"; exit 0; }
