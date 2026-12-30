@@ -758,13 +758,24 @@ jobs:
           name: Grimoire-Lorcana-apk
           path: Grimoire-Lorcana.apk
 
-      - name: Vérifier que l'APK contient les cartes et leurs images
+      - name: Vérifier l'APK avant publication (contenu, intégrité, alignement, signature)
         if: github.event_name != 'schedule'
         run: |
           unzip -l Grimoire-Lorcana.apk | grep -q "assets/public/data/cards.json" || { echo "::error::APK sans base de cartes : publication annulée"; exit 1; }
           N=$(unzip -l Grimoire-Lorcana.apk | grep -c "assets/public/img/.*\.webp" || true)
           echo "$N images de cartes dans l'APK"
           [ "$N" -gt 1000 ] || { echo "::error::APK avec seulement $N images : publication annulée"; exit 1; }
+          # intégrité de l'archive (chaque fichier relu et comparé à sa somme de contrôle), alignement, signature
+          unzip -tq Grimoire-Lorcana.apk || { echo "::error::Archive de l'APK corrompue : publication annulée"; exit 1; }
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          export PATH="$PATH:$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)"
+          zipalign -c 4 Grimoire-Lorcana.apk || { echo "::error::APK mal alignée : publication annulée"; exit 1; }
+          apksigner verify --verbose Grimoire-Lorcana.apk || { echo "::error::Signature de l'APK invalide : publication annulée"; exit 1; }
+          SHA=$(sha256sum Grimoire-Lorcana.apk | cut -d' ' -f1)
+          T=$(stat -c %s Grimoire-Lorcana.apk)
+          echo "APK_SHA256=$SHA" >> "$GITHUB_ENV"
+          echo "APK_TAILLE=$T" >> "$GITHUB_ENV"
+          echo "APK vérifiée : $T octets, SHA-256 $SHA"
 
       - name: Publier la version téléchargeable
         if: github.event_name != 'schedule'
@@ -772,8 +783,26 @@ jobs:
         with:
           tag_name: v1.6.${{ github.run_number }}
           name: Grimoire Lorcana 1.6.${{ github.run_number }}
-          body: Mises à jour instantanées (plus besoin de réinstaller l'APK pour les changements de l'appli), carrousel des cartes les plus cotées, glisser entre les écrans, progression normales/brillantes, filtres par icônes.
+          body: |
+            Mises à jour instantanées (plus besoin de réinstaller l'APK pour les changements de l'appli), carrousel des cartes les plus cotées, glisser entre les écrans, progression normales/brillantes, filtres par icônes.
+
+            Fichier vérifié avant publication (archive, alignement, signature). Taille : ${{ env.APK_TAILLE }} octets. SHA-256 : ${{ env.APK_SHA256 }}
           files: Grimoire-Lorcana.apk
+
+      - name: Vérifier le fichier publié (retéléchargé depuis GitHub, comparé à l'APK construite)
+        if: github.event_name != 'schedule'
+        run: |
+          URL="https://github.com/${{ github.repository }}/releases/download/v1.6.${{ github.run_number }}/Grimoire-Lorcana.apk"
+          ok=0
+          for t in 1 2 3 4 5 6; do
+            if curl -fsSL --retry 2 -o /tmp/publie.apk "$URL"; then ok=1; break; fi
+            echo "Fichier pas encore disponible, nouvel essai dans 10 s ($t)"; sleep 10
+          done
+          [ "$ok" = 1 ] || { echo "::error::Fichier publié introuvable : les téléphones ne sont pas prévenus"; exit 1; }
+          S2=$(sha256sum /tmp/publie.apk | cut -d' ' -f1)
+          [ "$S2" = "$APK_SHA256" ] || { echo "::error::Le fichier publié ($S2) diffère de l'APK construite ($APK_SHA256)"; exit 1; }
+          unzip -tq /tmp/publie.apk
+          echo "Fichier publié identique à l'APK construite : $(stat -c %s /tmp/publie.apk) octets, SHA-256 $S2"
 
       - name: Annoncer la nouvelle APK aux téléphones (branche data)
         if: github.event_name != 'schedule'
@@ -784,8 +813,8 @@ jobs:
           for t in 1 2 3; do
             rm -rf /tmp/apkpub
             git clone -q --depth 1 -b data "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" /tmp/apkpub || { sleep 10; continue; }
-            printf '{"natif":%s,"version":"%s","url":"https://github.com/%s/releases/download/v%s/Grimoire-Lorcana.apk","taille":%s,"date":"%s"}\n' \
-              "$NATIF" "$V" "${{ github.repository }}" "$V" "$T" "$(date -u +%FT%TZ)" > /tmp/apkpub/apk.json
+            printf '{"natif":%s,"version":"%s","url":"https://github.com/%s/releases/download/v%s/Grimoire-Lorcana.apk","taille":%s,"sha256":"%s","date":"%s"}\n' \
+              "$NATIF" "$V" "${{ github.repository }}" "$V" "$T" "$APK_SHA256" "$(date -u +%FT%TZ)" > /tmp/apkpub/apk.json
             cat /tmp/apkpub/apk.json
             (cd /tmp/apkpub && git config user.name "github-actions" && git config user.email "github-actions@users.noreply.github.com" \
               && git add apk.json && git commit -qm "APK $V (partie Android n° $NATIF)" && git push -q origin data) && break
